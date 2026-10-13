@@ -45,6 +45,11 @@ export function chatHandlers(db: SupabaseClient, cfg: WaConfig): ChatHandlers {
     async text(ev, ctx) {
       if (await heldByPerson(ev, ctx.contact.userId)) return true;
       if (AGENT.test(ev.text.trim())) return toPerson(ev.from, ctx.contact.userId, "Owner asked for a person");
+      // Typing "publish" after a WhatsApp-built site is ready works like tapping the Publish button.
+      if (/^publish( it| my site| my website)?[.!]?$/i.test(ev.text.trim())) {
+        const s = await onboard.loadState(ev.from);
+        if (s?.step === "review" && s.siteId) return handleOnboardButton({ ...ev, type: "button", payload: `onb:publish:${s.siteId}` }, onboard);
+      }
       return handleOwnerText(ev, ctx, edit);
     },
     async button(ev, ctx) {
