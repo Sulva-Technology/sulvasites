@@ -46,6 +46,7 @@ const TAB_LABELS: Record<DashboardTab, string> = {
   team: "Team",
   shop: "Shop",
   billing: "Billing",
+  whatsapp: "WhatsApp",
 };
 
 function NotFound() {

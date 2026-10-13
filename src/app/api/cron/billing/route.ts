@@ -133,5 +133,19 @@ export async function GET(req: Request) {
     }
   }
 
+  // WhatsApp retention (migration 021): message log 90 days, link codes 1 day, resolved actions 30 days.
+  // Missing tables (migration not run yet) are ignored.
+  const day = 24 * 60 * 60_000;
+  for (const [table, column, cutoff] of [
+    ["wa_messages", "created_at", now - 90 * day],
+    ["wa_link_codes", "created_at", now - day],
+    ["wa_pending_actions", "expires_at", now - 30 * day],
+  ] as const) {
+    const { error: purgeErr } = await db.from(table).delete().lt(column, new Date(cutoff).toISOString());
+    if (purgeErr && purgeErr.code !== "42P01" && purgeErr.code !== "PGRST205") {
+      console.error("[billing] cron whatsapp purge failed", { table, error: purgeErr.message });
+    }
+  }
+
   return NextResponse.json({ swept, emailed, domainReminders });
 }

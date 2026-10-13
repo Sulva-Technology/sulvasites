@@ -8,6 +8,7 @@ import { parseInboxBody, spamScore, SPAM_THRESHOLD } from "@/lib/inbox/input";
 import { buildNotification, isNotifiable, sendResend } from "@/lib/inbox/notify";
 import { siteGateMessage } from "@/lib/billing/gates";
 import { loadSubscription } from "@/lib/billing/subscriptions.server";
+import { alertSiteMembers } from "@/lib/whatsapp/runtime.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -59,7 +60,8 @@ export async function POST(req: Request, ctx: Ctx) {
     if (siteErr) throw new Error("site lookup");
     if (!site || site.status !== "published") return json({ error: "Not found." }, 404);
 
-    const billingGate = siteGateMessage(await loadSubscription(db, siteId), Date.now());
+    const sub = await loadSubscription(db, siteId);
+    const billingGate = siteGateMessage(sub, Date.now());
     if (billingGate) return json({ error: billingGate }, 403);
 
     const siteLimited = shopRateLimit(`inbox-site:${siteId}`, INBOX_LIMITS.siteMax, INBOX_LIMITS.siteWindowMs);
@@ -86,23 +88,29 @@ export async function POST(req: Request, ctx: Ctx) {
       .single();
     if (insErr || !row) throw new Error("insert");
 
-    // Email is best-effort: the message is already stored, so nothing below may fail the request.
+    // Email and WhatsApp alerts are best-effort and independent: the message is already stored, so
+    // nothing below may fail the request, and either channel may fail without touching the other.
     if (!isSpam) {
+      let profile: { business_name?: unknown; email?: unknown } | null = null;
       try {
-        const { data: profile } = await db
-          .from("business_profiles")
-          .select("business_name, email")
-          .eq("site_id", siteId)
-          .maybeSingle();
-        const cfg = {
-          apiKey: process.env.RESEND_API_KEY?.trim() || null,
-          from: process.env.RESEND_FROM?.trim() || null,
-          to: typeof profile?.email === "string" ? profile.email.trim() : null,
-        };
-        if (isNotifiable(cfg)) {
+        const { data } = await db.from("business_profiles").select("business_name, email").eq("site_id", siteId).maybeSingle();
+        profile = data;
+      } catch {
+        console.error("[inbox] profile lookup failed", { site: siteId, message: row.id });
+      }
+      const siteName = (typeof profile?.business_name === "string" && profile.business_name) || (site.slug as string);
+
+      const email = async () => {
+        try {
+          const cfg = {
+            apiKey: process.env.RESEND_API_KEY?.trim() || null,
+            from: process.env.RESEND_FROM?.trim() || null,
+            to: typeof profile?.email === "string" ? profile.email.trim() : null,
+          };
+          if (!isNotifiable(cfg)) return;
           const origin = process.env.NEXT_PUBLIC_SITE_ORIGIN?.trim().replace(/\/+$/, "");
           const mail = buildNotification({
-            siteName: (profile?.business_name as string | undefined) || (site.slug as string),
+            siteName,
             kind: input.kind,
             name: input.name,
             email: input.email,
@@ -120,10 +128,23 @@ export async function POST(req: Request, ctx: Ctx) {
           } else {
             console.error("[inbox] notification email failed", { site: siteId, message: row.id });
           }
+        } catch {
+          console.error("[inbox] notification step failed", { site: siteId, message: row.id });
         }
-      } catch {
-        console.error("[inbox] notification step failed", { site: siteId, message: row.id });
-      }
+      };
+      const whatsapp = async () => {
+        try {
+          await alertSiteMembers(db, {
+            siteId,
+            siteName,
+            sub,
+            message: { id: row.id as string, kind: input.kind, name: input.name, email: input.email, phone: input.phone, message: input.message },
+          });
+        } catch {
+          console.error("[inbox] whatsapp alert step failed", { site: siteId, message: row.id });
+        }
+      };
+      await Promise.all([email(), whatsapp()]);
     }
 
     return json({ ok: true });

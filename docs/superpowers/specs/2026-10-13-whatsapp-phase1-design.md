@@ -91,8 +91,9 @@ zero wrong-account messages.
 ### Dashboard
 
 - New tab **WhatsApp** at `/dashboard/[siteId]/whatsapp` in `SiteShell`.
-- Not linked: explains alerts, **Link WhatsApp** button → shows the code, a `wa.me` button (mobile) and a
-  QR code (desktop), and a 15-minute countdown. Polls `GET` every 3 s until linked, then shows success.
+- Not linked: explains alerts, **Link WhatsApp** button → shows the code, an **Open WhatsApp** (`wa.me`)
+  button, the typed fallback "send LINK 123456 to +234..." (no QR: no QR library in the app), and a
+  15-minute countdown. Polls `GET` every 3 s until linked, then shows success.
 - Linked: masked number, list of sites they get alerts for, **Unlink** button, note that texting STOP
   pauses alerts.
 - Owner only: **Staff WhatsApp alerts** toggle, and "Alerts this month: 12 of 50".
@@ -237,6 +238,12 @@ site_whatsapp_settings (
 `sent`, `delivered`, `read`, `failed` update `wa_messages.status` (and `error_code`) by outbound `wamid`.
 This drives the 95% delivery gate. A status never moves backwards (`read` is not overwritten by a late
 `delivered`).
+
+### Simulator (added during build)
+
+`POST /api/admin/whatsapp/simulate` (super admin, mock mode only) feeds a fake inbound message
+(`{ from, text }` or `{ from, button }`) through the real router and database and returns the bot's
+replies. It lets the team test linking, Mark done and later phases before Meta access exists.
 
 ## Error handling
 

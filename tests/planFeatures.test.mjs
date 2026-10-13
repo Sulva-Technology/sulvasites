@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { COMPARE_ROWS, effectiveAiLimit, featuresForSite, planFeatures } from "../src/lib/billing/planFeatures.ts";
 
 test("tier features match the spec table", () => {
-  assert.deepEqual(planFeatures("starter"), { badge: true, customDomain: false, businessData: false, insights: false, aiMonthly: 20, staffSeats: 0, shop: false });
-  assert.deepEqual(planFeatures("business"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 100, staffSeats: 2, shop: false });
-  assert.deepEqual(planFeatures("commerce"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 200, staffSeats: 5, shop: true });
+  assert.deepEqual(planFeatures("starter"), { badge: true, customDomain: false, businessData: false, insights: false, aiMonthly: 20, staffSeats: 0, shop: false, waAlertsMonthly: 50 });
+  assert.deepEqual(planFeatures("business"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 100, staffSeats: 2, shop: false, waAlertsMonthly: 300 });
+  assert.deepEqual(planFeatures("commerce"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 200, staffSeats: 5, shop: true, waAlertsMonthly: 1000 });
 });
 
 test("manual, missing or unknown subscriptions have no plan limits", () => {

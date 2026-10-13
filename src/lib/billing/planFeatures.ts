@@ -9,12 +9,14 @@ export type PlanFeatures = {
   aiMonthly: number;
   staffSeats: number;
   shop: boolean;
+  /** WhatsApp enquiry/booking alerts per site per calendar month (paid Meta templates). */
+  waAlertsMonthly: number;
 };
 
 const FEATURES: Record<Tier, PlanFeatures> = {
-  starter: { badge: true, customDomain: false, businessData: false, insights: false, aiMonthly: 20, staffSeats: 0, shop: false },
-  business: { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 100, staffSeats: 2, shop: false },
-  commerce: { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 200, staffSeats: 5, shop: true },
+  starter: { badge: true, customDomain: false, businessData: false, insights: false, aiMonthly: 20, staffSeats: 0, shop: false, waAlertsMonthly: 50 },
+  business: { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 100, staffSeats: 2, shop: false, waAlertsMonthly: 300 },
+  commerce: { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 200, staffSeats: 5, shop: true, waAlertsMonthly: 1000 },
 };
 
 export function planFeatures(tier: Tier): PlanFeatures {
