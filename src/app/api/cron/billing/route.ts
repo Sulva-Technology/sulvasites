@@ -7,6 +7,7 @@ import { emailsDue } from "@/lib/billing/lifecycle";
 import { DAY_MS, sweepStatus } from "@/lib/billing/subscriptionState";
 import { SUB_COLUMNS, type SubscriptionRow } from "@/lib/billing/subscriptions.server";
 import { supabaseService } from "@/lib/supabase/admin.server";
+import { sendTrialNudge } from "@/lib/whatsapp/trialNudge.server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -54,6 +55,7 @@ export async function GET(req: Request) {
 
   let swept = 0;
   let emailed = 0;
+  let nudged = 0;
   for (const row of (data ?? []) as SubscriptionRow[]) {
     try {
       let sub = row;
@@ -106,6 +108,8 @@ export async function GET(req: Request) {
       }
       for (const key of emailsDue(sub, now)) {
         if (await sendLifecycleEmail(db, sub.site_id, key)) emailed++;
+        // Day 5 of the trial: owners who linked WhatsApp also get a one-tap Paystack link there.
+        if (key === "trial_ending") nudged += await sendTrialNudge(db, sub.site_id, now);
       }
     } catch (err) {
       console.error("[billing] cron row failed", { site_id: row.site_id, error: err instanceof Error ? err.message : "error" });
@@ -147,5 +151,5 @@ export async function GET(req: Request) {
     }
   }
 
-  return NextResponse.json({ swept, emailed, domainReminders });
+  return NextResponse.json({ swept, emailed, nudged, domainReminders });
 }

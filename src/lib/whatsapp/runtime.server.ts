@@ -26,6 +26,13 @@ export function inboundDeps(db: SupabaseClient, chat?: ChatHandlers, cfg: WaConf
   };
 }
 
+/** The log keeps the choices too (ids included), for debugging and the admin test chat. */
+function withChoices(body: string, choices: { id: string; title: string }[]): string {
+  const tail = `
+[${choices.map((c) => `${c.title} = ${c.id}`).join(" | ")}]`;
+  return `${body.slice(0, Math.max(0, 500 - tail.length))}${tail}`;
+}
+
 /** Outbound helpers for chat handlers (Phase 2/3): send and log in one call. */
 export function waSender(db: SupabaseClient, cfg: WaConfig = waConfig()) {
   const store = supabaseWaStore(db);
@@ -44,12 +51,12 @@ export function waSender(db: SupabaseClient, cfg: WaConfig = waConfig()) {
       meta: { userId?: string | null; siteId?: string | null } = {},
     ) {
       const result = await sendButtons(cfg, to, body, buttons);
-      await store.logOutbound({ phone: to, kind, body, result, mock, ...meta });
+      await store.logOutbound({ phone: to, kind, body: withChoices(body, buttons), result, mock, ...meta });
       return result;
     },
     async list(to: string, body: string, button: string, rows: ListRow[], kind: string, meta: { userId?: string | null; siteId?: string | null } = {}) {
       const result = await sendList(cfg, to, body, button, rows);
-      await store.logOutbound({ phone: to, kind, body, result, mock, ...meta });
+      await store.logOutbound({ phone: to, kind, body: withChoices(body, rows), result, mock, ...meta });
       return result;
     },
   };

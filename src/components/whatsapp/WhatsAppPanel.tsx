@@ -35,6 +35,7 @@ export default function WhatsAppPanel({ siteId }: { siteId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [aiUsage, setAiUsage] = useState<{ used: number; limit: number | null } | null>(null);
   const left = useCountdown(link?.expiresAt ?? null);
   const wasLinked = useRef(false);
 
@@ -50,10 +51,14 @@ export default function WhatsAppPanel({ siteId }: { siteId: string }) {
   }, [api]);
 
   useEffect(() => {
-    void load().then((s) => {
+    void load().then(async (s) => {
       wasLinked.current = Boolean(s?.linked);
+      if (s && s.role !== "staff") {
+        const r = await apiFetch<{ usage?: { used: number; limit: number | null } }>(`/api/sites/${encodeURIComponent(siteId)}/assistant`);
+        if (r.ok && r.data.usage) setAiUsage(r.data.usage);
+      }
     });
-  }, [load]);
+  }, [load, siteId]);
 
   // While a code is showing, poll until the webhook links the number.
   useEffect(() => {
@@ -211,6 +216,30 @@ export default function WhatsAppPanel({ siteId }: { siteId: string }) {
           ) : null}
         </div>
       </section>
+
+      {isOwner ? (
+        <section className={cardCls}>
+          <h2 className="text-lg font-semibold tracking-tight text-koi-ink">Edit your site by chat</h2>
+          <p className="mt-1 text-sm text-koi-ink/60">
+            Once linked, message the Sulva Sites number to change your website. Nothing changes until you tap Approve, and every change has an Undo button.
+          </p>
+          <ul className="mt-3 space-y-1 text-sm text-koi-ink">
+            <li>“Change my opening hours to 9am to 6pm”</li>
+            <li>“Add a FAQ about delivery”</li>
+            <li>A photo with the caption “add this to the gallery”</li>
+            <li>A voice note, if you prefer talking to typing</li>
+          </ul>
+          <p className="mt-3 text-sm text-koi-ink/60">
+            Commands: SITE to switch site, UNDO for the last change, NEW for a fresh chat, AGENT for a person.
+          </p>
+          {aiUsage ? (
+            <p className="mt-3 text-sm text-koi-ink/60">
+              AI edits this month (dashboard and WhatsApp together): <span className="font-medium text-koi-ink">{aiUsage.used}</span>
+              {aiUsage.limit !== null ? ` of ${aiUsage.limit}` : ""}
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {isOwner ? (
         <section className={cardCls}>

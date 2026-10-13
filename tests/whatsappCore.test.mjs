@@ -175,3 +175,39 @@ test("alert template: phone variant uses wa.me suffix, email variant uses inbox"
   const eurl = withEmail.components.find((c) => c.type === "button" && c.sub_type === "url");
   assert.equal(eurl.parameters[0].text, "site-1/inbox");
 });
+
+test("trial nudge: Paystack link in one tap, dashboard billing as the fallback", async () => {
+  const { buildTrialNudge } = await import("../src/lib/whatsapp/trialNudge.ts");
+  const pay = buildTrialNudge({ businessName: "Ada\nCakes", daysLeft: 2, checkoutUrl: "https://checkout.paystack.com/abc123xyz", siteId: "s1" });
+  assert.equal(pay.name, "sulva_trial_ending");
+  assert.deepEqual(pay.components[0].parameters.map((p) => p.text), ["Ada Cakes", "2 days"]);
+  assert.equal(pay.components[1].parameters[0].text, "abc123xyz");
+  const fallback = buildTrialNudge({ businessName: "", daysLeft: 0.4, checkoutUrl: null, siteId: "s1" });
+  assert.equal(fallback.name, "sulva_trial_ending_dashboard");
+  assert.deepEqual(fallback.components[0].parameters.map((p) => p.text), ["your website", "1 day"]);
+  assert.equal(fallback.components[1].parameters[0].text, "s1/billing");
+  const odd = buildTrialNudge({ businessName: "A", daysLeft: 1, checkoutUrl: "https://evil.example/x", siteId: "s1" });
+  assert.equal(odd.name, "sulva_trial_ending_dashboard");
+});
+
+test("scorecard ratios, cost per owner and empty weeks", async () => {
+  const { buildScorecard, pct } = await import("../src/lib/whatsapp/scorecard.ts");
+  const s = buildScorecard({
+    linkedOwners: 10, inboundMessages: 45, alertsSent: 40, alertsDelivered: 39, editsProposed: 20, editsApproved: 15, editsUndone: 3,
+    paidTemplates: 50, templateCostNgn: 12, whatsappSites: { total: 4, paid: 1 }, dashboardSites: { total: 0, paid: 0 }, openHandoffs: 2,
+  });
+  assert.equal(s.messagesPerOwner, 4.5);
+  assert.equal(s.alertDeliveryRate, 0.975);
+  assert.equal(s.editSuccessRate, 0.75);
+  assert.equal(s.undoRate, 0.2);
+  assert.equal(s.costPerOwnerNgn, 60);
+  assert.deepEqual(s.trialToPaid, { whatsapp: 0.25, dashboard: null });
+  assert.equal(pct(s.alertDeliveryRate), "98%");
+  assert.equal(pct(null), "-");
+  const empty = buildScorecard({
+    linkedOwners: 0, inboundMessages: 0, alertsSent: 0, alertsDelivered: 0, editsProposed: 0, editsApproved: 0, editsUndone: 0,
+    paidTemplates: 0, templateCostNgn: 0, whatsappSites: { total: 0, paid: 0 }, dashboardSites: { total: 0, paid: 0 }, openHandoffs: 0,
+  });
+  assert.equal(empty.messagesPerOwner, null);
+  assert.equal(empty.costPerOwnerNgn, null);
+});

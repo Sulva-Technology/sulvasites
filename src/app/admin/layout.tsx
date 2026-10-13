@@ -43,6 +43,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
                 { href: "/admin/users", label: "Users", tourId: "nav-users" },
                 { href: "/admin/leads", label: "Leads" },
                 { href: "/admin/billing", label: "Billing" },
+                { href: "/admin/whatsapp", label: "WhatsApp" },
               ]
             : []),
         ]}
