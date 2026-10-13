@@ -3,7 +3,7 @@ import type { PageData } from "../pageSchema.ts";
 import type { SiteProfile } from "../ai/siteBuilder.ts";
 import { emptyBrief, type Brief } from "../ai/brief.ts";
 import { normalizePhoneNg } from "../billing/identity.ts";
-import { isInterval, isTier, type Interval, type Tier } from "../marketing/pricing.ts";
+import { isInterval, isOfferedTier, type Interval, type Tier } from "../marketing/pricing.ts";
 import { colorWordsToChoice, expandPalette, type ColorChoice } from "../ai/setupPalette.ts";
 import { applyDetailsToBrief, applyDetailsToPages, parseDetails, type ParsedDetails } from "./ownerDetails.ts";
 
@@ -45,7 +45,7 @@ export function parseSignupBody(body: unknown, isKey: (k: string) => boolean): {
   const whatsapp = normalizePhoneNg(a.whatsapp);
   if (!whatsapp) return { ok: false, error: "Enter a Nigerian WhatsApp number, e.g. 0803 123 4567." };
   if (typeof b.templateKey !== "string" || !isKey(b.templateKey)) return { ok: false, error: "Pick a design." };
-  if (!isTier(b.tier)) return { ok: false, error: "Pick a plan." };
+  if (!isOfferedTier(b.tier)) return { ok: false, error: "Pick a plan." };
   if (!isInterval(b.interval)) return { ok: false, error: "Pick monthly or yearly." };
   return {
     ok: true,

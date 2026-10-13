@@ -1,6 +1,6 @@
 // Done-for-you brief validation. Pure: relative imports only.
 import { normalizePhoneNg } from "../billing/identity.ts";
-import { isTier, type Tier } from "./pricing.ts";
+import { isOfferedTier, type Tier } from "./pricing.ts";
 
 export type LeadInput = {
   name: string;
@@ -48,7 +48,7 @@ export function parseLeadInput(body: unknown, templateKeys: readonly string[]): 
       business,
       category: text(b.category, 60) || null,
       templateKey,
-      tier: isTier(b.tier) ? b.tier : null,
+      tier: isOfferedTier(b.tier) ? b.tier : null,
       domain: domainRaw || null,
       notes: notes || null,
       honeypot: typeof b.website === "string" && b.website.trim() !== "",

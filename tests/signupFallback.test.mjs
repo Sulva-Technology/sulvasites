@@ -16,6 +16,7 @@ test("parseSignupBody validates and normalises", () => {
   assert.equal(r.value.tier, "commerce");
   assert.equal(parseSignupBody({ answers: { ...answers, businessName: "B" }, templateKey: "t14", tier: "commerce", interval: "monthly" }, isKey).ok, false);
   assert.equal(parseSignupBody({ answers: { ...answers, whatsapp: "12" }, templateKey: "t14", tier: "commerce", interval: "monthly" }, isKey).ok, false);
+  assert.equal(parseSignupBody({ answers, templateKey: "t14", tier: "starter", interval: "monthly" }, isKey).ok, false, "Starter is paused");
   assert.equal(parseSignupBody({ answers, templateKey: "t99", tier: "commerce", interval: "monthly" }, isKey).ok, false);
   assert.equal(parseSignupBody({ answers, templateKey: "t14", tier: "gold", interval: "monthly" }, isKey).ok, false);
   assert.equal(parseSignupBody(null, isKey).ok, false);

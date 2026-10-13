@@ -9,7 +9,7 @@ import type { ColorChoice } from "@/lib/ai/setupPalette";
 import { uploadLogo } from "@/lib/assets";
 import { normalizePhoneNg } from "@/lib/billing/identity";
 import {
-  PLAN_INFO, TIERS, TRIAL_DAYS, formatNaira, isInterval, isTier, offeredPlans,
+  OFFERED_TIERS, PLAN_INFO, TRIAL_DAYS, formatNaira, isInterval, isOfferedTier, offeredPlans,
   type Interval, type Tier,
 } from "@/lib/marketing/pricing";
 import type { SignupAnswers } from "@/lib/signup/fallbackSite";
@@ -51,7 +51,7 @@ function fromParams(params: Params): Partial<Saved> {
   const interval = params.get("interval");
   const out: Partial<Saved> = {};
   if (template && TEMPLATE_META.some((t) => t.key === template)) out.templateKey = template;
-  if (isTier(plan)) out.tier = plan;
+  if (isOfferedTier(plan)) out.tier = plan;
   if (isInterval(interval)) out.interval = interval;
   return out;
 }
@@ -81,7 +81,7 @@ function load(): Saved | null {
         sellOnline: a.sellOnline === true,
       },
       templateKey: typeof v.templateKey === "string" && TEMPLATE_META.some((t) => t.key === v.templateKey) ? v.templateKey : "",
-      tier: isTier(v.tier) ? v.tier : "business",
+      tier: isOfferedTier(v.tier) ? v.tier : "business",
       interval: isInterval(v.interval) ? v.interval : "monthly",
       detailsText: str(v.detailsText).slice(0, MAX_DETAILS_CHARS),
       color: c && HEX.test(str(c.accent)) && HEX.test(str(c.accent2)) ? { accent: c.accent!, accent2: c.accent2!, source: c.source === "custom" ? "custom" : "logo" } : null,
@@ -318,7 +318,7 @@ function PlanStep({ s, set, onBack, onNext }: { s: Saved; set: (p: Partial<Saved
         ))}
       </div>
       <div className="mt-6 grid gap-3">
-        {TIERS.map((tier) => {
+        {OFFERED_TIERS.map((tier) => {
           const p = plans.find((x) => x.tier === tier && x.interval === s.interval)!;
           const on = s.tier === tier;
           return (

@@ -43,10 +43,14 @@ test("plan ids round-trip and reject junk", () => {
 
 test("offered plans use launch prices only while the promo runs", () => {
   const during = offeredPlans(new Date("2026-11-01T00:00:00Z"));
-  assert.equal(during.length, 6);
-  assert.ok(during.every((p) => p.launch));
-  const starter = during.find((p) => p.tier === "starter" && p.interval === "monthly");
+  assert.equal(during.length, 4, "Starter is paused for new customers");
+  assert.ok(during.every((p) => p.launch && p.tier !== "starter"));
+  // A site already on Starter still sees (and can renew) its own plan.
+  const kept = offeredPlans(new Date("2026-11-01T00:00:00Z"), "starter");
+  assert.equal(kept.length, 6);
+  const starter = kept.find((p) => p.tier === "starter" && p.interval === "monthly");
   assert.deepEqual(starter, { id: "starter-monthly-launch", tier: "starter", interval: "monthly", launch: true, price: 3_500, standardPrice: 10_000 });
+  assert.equal(offeredPlans(new Date("2026-11-01T00:00:00Z"), "business").length, 4);
   assert.ok(offeredPlans(new Date("2027-05-01T00:00:00Z")).every((p) => !p.launch));
 });
 

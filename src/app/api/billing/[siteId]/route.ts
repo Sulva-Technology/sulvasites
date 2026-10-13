@@ -25,8 +25,8 @@ const DOMAIN_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
  * The prices checkout will charge: launch pricing while the promo runs, and for sites already on a
  * launch plan even after it ends (their launch price is kept).
  */
-function plansFor(now: Date, currentPlanId: string | null | undefined): OfferedPlan[] {
-  const plans = offeredPlans(now);
+function plansFor(now: Date, currentPlanId: string | null | undefined, currentTier: string | null | undefined): OfferedPlan[] {
+  const plans = offeredPlans(now, currentTier);
   if (isPromoActive(now) || !parsePlanId(currentPlanId)?.launch) return plans;
   return plans.map((p) => ({
     ...p,
@@ -70,7 +70,7 @@ export async function GET(req: Request, ctx: Ctx) {
     },
     live: sub ? isLive(sub, now) : true,
     trialDaysLeft: sub ? daysLeft(sub.trial_ends_at, now) : 0,
-    plans: plansFor(new Date(now), sub?.plan_id),
+    plans: plansFor(new Date(now), sub?.plan_id, sub?.tier),
     events: events.data ?? [],
     domainRequests: domains.data ?? [],
     role: auth.role,

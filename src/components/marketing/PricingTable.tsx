@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { COMPARE_ROWS, planFeatures } from "@/lib/billing/planFeatures";
 import {
-  DOMAIN_ADDONS, PLAN_INFO, TIERS, TRIAL_DAYS, formatNaira, setupFee,
+  DOMAIN_ADDONS, OFFERED_TIERS, PLAN_INFO, TRIAL_DAYS, formatNaira, setupFee,
   type Interval, type OfferedPlan,
 } from "@/lib/marketing/pricing";
 
@@ -43,8 +43,8 @@ export default function PricingTable({ plans, launch, endLabel }: { plans: Offer
           : "We design, write and launch it for you. One-time setup fee, then the same plan price."}
       </p>
 
-      <div className="mt-10 grid gap-4 md:grid-cols-3">
-        {TIERS.map((tier) => {
+      <div className="mt-10 grid gap-4 md:grid-cols-2">
+        {OFFERED_TIERS.map((tier) => {
           const p = plans.find((x) => x.tier === tier && x.interval === period)!;
           const featured = tier === "business";
           const cta = path === "diy"
@@ -87,14 +87,14 @@ export default function PricingTable({ plans, launch, endLabel }: { plans: Offer
           <thead>
             <tr className="border-b border-koi-ink/10 text-left">
               <th className="p-4 font-medium">Compare plans</th>
-              {TIERS.map((t) => <th key={t} className="p-4 text-center font-medium">{PLAN_INFO[t].name}</th>)}
+              {OFFERED_TIERS.map((t) => <th key={t} className="p-4 text-center font-medium">{PLAN_INFO[t].name}</th>)}
             </tr>
           </thead>
           <tbody>
             {COMPARE_ROWS.map((row) => (
               <tr key={row.label} className="border-b border-koi-ink/5 last:border-0">
                 <td className="p-4 text-koi-ink/80">{row.label}</td>
-                {TIERS.map((t) => {
+                {OFFERED_TIERS.map((t) => {
                   const v = row.value(planFeatures(t));
                   return (
                     <td key={t} className="p-4 text-center">

@@ -4,6 +4,11 @@ export type Tier = "starter" | "business" | "commerce";
 export type Interval = "monthly" | "annually";
 
 export const TIERS: readonly Tier[] = ["starter", "business", "commerce"];
+/**
+ * Plans new customers can pick. Starter is paused for now: it stays a valid tier so existing Starter
+ * sites keep their plan and can still renew on it.
+ */
+export const OFFERED_TIERS: readonly Tier[] = ["business", "commerce"];
 export const INTERVALS: readonly Interval[] = ["monthly", "annually"];
 export const TRIAL_DAYS = 7;
 
@@ -41,6 +46,10 @@ export const DOMAIN_ADDONS = [
 
 export function isTier(v: unknown): v is Tier {
   return typeof v === "string" && (TIERS as readonly string[]).includes(v);
+}
+
+export function isOfferedTier(v: unknown): v is Tier {
+  return typeof v === "string" && (OFFERED_TIERS as readonly string[]).includes(v);
 }
 
 export function isInterval(v: unknown): v is Interval {
@@ -88,11 +97,15 @@ export function parsePlanId(id: unknown): { tier: Tier; interval: Interval; laun
 
 export type OfferedPlan = { id: string; tier: Tier; interval: Interval; launch: boolean; price: number; standardPrice: number };
 
-/** The plans a new subscription can pick right now (launch prices while the promo runs). */
-export function offeredPlans(now: Date = new Date()): OfferedPlan[] {
+/**
+ * The plans a new subscription can pick right now (launch prices while the promo runs). `keep` adds a
+ * site's current tier when it is no longer offered, so a Starter site can still renew on Starter.
+ */
+export function offeredPlans(now: Date = new Date(), keep?: string | null): OfferedPlan[] {
   const launch = isPromoActive(now);
   const out: OfferedPlan[] = [];
-  for (const tier of TIERS) {
+  const tiers = TIERS.filter((t) => isOfferedTier(t) || t === keep);
+  for (const tier of tiers) {
     for (const interval of INTERVALS) {
       out.push({
         id: planId(tier, interval, launch),

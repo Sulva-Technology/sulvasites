@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { PLAN_INFO, TIERS } from "@/lib/marketing/pricing";
+import { OFFERED_TIERS, PLAN_INFO } from "@/lib/marketing/pricing";
 import { TEMPLATE_META } from "@/templates/meta";
 
 const input = "w-full rounded-2xl bg-white px-4 py-3 text-sm ring-1 ring-koi-ink/10 focus:outline-none focus:ring-2 focus:ring-koi-deep";
@@ -54,7 +54,7 @@ export default function LeadForm({ template, plan }: { template?: string; plan?:
       <input name="phone" required placeholder="WhatsApp number" className={input} autoComplete="tel" />
       <input name="category" placeholder="What do you do? (e.g. bakery)" className={input} />
       <select name="tier" defaultValue={plan ?? "business"} className={input}>
-        {TIERS.map((t) => <option key={t} value={t}>{PLAN_INFO[t].name} plan</option>)}
+        {OFFERED_TIERS.map((t) => <option key={t} value={t}>{PLAN_INFO[t].name} plan</option>)}
       </select>
       <select name="templateKey" defaultValue={template ?? ""} className={input}>
         <option value="">Help me choose a design</option>

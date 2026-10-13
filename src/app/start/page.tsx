@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import LeadForm from "@/components/marketing/LeadForm";
 import MarketingShell from "@/components/marketing/MarketingShell";
 import { HOW_IT_WORKS } from "@/lib/marketing/content";
-import { formatNaira, isPromoActive, isTier, setupFee } from "@/lib/marketing/pricing";
+import { OFFERED_TIERS, formatNaira, isOfferedTier, isPromoActive, setupFee } from "@/lib/marketing/pricing";
 
 export const metadata: Metadata = {
   title: "Have us build it — Sulva Sites",
@@ -23,10 +23,10 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
           {HOW_IT_WORKS.dfy.map((s, i) => <li key={s}><span className="font-medium text-koi-deep">{i + 1}.</span> {s}</li>)}
         </ol>
         <p className="mt-4 text-sm text-koi-ink/60">
-          One-time setup from {formatNaira(setupFee("starter", launch))}, then your monthly plan.
+          One-time setup from {formatNaira(setupFee(OFFERED_TIERS[0]!, launch))}, then your monthly plan.
         </p>
         <div className="mt-10">
-          <LeadForm template={template} plan={isTier(plan) ? plan : undefined} />
+          <LeadForm template={template} plan={isOfferedTier(plan) ? plan : undefined} />
         </div>
       </section>
     </MarketingShell>

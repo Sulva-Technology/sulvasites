@@ -6,7 +6,7 @@ import MarketingShell from "@/components/marketing/MarketingShell";
 import TemplateThumb from "@/components/marketing/TemplateThumb";
 import { WaterBackdrop } from "@/components/ui/WaterBackdrop";
 import { FEATURES, HOME_FAQ, HOW_IT_WORKS, SHOWCASE_KEYS } from "@/lib/marketing/content";
-import { PLAN_INFO, TIERS, TRIAL_DAYS, formatNaira, offeredPlans } from "@/lib/marketing/pricing";
+import { OFFERED_TIERS, PLAN_INFO, TRIAL_DAYS, formatNaira, offeredPlans } from "@/lib/marketing/pricing";
 import { TEMPLATE_META } from "@/templates/meta";
 
 export const revalidate = 3600;
@@ -87,8 +87,8 @@ export default function HomePage() {
 
       <section className="mx-auto max-w-6xl px-4 pt-24">
         <h2 className="text-2xl font-semibold sm:text-3xl">Simple monthly pricing</h2>
-        <div className="mt-8 grid gap-4 sm:grid-cols-3">
-          {TIERS.map((tier) => {
+        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+          {OFFERED_TIERS.map((tier) => {
             const p = plans.find((x) => x.tier === tier)!;
             return (
               <div key={tier} className="rounded-3xl bg-white p-6 ring-1 ring-koi-ink/5">

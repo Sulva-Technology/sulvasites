@@ -34,3 +34,7 @@ test("unknown template / tier dropped, domain validated, honeypot flagged", () =
   assert.equal(parseLeadInput({ ...ok, domain: "not a domain" }, KEYS).ok, false);
   assert.equal(parseLeadInput({ ...ok, website: "spam" }, KEYS).value.honeypot, true);
 });
+
+test("Starter is paused: a Starter brief keeps no plan", () => {
+  assert.equal(parseLeadInput({ ...ok, tier: "starter" }, KEYS).value.tier, null);
+});
