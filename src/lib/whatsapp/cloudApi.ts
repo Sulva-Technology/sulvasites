@@ -88,6 +88,37 @@ export function sendButtons(cfg: WaConfig, to: string, body: string, buttons: Re
   );
 }
 
+export type ListRow = { id: string; title: string; description?: string };
+
+/** A list picker (up to 10 rows, titles max 24 chars) behind one button. */
+export function sendList(cfg: WaConfig, to: string, body: string, button: string, rows: ListRow[], fetchImpl: FetchLike = fetch): Promise<SendResult> {
+  return post(
+    cfg,
+    {
+      to,
+      type: "interactive",
+      interactive: {
+        type: "list",
+        body: { text: body.slice(0, 1024) },
+        action: {
+          button: button.slice(0, 20),
+          sections: [
+            {
+              title: "Options",
+              rows: rows.slice(0, 10).map((r) => ({
+                id: r.id.slice(0, 200),
+                title: r.title.slice(0, 24),
+                ...(r.description ? { description: r.description.slice(0, 72) } : {}),
+              })),
+            },
+          ],
+        },
+      },
+    },
+    fetchImpl,
+  );
+}
+
 /** Media download: resolve the media id to a short-lived URL, then fetch the bytes with the token. */
 export async function downloadMedia(
   cfg: WaConfig,

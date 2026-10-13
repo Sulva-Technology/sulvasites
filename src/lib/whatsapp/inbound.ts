@@ -14,7 +14,7 @@ export type PendingAction = {
   siteId: string;
   kind: string;
   payload: Record<string, unknown>;
-  status: "pending" | "done" | "expired" | "cancelled";
+  status: "pending" | "applying" | "done" | "undoing" | "undone" | "expired" | "cancelled";
   expiresAt: string;
 };
 export type OutboundLog = {

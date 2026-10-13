@@ -1,8 +1,9 @@
 // Wires env + Supabase into the pure WhatsApp modules. Server only.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { platformOrigin } from "../billing/email.server";
 import type { SubLike } from "../billing/planFeatures";
-import { sendButtons, sendTemplate, sendText, waConfigFromEnv, type WaConfig } from "./cloudApi";
+import { sendButtons, sendList, sendTemplate, sendText, waConfigFromEnv, type ListRow, type WaConfig } from "./cloudApi";
 import type { ChatHandlers, InboundDeps } from "./inbound";
 import { sendInboxAlerts, type AlertOutcome, type InboxAlert } from "./sendAlerts";
 import { supabaseWaStore } from "./store.server";
@@ -11,9 +12,7 @@ export function waConfig(): WaConfig {
   return waConfigFromEnv(process.env);
 }
 
-export function platformOrigin(): string {
-  return (process.env.NEXT_PUBLIC_SITE_ORIGIN?.trim() || "https://sulvasites.sulvatech.com").replace(/\/+$/, "");
-}
+export { platformOrigin };
 
 export function inboundDeps(db: SupabaseClient, chat?: ChatHandlers, cfg: WaConfig = waConfig()): InboundDeps {
   return {
@@ -45,6 +44,11 @@ export function waSender(db: SupabaseClient, cfg: WaConfig = waConfig()) {
       meta: { userId?: string | null; siteId?: string | null } = {},
     ) {
       const result = await sendButtons(cfg, to, body, buttons);
+      await store.logOutbound({ phone: to, kind, body, result, mock, ...meta });
+      return result;
+    },
+    async list(to: string, body: string, button: string, rows: ListRow[], kind: string, meta: { userId?: string | null; siteId?: string | null } = {}) {
+      const result = await sendList(cfg, to, body, button, rows);
       await store.logOutbound({ phone: to, kind, body, result, mock, ...meta });
       return result;
     },

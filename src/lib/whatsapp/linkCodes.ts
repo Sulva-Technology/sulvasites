@@ -17,8 +17,11 @@ export function linkDeepLink(publicNumber: string, code: string): string {
   return `https://wa.me/${publicNumber}?text=${encodeURIComponent(`LINK ${code}`)}`;
 }
 
-/** "LINK 482913", "link:482913" or a bare "482913" -> the code. Anything else -> null. */
+/**
+ * "LINK 482913" or "link:482913" -> the code. Anything else -> null. The word LINK is required: a bare
+ * six-digit number is an onboarding email code, not a link code.
+ */
 export function parseLinkCommand(text: string): string | null {
-  const m = /^\s*(?:link\s*[:#-]?\s*)?([0-9]{6})\s*$/i.exec(text);
+  const m = /^\s*link\s*[:#-]?\s*([0-9]{6})\s*$/i.exec(text);
   return m ? m[1] : null;
 }

@@ -20,8 +20,11 @@ export async function insertTrialSite(db: SupabaseClient, businessName: string, 
   return null;
 }
 
-/** Writes profile + pages and publishes everything. Returns warnings; never throws for content problems. */
-export async function persistTrialSite(db: SupabaseClient, siteId: string, build: TrialBuild): Promise<string[]> {
+/**
+ * Writes profile + pages and publishes everything (with `publish: false` the pages are ready but the
+ * site stays a draft until the owner publishes it). Returns warnings; never throws for content problems.
+ */
+export async function persistTrialSite(db: SupabaseClient, siteId: string, build: TrialBuild, opts: { publish?: boolean } = {}): Promise<string[]> {
   const warnings: string[] = [];
   const now = new Date().toISOString();
 
@@ -54,8 +57,10 @@ export async function persistTrialSite(db: SupabaseClient, siteId: string, build
     if (error) warnings.push(`${extra.key}: ${error.message}`);
   }
 
-  const { error: siteErr } = await db.from("sites").update({ status: "published" }).eq("id", siteId);
-  if (siteErr) warnings.push(`publish: ${siteErr.message}`);
+  if (opts.publish !== false) {
+    const { error: siteErr } = await db.from("sites").update({ status: "published" }).eq("id", siteId);
+    if (siteErr) warnings.push(`publish: ${siteErr.message}`);
+  }
 
   if (shopOnByDefault(build.templateKey) && !(await ensureShopEnabled(db, siteId, "new_site"))) {
     warnings.push("shop: could not be switched on");

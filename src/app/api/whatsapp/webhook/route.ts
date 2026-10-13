@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
 import { requireServiceClient } from "@/lib/shop/serviceClient.server";
 import { chatHandlers } from "@/lib/whatsapp/chat.server";
@@ -27,8 +27,9 @@ export async function GET(req: Request) {
 }
 
 /**
- * Inbound messages and delivery statuses. Returns 200 once the signature passes, even when
- * processing fails: Meta retries anything else, which would duplicate work.
+ * Inbound messages and delivery statuses. Returns 200 as soon as the signature passes and does the
+ * work afterwards (AI turns and site builds take longer than Meta waits). Meta retries anything that
+ * isn't a 2xx; retried messages are dropped by the wamid dedupe.
  */
 export async function POST(req: Request) {
   const cfg = waConfig();
@@ -56,6 +57,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true });
   }
   const events = parseWebhook(body);
-  if (events.length > 0) await handleEvents(events, inboundDeps(db, chatHandlers(db, cfg), cfg));
+  if (events.length > 0) {
+    after(async () => {
+      await handleEvents(events, inboundDeps(db, chatHandlers(db, cfg), cfg));
+    });
+  }
   return NextResponse.json({ ok: true });
 }

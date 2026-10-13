@@ -100,7 +100,7 @@ test("link codes: six digits, peppered hash, deep link, command parse", () => {
   assert.equal(parseLinkCommand("LINK 482913"), "482913");
   assert.equal(parseLinkCommand("  link   482913 "), "482913");
   assert.equal(parseLinkCommand("Link:482913"), "482913");
-  assert.equal(parseLinkCommand("482913"), "482913");
+  assert.equal(parseLinkCommand("482913"), null, "bare digits are onboarding email codes");
   assert.equal(parseLinkCommand("LINK 48291"), null);
   assert.equal(parseLinkCommand("hello"), null);
   assert.equal(parseLinkCommand("my number is 4829131"), null);

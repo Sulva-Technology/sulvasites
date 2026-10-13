@@ -2,6 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { ContactLike, MemberLike } from "./alerts";
+import type { Conversation, ConvoState, EditPayload } from "./editChat";
 import { nextStatus, type OutboundLog, type PendingAction, type UserSite, type WaStore } from "./inbound";
 import type { AlertStore } from "./sendAlerts";
 
@@ -11,7 +12,16 @@ function fail(step: string, error: { message: string } | null): never {
   throw new Error(`${step}: ${error?.message ?? "unknown"}`);
 }
 
-export function supabaseWaStore(db: SupabaseClient): WaStore & AlertStore {
+export type WaFullStore = WaStore &
+  AlertStore & {
+    getConversation(phone: string): Promise<Conversation>;
+    saveConversation(phone: string, c: Conversation): Promise<void>;
+    createAction(a: { phone: string; userId: string; siteId: string; kind: "edit" | "publish_site"; payload: EditPayload | Record<string, unknown>; expiresAt: string }): Promise<string>;
+    transitionAction(id: string, from: PendingAction["status"], to: PendingAction["status"], payload?: Record<string, unknown>): Promise<boolean>;
+    lastApplied(phone: string): Promise<PendingAction | null>;
+  };
+
+export function supabaseWaStore(db: SupabaseClient): WaFullStore {
   return {
     async claimInbound(e) {
       const { error } = await db.from("wa_messages").insert({
@@ -218,6 +228,49 @@ export function supabaseWaStore(db: SupabaseClient): WaStore & AlertStore {
       const { data, error } = await db.from("wa_conversations").select("last_inbound_at").eq("phone_e164", phone).maybeSingle();
       if (error) fail("lastInboundAt", error);
       return (data?.last_inbound_at as string | null) ?? null;
+    },
+
+    async getConversation(phone): Promise<Conversation> {
+      const { data, error } = await db.from("wa_conversations").select("site_id, state").eq("phone_e164", phone).maybeSingle();
+      if (error) fail("getConversation", error);
+      return { siteId: (data?.site_id as string | null) ?? null, state: ((data?.state ?? {}) as ConvoState) };
+    },
+
+    async saveConversation(phone, c) {
+      const { error } = await db
+        .from("wa_conversations")
+        .upsert({ phone_e164: phone, site_id: c.siteId, state: c.state, updated_at: new Date().toISOString() }, { onConflict: "phone_e164" });
+      if (error) fail("saveConversation", error);
+    },
+
+    async createAction(a) {
+      const { data, error } = await db
+        .from("wa_pending_actions")
+        .insert({ phone_e164: a.phone, user_id: a.userId, site_id: a.siteId, kind: a.kind, payload: a.payload, expires_at: a.expiresAt })
+        .select("id")
+        .single();
+      if (error || !data) fail("createAction", error);
+      return data.id as string;
+    },
+
+    async transitionAction(id, from, to, payload) {
+      const { data, error } = await db.rpc("wa_transition_action", { p_id: id, p_from: from, p_to: to, p_payload: payload ?? null });
+      if (error) fail("transitionAction", error);
+      return data === true;
+    },
+
+    async lastApplied(phone) {
+      const { data, error } = await db
+        .from("wa_pending_actions")
+        .select("id")
+        .eq("phone_e164", phone)
+        .eq("kind", "edit")
+        .eq("status", "done")
+        .order("resolved_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) fail("lastApplied", error);
+      return data ? this.getPendingAction(data.id as string) : null;
     },
 
     async createPendingAction(a) {
