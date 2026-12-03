@@ -107,12 +107,10 @@ function Inner(props: ShopAdminProps) {
     setErr(null);
     try {
       const db = await getAuthenticatedClient();
-      const changed = renumbered.filter((p, i) => p.position !== products[i]?.position || p.id !== products[i]?.id);
-      const results = await Promise.all(
-        changed.map((p) => db.from("products").update({ position: p.position }).eq("id", p.id).eq("site_id", siteId)),
-      );
-      const bad = results.find((r) => r.error);
-      if (bad?.error) throw bad.error;
+      const { error } = await db.rpc("reorder_shop_catalogue", {
+        p_site: siteId, p_categories: false, p_ids: renumbered.map((product) => product.id),
+      });
+      if (error) throw error;
       setProducts(renumbered);
     } catch (e) {
       setErr(errMsg(e));
@@ -129,7 +127,7 @@ function Inner(props: ShopAdminProps) {
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label className="min-w-[12rem] flex-1 text-sm font-medium text-koi-ink/80">
           Search
-          <input className={inputCls} value={q} placeholder="Name or URL name" onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Search products" className={inputCls} value={q} placeholder="Name or URL name" onChange={(e) => setQ(e.target.value)} />
         </label>
         <label className="text-sm font-medium text-koi-ink/80">
           Category

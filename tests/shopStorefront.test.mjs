@@ -76,13 +76,14 @@ const order = (payment) => ({
 });
 
 test("parseOrderStatus accepts all payment states and rejects unknown", () => {
-  for (const p of ["paid", "pending", "failed", "cancelled", "refund_pending"]) {
+  for (const p of ["paid", "pending", "failed", "cancelled", "refund_pending", "refunded"]) {
     assert.equal(parseOrderStatus(order(p))?.payment, p);
   }
   assert.equal(parseOrderStatus(order("weird")), null);
   assert.equal(parseOrderStatus(null), null);
   assert.equal(isFinalPayment("pending"), false);
   assert.equal(isFinalPayment("refund_pending"), true);
+  assert.equal(isFinalPayment("refunded"), true);
 });
 
 test("verifyOrder maps 404 / 500 / network / ok", async () => {
@@ -155,4 +156,23 @@ test("startCheckout sends returnUrl and redirects only to https", async () => {
 
   const net = await startCheckout("S", payload, { ...env(null), fetch: async () => { throw new Error("x"); } });
   assert.equal(net.ok, false);
+});
+
+test("checkout sends the same attempt key for unchanged retries", async () => {
+  const keys = [];
+  const env = {
+    href: "https://shop.example/shop/checkout",
+    assign: () => assert.fail("should not redirect"),
+    fetch: async (_url, init) => {
+      keys.push(init.headers["idempotency-key"]);
+      return resp(503, { error: "Try again" });
+    },
+  };
+  const payload = { lines: [], customer: { name: "Buyer", email: "buyer@example.invalid", phone: "1" }, deliveryMethod: "pickup" };
+  await startCheckout("retry-test", payload, env);
+  await startCheckout("retry-test", payload, env);
+  await startCheckout("retry-test", { ...payload, notes: "changed" }, env);
+  assert.match(keys[0], /^[a-f0-9-]{36}$/);
+  assert.equal(keys[0], keys[1]);
+  assert.notEqual(keys[0], keys[2]);
 });

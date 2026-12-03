@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { createHmac, randomUUID } from "node:crypto";
 import { shopRateLimit } from "@/lib/shop/rateLimit";
 import { paystackRequest, PaystackError } from "@/lib/shop/paystack.server";
 import { requireServiceClient, SHOP_NOT_CONFIGURED } from "@/lib/shop/serviceClient.server";
@@ -6,6 +7,7 @@ import { getShopPaymentConfig, ShopPaymentsNotConfiguredError } from "@/lib/shop
 import { canonicalSiteId } from "@/lib/shop/paymentInput";
 import { parseCheckoutBody } from "@/lib/shop/checkoutInput";
 import { priceCart } from "@/lib/shop/pricing";
+import { DELIVERY_AREA_REQUIRED, quoteDelivery } from "@/lib/shop/deliveryZones";
 import { platformFeeKobo } from "@/lib/shop/money";
 import { newOrderReference } from "@/lib/shop/reference";
 import { keyRefFor } from "@/lib/shop/keyIdentity";
@@ -34,10 +36,14 @@ export async function POST(req: Request, ctx: Ctx) {
   const { siteId: siteParam } = await ctx.params;
   const siteId = canonicalSiteId(siteParam);
   if (!siteId) return json({ error: "Shop not found." }, 404);
+  const intentHeader = req.headers.get("idempotency-key");
+  const suppliedIntent = canonicalSiteId(intentHeader);
+  if (intentHeader !== null && !suppliedIntent) return json({ error: "Invalid checkout attempt." }, 400);
+  const intent = suppliedIntent ?? randomUUID();
 
   // Cheap per-IP limit up front; the per-site backstop runs only after the request is valid and priced,
   // so garbage requests can't exhaust the site's budget and lock out real shoppers.
-  const ipLimited = shopRateLimit(`shop-checkout:${clientIp(req)}`, 10, 60_000);
+  const ipLimited = await shopRateLimit(`shop-checkout:${clientIp(req)}`, 10, 60_000);
   if (ipLimited) return ipLimited;
 
   const rawBody = await req.text();
@@ -55,10 +61,9 @@ export async function POST(req: Request, ctx: Ctx) {
   const db = requireServiceClient();
   if (!db) return json({ error: SHOP_NOT_CONFIGURED }, 500);
 
-  const billingGate = shopGateMessage(await loadSubscription(db, siteId), "card", Date.now());
-  if (billingGate) return json({ error: billingGate }, 403);
-
   try {
+    const billingGate = shopGateMessage(await loadSubscription(db, siteId, { requireReadable: true }), "card", Date.now());
+    if (billingGate) return json({ error: billingGate }, 403);
     const ctxData = await loadCheckoutContext(db, siteId);
     if (!ctxData) return json({ error: "This shop is not open for orders." }, 404);
     const { site, settings } = ctxData;
@@ -68,6 +73,11 @@ export async function POST(req: Request, ctx: Ctx) {
 
     if (input.deliveryMethod === "pickup" && !settings.pickup_enabled) {
       return json({ error: "Pickup is not available for this shop." }, 400);
+    }
+    const delivery = quoteDelivery(settings.delivery_zones, settings.delivery_fee_kobo, input.deliveryMethod, input.deliveryArea, input.address);
+    if (!delivery) return json({ error: DELIVERY_AREA_REQUIRED }, 409);
+    if (input.deliveryMethod === "delivery" && settings.delivery_zones.length > 0 && delivery.feeKobo !== input.deliveryQuoteKobo) {
+      return json({ error: "The delivery rate changed. Refresh checkout to see the current rate." }, 409);
     }
 
     // Current payment mode; its snapshot is stored on the order for verify/webhooks.
@@ -83,7 +93,7 @@ export async function POST(req: Request, ctx: Ctx) {
     // Authoritative pricing from the database; client prices are never accepted.
     const productIds = [...new Set(input.lines.map((l) => l.productId))];
     const { products, variants } = await loadPricingData(db, siteId, productIds);
-    const priced = priceCart(input.lines, products, variants, settings, input.deliveryMethod);
+    const priced = priceCart(input.lines, products, variants, { ...settings, delivery_fee_kobo: delivery.feeKobo }, input.deliveryMethod);
     if (priced.problems.length > 0) {
       return json({ error: "Some items in your cart changed. Please review your cart.", problems: priced.problems }, 409);
     }
@@ -91,54 +101,55 @@ export async function POST(req: Request, ctx: Ctx) {
       return json({ error: "Your cart is empty." }, 400);
     }
 
-    const siteLimited = shopRateLimit(`shop-checkout-site:${siteId}`, 300, 60_000);
+    const siteLimited = await shopRateLimit(`shop-checkout-site:${siteId}`, 300, 60_000);
     if (siteLimited) return siteLimited;
 
     const platformDomain = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site").trim().toLowerCase();
     const customHosts = await loadActiveHostnames(db, siteId);
 
-    // Create the order and its items atomically (create_order, migration 010). Retry on the rare
-    // reference collision (unique_violation). The key ref snapshots which Paystack account the order
-    // will be paid through, so a later key rotation can't make us verify against a different account.
-    const keyRef = keyRefFor(payment.mode, payment.mode === "own_keys" ? payment.secret : null);
-    let order: { id: string; reference: string } | null = null;
-    for (let attempt = 0; attempt < 3 && !order; attempt++) {
-      const reference = newOrderReference();
-      const { data, error } = await db.rpc(
-        "create_order",
-        buildCreateOrderArgs({
-          siteId,
-          reference,
-          customer: input.customer,
-          deliveryMethod: input.deliveryMethod,
-          address: input.address,
-          notes: input.notes,
-          priced,
-          paymentMode: payment.mode,
-          keyRef,
-        }),
-      );
-      if (!error && typeof data === "string") {
-        order = { id: data, reference };
-      } else if (error?.code !== "23505") {
-        throw new Error("Could not create order");
-      }
-    }
-    if (!order) throw new Error("Could not create order");
-
-    const callbackUrl = resolveCallbackUrl({
+    const callbackFor = (reference: string) => resolveCallbackUrl({
       returnUrl: input.returnUrl,
       slug: site.slug,
-      reference: order.reference,
+      reference,
       platformDomain,
       customHosts,
       fallbackOrigin: process.env.NEXT_PUBLIC_SITE_ORIGIN?.trim() || null,
       allowLocal: process.env.NODE_ENV !== "production",
     });
-    if (!callbackUrl) {
-      await db.from("orders").delete().eq("id", order.id);
-      return json({ error: SHOP_NOT_CONFIGURED }, 500);
+    const keyRef = keyRefFor(payment.mode, payment.mode === "own_keys" ? payment.secret : null);
+    const signingKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!signingKey) return json({ error: SHOP_NOT_CONFIGURED }, 500);
+    const fingerprint = createHmac("sha256", signingKey).update(JSON.stringify([
+      input, priced, keyRef, settings.platform_fee_bps, payment.mode === "platform" ? payment.subaccountCode : null,
+    ])).digest("hex");
+    const lease = randomUUID();
+    type CheckoutAttempt = { state: "busy" | "changed" | "ended" | "initialize" | "ready"; id?: string; reference?: string; authorizationUrl?: string };
+    let attempt: CheckoutAttempt | null = null;
+    for (let retry = 0; retry < 3 && !attempt; retry++) {
+      const reference = newOrderReference();
+      if (!callbackFor(reference)) return json({ error: SHOP_NOT_CONFIGURED }, 500);
+      const { data, error } = await db.rpc("begin_shop_checkout", {
+        p_intent: intent,
+        p_fingerprint: fingerprint,
+        p_lease: lease,
+        p_order: { ...buildCreateOrderArgs({
+          siteId, reference, customer: input.customer, deliveryMethod: input.deliveryMethod,
+          address: delivery.address, notes: input.notes, priced, paymentMode: payment.mode, keyRef,
+        }), p_config_revision: payment.mode === "own_keys" ? payment.revision : null },
+      });
+      if (!error && data) attempt = data as CheckoutAttempt;
+      else if (error?.code === "SP409") return json({ error: "Payment settings changed. Please try again." }, 409);
+      else if (error?.code !== "23505") throw new Error("Could not create or resume order.");
     }
+    if (!attempt) throw new Error("Could not create or resume order.");
+    if (attempt.state === "busy") return json({ error: "Your previous payment attempt is still starting. Wait a moment, then try again." }, 409);
+    if (attempt.state === "changed") return json({ error: "This payment attempt no longer matches your bag. Review your order before paying again." }, 409);
+    if (attempt.state === "ended") return json({ error: "This payment attempt has closed. Check your previous order before starting another.", resetAttempt: true }, 409);
+    if (attempt.state === "ready") return json({ authorizationUrl: attempt.authorizationUrl, reference: attempt.reference });
+    if (!attempt.id || !attempt.reference) throw new Error("Missing checkout attempt order.");
+    const order = { id: attempt.id, reference: attempt.reference };
+    const callbackUrl = callbackFor(order.reference);
+    if (!callbackUrl) return json({ error: SHOP_NOT_CONFIGURED }, 500);
 
     const initBody: Record<string, unknown> = {
       amount: priced.totalKobo,
@@ -182,6 +193,9 @@ export async function POST(req: Request, ctx: Ctx) {
       return json({ error: PAYMENT_FAILED }, 502);
     }
 
+    const checkpoint = await db.from("checkout_attempts").update({ authorization_url: authorizationUrl })
+      .eq("site_id", siteId).eq("intent", intent).eq("lease", lease).select("intent").single();
+    if (checkpoint.error) console.error("[shop] could not save checkout authorization", { order: order.id });
     return json({ authorizationUrl, reference: order.reference });
   } catch (err) {
     console.error("[shop] checkout failed", { site: siteId, error: err instanceof Error ? err.message : "error" });

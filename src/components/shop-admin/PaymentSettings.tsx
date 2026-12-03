@@ -14,6 +14,7 @@ type Status = {
   platformAvailable: boolean;
   platform: { subaccount: boolean; bank: string | null; accountLast4: string | null };
   ownKeys: { publicKey: string | null; secretLast4: string | null };
+  retainedForPendingOrders?: boolean;
 };
 type Bank = { name: string; code: string };
 
@@ -85,7 +86,7 @@ function Inner(props: ShopAdminProps) {
       if (!res.ok) throw new Error(res.data.error ?? "Request failed.");
       setStatus(res.data);
       setFeePct(String(res.data.platformFeeBps / 100));
-      setOk(success);
+      setOk(res.data.retainedForPendingOrders ? "New card checkouts with these keys are off. Existing pending payments can still be verified until they settle or expire." : success);
       setPassword("");
       return true;
     } catch (e) {
@@ -122,7 +123,7 @@ function Inner(props: ShopAdminProps) {
       setErr("Enter your password to confirm this change.");
       return;
     }
-    if (!window.confirm("Remove the saved Paystack keys? Customers will not be able to pay with them, and unpaid orders placed with them can no longer be verified.")) return;
+    if (!window.confirm("Stop new checkouts with these Paystack keys? The verification key is kept temporarily for recent pending payments.")) return;
     await submit({}, "Keys removed.", "DELETE");
   }
 

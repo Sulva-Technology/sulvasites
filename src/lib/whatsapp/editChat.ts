@@ -43,9 +43,10 @@ export interface EditDeps {
   lastApplied(phone: string): Promise<PendingAction | null>;
   memberRole(userId: string, siteId: string): Promise<"owner" | "staff" | null>;
   /** Plan allowance (shared with the dashboard's Ask AI). */
-  quota(siteId: string): Promise<{ ok: true } | { ok: false; message: string }>;
+  quota(siteId: string, userId: string): Promise<{ ok: true; reservation?: string } | { ok: false; message: string }>;
   runTurn(i: { siteId: string; messages: AssistantMessage[]; attachments: Attachment[] }): Promise<AssistantResult>;
-  recordUsage(siteId: string, userId: string, result: AssistantResult): Promise<void>;
+  recordUsage(siteId: string, userId: string, result: AssistantResult, reservation?: string): Promise<void>;
+  releaseQuota?(siteId: string, reservation: string): Promise<void>;
   apply(siteId: string, action: AssistantAction): Promise<ApplyResult>;
   undo(siteId: string, undo: UndoRecord): Promise<UndoResult>;
   storeImage(siteId: string, ev: MediaEvent): Promise<{ url: string } | { error: string }>;
@@ -225,7 +226,7 @@ async function runEdit(ctx: ChatContext, convo: Conversation, text: string, atta
     return true;
   }
   const siteMeta = { ...meta, siteId: site.siteId };
-  const quota = await deps.quota(site.siteId);
+  const quota = await deps.quota(site.siteId, ctx.contact.userId);
   if (!quota.ok) {
     await deps.sendText(ctx.phone, quota.message, "quota", siteMeta);
     return true;
@@ -235,7 +236,9 @@ async function runEdit(ctx: ChatContext, convo: Conversation, text: string, atta
   let result: AssistantResult;
   try {
     result = await deps.runTurn({ siteId: site.siteId, messages: history, attachments });
+    await deps.recordUsage(site.siteId, ctx.contact.userId, result, quota.reservation);
   } catch (err) {
+    if (quota.reservation) await deps.releaseQuota?.(site.siteId, quota.reservation);
     console.error("[whatsapp] assistant turn failed", { site: site.siteId, error: err instanceof Error ? err.message : "error" });
     const failures = (typeof convo.state.aiFailures === "number" ? convo.state.aiFailures : 0) + 1;
     await deps.saveConversation(ctx.phone, { siteId: site.siteId, state: { ...convo.state, aiFailures: failures } });
@@ -246,7 +249,6 @@ async function runEdit(ctx: ChatContext, convo: Conversation, text: string, atta
     }
     return true;
   }
-  await deps.recordUsage(site.siteId, ctx.contact.userId, result);
   await deps.saveConversation(ctx.phone, {
     siteId: site.siteId,
     state: { ...convo.state, pending: null, aiFailures: 0, history: pushHistory(history, { role: "assistant", content: result.reply || "(proposed changes)" }) },

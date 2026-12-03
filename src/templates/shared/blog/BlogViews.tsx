@@ -8,7 +8,7 @@ import {
   postsForTag,
   tagSlug,
 } from "@/lib/blog/blogPath";
-import type { BlogData, BlogPost, BlogView } from "@/lib/blog/types";
+import type { BlogData, BlogListing, BlogPost, BlogView } from "@/lib/blog/types";
 import { blogThemeVars } from "./theme";
 import "./blog.css";
 
@@ -50,8 +50,7 @@ export function PostCard({ post, baseUrl, large = false }: { post: BlogPost; bas
   );
 }
 
-function TagBar({ blog, baseUrl, active }: { blog: BlogData; baseUrl: string; active: string | null }) {
-  const tags = allTags(blog.posts).slice(0, 12);
+function TagBar({ tags, baseUrl, active }: { tags: BlogListing["topics"]; baseUrl: string; active: string | null }) {
   if (tags.length === 0) return null;
   return (
     <nav className="sb-tags" aria-label="Topics">
@@ -90,25 +89,27 @@ function Pager({ view, pages, baseUrl }: { view: Extract<BlogView, { kind: "list
 export function BlogIndex({
   blog,
   view,
+  listing,
   baseUrl,
   templateKey,
 }: {
   blog: BlogData;
   view: Extract<BlogView, { kind: "list" | "tag" }>;
+  listing?: BlogListing;
   baseUrl: string;
   templateKey: string;
 }) {
   const source = view.kind === "tag" ? postsForTag(blog.posts, view.tag) : blog.posts;
   // The list leads with the newest featured post (else the newest) on page 1; the grid pages the rest.
-  const lead = view.kind === "list" ? (source.find((p) => p.featured) ?? source[0]) : undefined;
+  const lead = listing ? listing.lead : view.kind === "list" ? (source.find((p) => p.featured) ?? source[0]) : undefined;
   const rest = lead ? source.filter((p) => p !== lead) : source;
-  const { items, pages } = paginate(rest, view.page);
+  const { items, pages } = listing ?? paginate(rest, view.page);
   const showLead = lead && view.page === 1;
 
   return (
     <section className="sb-blog" style={blogThemeVars(templateKey)}>
       <div className="sb-wrap">
-        <TagBar blog={blog} baseUrl={baseUrl} active={view.kind === "tag" ? view.tag : null} />
+        <TagBar tags={listing?.topics ?? allTags(blog.posts).slice(0, 12)} baseUrl={baseUrl} active={view.kind === "tag" ? view.tag : null} />
         {showLead ? <PostCard post={lead} baseUrl={baseUrl} large /> : null}
         {items.length > 0 ? (
           <div className="sb-grid">

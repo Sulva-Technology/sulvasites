@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 
-import type { BlogData, BlogPost, BlogView } from "@/lib/blog/types";
+import type { BlogData, BlogListing, BlogPost, BlogView } from "@/lib/blog/types";
 import { BlogArticle, BlogIndex } from "./BlogViews";
 
 /** The blog content a template renders after its hero on /blog routes (live and sample previews). */
 export function blogSlot(opts: {
   blog: BlogData;
   view: BlogView;
+  listing?: BlogListing;
   post?: BlogPost;
   bodyHtml?: string;
   related?: BlogPost[];
@@ -29,5 +30,5 @@ export function blogSlot(opts: {
       />
     );
   }
-  return <BlogIndex blog={blog} view={view} baseUrl={baseUrl} templateKey={templateKey} />;
+  return <BlogIndex blog={blog} view={view} listing={opts.listing} baseUrl={baseUrl} templateKey={templateKey} />;
 }

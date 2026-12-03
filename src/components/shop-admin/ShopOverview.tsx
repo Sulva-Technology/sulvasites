@@ -4,12 +4,14 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
+import { MAX_DELIVERY_ZONES, MAX_ZONE_NAME, configuredDeliveryZones, parseDeliveryZones } from "@/lib/shop/deliveryZones";
 import {
-  apiFetch, btnCls, cardCls, errMsg, inputCls, NairaInput, NoAccess, Notice, type ShopAdminProps,
+  apiFetch, btnCls, btnGhostCls, cardCls, errMsg, inputCls, NairaInput, NoAccess, Notice, parseNaira, type ShopAdminProps,
 } from "./common";
 import ShopAdminTabs from "./ShopAdminTabs";
 
 type Settings = { enabled: boolean; delivery_fee_kobo: number; pickup_enabled: boolean; pickup_note: string };
+type ZoneDraft = { name: string; fee: string };
 type PaymentStatus = {
   mode: string | null;
   platform: { subaccount: boolean; bank: string | null; accountLast4: string | null };
@@ -26,7 +28,9 @@ export default function ShopOverview(props: ShopAdminProps) {
 function Inner(props: ShopAdminProps) {
   const { siteId, basePath, role } = props;
   const [s, setS] = useState<Settings>(DEFAULTS);
+  const [zones, setZones] = useState<ZoneDraft[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [canSave, setCanSave] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -36,15 +40,20 @@ function Inner(props: ShopAdminProps) {
   const [whatsappOnly, setWhatsappOnly] = useState(false);
 
   const load = useCallback(async () => {
+    setLoaded(false);
+    setCanSave(false);
+    setZones([]);
+    setS(DEFAULTS);
     try {
       const db = await getAuthenticatedClient();
       const { data, error } = await db
         .from("shop_settings")
-        .select("enabled, delivery_fee_kobo, pickup_enabled, pickup_note")
+        .select("enabled, delivery_fee_kobo, pickup_enabled, pickup_note, delivery_zones")
         .eq("site_id", siteId)
         .maybeSingle();
       if (error) throw error;
       if (data) {
+        setZones(configuredDeliveryZones(data.delivery_zones).map((zone) => ({ name: zone.name, fee: String(zone.feeKobo / 100) })));
         setS({
           enabled: Boolean(data.enabled),
           delivery_fee_kobo: Number(data.delivery_fee_kobo),
@@ -52,6 +61,7 @@ function Inner(props: ShopAdminProps) {
           pickup_note: data.pickup_note ?? "",
         });
       }
+      setCanSave(true);
       const [p, o, m] = await Promise.all([
         db.from("products").select("id", { count: "exact", head: true }).eq("site_id", siteId),
         db.from("orders").select("id", { count: "exact", head: true }).eq("site_id", siteId).eq("status", "paid"),
@@ -79,6 +89,13 @@ function Inner(props: ShopAdminProps) {
   }, [load]);
 
   async function save() {
+    if (!canSave) return;
+    const deliveryZones = parseDeliveryZones(zones.map((zone) => ({ name: zone.name, feeKobo: parseNaira(zone.fee) ?? -1 })));
+    if (!deliveryZones) {
+      setOk(null);
+      setErr("Give each delivery area a unique name and a valid fee between ₦0 and ₦1,000,000.");
+      return;
+    }
     setBusy(true);
     setErr(null);
     setOk(null);
@@ -89,6 +106,7 @@ function Inner(props: ShopAdminProps) {
           site_id: siteId,
           enabled: s.enabled,
           delivery_fee_kobo: s.delivery_fee_kobo,
+          delivery_zones: deliveryZones,
           pickup_enabled: s.pickup_enabled,
           pickup_note: s.pickup_note.trim() || null,
         },
@@ -124,14 +142,34 @@ function Inner(props: ShopAdminProps) {
               <input type="checkbox" checked={s.enabled} onChange={(e) => setS({ ...s, enabled: e.target.checked })} />
               Shop enabled (visible to customers once the site is published)
             </label>
-            <div className="mt-3 text-sm font-medium text-koi-ink/80">
+            {zones.length === 0 ? <div className="mt-3 text-sm font-medium text-koi-ink/80">
               <label htmlFor="delivery-fee">Delivery fee (₦)</label>
               <NairaInput
                 id="delivery-fee"
                 valueKobo={s.delivery_fee_kobo}
                 onChange={(k) => setS({ ...s, delivery_fee_kobo: k ?? 0 })}
               />
-            </div>
+            </div> : null}
+            <fieldset className="mt-4 space-y-2 text-sm" disabled={!canSave || busy}>
+              <legend className="font-medium">Delivery areas</legend>
+              <p className="text-koi-ink/65">Add areas to limit delivery to those locations and set a fee for each one.</p>
+              {zones.map((zone, index) => (
+                <div key={index} className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] items-end gap-2">
+                  <label>Area
+                    <input className={inputCls} value={zone.name} maxLength={MAX_ZONE_NAME} placeholder="e.g. Ikeja"
+                      onChange={(event) => setZones((rows) => rows.map((row, i) => i === index ? { ...row, name: event.target.value } : row))} />
+                  </label>
+                  <label>Fee (₦)
+                    <input className={inputCls} inputMode="decimal" value={zone.fee}
+                      onChange={(event) => setZones((rows) => rows.map((row, i) => i === index ? { ...row, fee: event.target.value } : row))} />
+                  </label>
+                  <button type="button" className={btnGhostCls} aria-label={`Remove delivery area ${index + 1}`}
+                    onClick={() => setZones((rows) => rows.filter((_, i) => i !== index))}>Remove</button>
+                </div>
+              ))}
+              <button type="button" className={btnGhostCls} disabled={zones.length >= MAX_DELIVERY_ZONES}
+                onClick={() => setZones((rows) => [...rows, { name: "", fee: "0" }])}>Add delivery area</button>
+            </fieldset>
             <label className="mt-3 flex items-center gap-2 text-sm text-koi-ink/80">
               <input
                 type="checkbox"
@@ -153,7 +191,7 @@ function Inner(props: ShopAdminProps) {
               </label>
             ) : null}
             <div className="mt-4 flex items-center gap-3">
-              <button type="button" className={btnCls} disabled={busy} onClick={save}>
+              <button type="button" className={btnCls} disabled={busy || !canSave} onClick={save}>
                 {busy ? "Saving…" : "Save"}
               </button>
               {ok ? <span className="text-sm text-green-700">{ok}</span> : null}

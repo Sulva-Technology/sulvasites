@@ -78,7 +78,7 @@ export function NoAccess() {
   return <Notice kind="warn">Your role does not have access to this section.</Notice>;
 }
 
-function parseNaira(text: string): number | null | undefined {
+export function parseNaira(text: string): number | null | undefined {
   const t = text.trim();
   if (t === "") return null;
   if (!/^\d+(\.\d{0,2})?$/.test(t)) return undefined;

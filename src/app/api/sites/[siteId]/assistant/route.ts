@@ -6,10 +6,8 @@ import { cleanAttachments } from "@/lib/ai/agent/attachments";
 import { AssistantOutputError, runAssistantTurn } from "@/lib/ai/agent/run.server";
 import { aiErrorResponse } from "@/lib/ai/http.server";
 import { loadBlog, loadShop, loadSnapshot, usedThisMonth } from "@/lib/ai/assistantContext.server";
+import { finishAssistantTurn, releaseAssistantTurn, reserveAssistantTurn } from "@/lib/ai/assistantQuota.server";
 import {
-  USAGE_CHAT,
-  USAGE_COUNTED,
-  chatAllowanceFor,
   monthlyLimitFor,
   normalizeAssistantMessages,
   usageFeatureFor,
@@ -96,26 +94,18 @@ export async function POST(req: Request, ctx: Ctx) {
   const focusPage = typeof b.focusPage === "string" ? b.focusPage.slice(0, 80) : undefined;
   const attachments = cleanAttachments(b.attachments, siteId, process.env.NEXT_PUBLIC_SUPABASE_URL);
 
-  const limit = effectiveAiLimit(auth.role, await loadSubscription(supabaseService(), siteId), monthlyLimitFor(auth.role, process.env));
-  const used = await usedThisMonth(siteId);
-  if (limit !== null && used !== null && used >= limit) {
-    return json(
-      {
-        error: `You've used all ${limit} AI requests for this month. Your allowance resets on the 1st — or upgrade your plan in Billing.`,
-        usage: { used, limit } satisfies Usage,
-      },
-      429,
-    );
-  }
-  const chatLimit = chatAllowanceFor(limit);
-  if (chatLimit !== null) {
-    const chats = await usedThisMonth(siteId, USAGE_CHAT);
-    if (chats !== null && chats >= chatLimit) {
-      return json({ error: "You've reached this month's limit for AI chat. It resets on the 1st.", usage: { used: used ?? 0, limit } }, 429);
-    }
-  }
-
+  const db = supabaseService();
+  let reservation: string | null = null;
   try {
+    const limit = effectiveAiLimit(auth.role, await loadSubscription(db, siteId, { requireReadable: true }), monthlyLimitFor(auth.role, process.env));
+    const reserved = await reserveAssistantTurn(db, siteId, auth.userId, limit);
+    if (reserved.id === null) {
+      const hint = reserved.reason === "edits" ? "You've used this month's AI edit allowance. It resets on the 1st."
+        : reserved.reason === "chat" ? "You've reached this month's AI chat allowance. It resets on the 1st."
+          : "Another AI request is using the remaining allowance. Try again shortly.";
+      return json({ error: hint, usage: { used: reserved.used, limit } satisfies Usage }, 429);
+    }
+    reservation = reserved.id;
     const [snapshot, shop] = await Promise.all([loadSnapshot(siteId), loadShop(siteId)]);
     if (!snapshot) return json({ error: "Site not found." }, 404);
     snapshot.shop = shop;
@@ -132,17 +122,13 @@ export async function POST(req: Request, ctx: Ctx) {
     });
     console.info(`assistant turn: ${meta.path}${meta.fellBack ? " (fell back)" : ""} via ${meta.provider ?? "?"}:${meta.model ?? "?"}, ${result.actions.length} proposal(s)`);
 
-    // Only an answer that proposes a change uses up the allowance; advice and "I didn't get that" are free.
-    const feature = usageFeatureFor(result);
-    const { error: logError } = await supabaseService()
-      .from("ai_usage")
-      .insert({ site_id: siteId, user_id: auth.userId, feature });
-    if (logError) console.error("ai_usage insert failed:", logError.message);
-
-    const usedNow = (used ?? 0) + (feature === USAGE_COUNTED ? 1 : 0);
+    const usedNow = await finishAssistantTurn(db, siteId, reservation, usageFeatureFor(result));
+    reservation = null;
     return json({ ...result, usage: { used: usedNow, limit } satisfies Usage });
   } catch (e) {
     if (e instanceof AssistantOutputError) return json({ error: "The AI gave a muddled answer. Please send your message again." }, 422);
     return aiErrorResponse(e);
+  } finally {
+    if (reservation) await releaseAssistantTurn(db, siteId, reservation).catch(() => console.error("[assistant] release failed"));
   }
 }

@@ -1,6 +1,7 @@
 /** Pure mapping of public shop DB rows to ShopData. Relative imports only (unit-tested). */
 import type { ShopCategory, ShopData, ShopImage, ShopProduct, ShopVariant } from "./types.ts";
 import { parseCheckoutMode } from "./checkoutMode.ts";
+import { configuredDeliveryZones } from "./deliveryZones.ts";
 
 type Row = Record<string, unknown>;
 
@@ -91,6 +92,7 @@ export function mapShopRows(input: {
     currency: "NGN",
     settings: {
       deliveryFeeKobo: int(s.delivery_fee_kobo) ?? 0,
+      ...(s.delivery_zones === undefined ? {} : { deliveryZones: configuredDeliveryZones(s.delivery_zones) }),
       pickupEnabled: s.pickup_enabled === true,
       pickupNote: str(s.pickup_note),
       checkoutMode: parseCheckoutMode(s.checkout_mode),

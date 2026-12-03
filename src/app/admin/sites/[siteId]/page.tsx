@@ -187,7 +187,7 @@ export default function SiteOverviewPage({
 
   async function onPublishSite() {
     if (!siteId) return;
-    if (!window.confirm("Publish this site and all its pages?")) return;
+    if (!window.confirm("Publish this site and all saved page drafts?")) return;
 
     setPublishSuccess(null);
     setPublishError(null);
@@ -204,11 +204,7 @@ export default function SiteOverviewPage({
         }),
       );
       chrome?.setStatus(res.site.status);
-      if (res.extraPagesError) {
-        setPublishError(`Site published, but the extra pages are still drafts (${res.extraPagesError}). Publish them from each page's editor.`);
-      } else {
-        setPublishSuccess("Site published.");
-      }
+      setPublishSuccess("Site published.");
     } catch (err) {
       setPublishError(formatSupabaseError(err));
     } finally {
@@ -218,7 +214,7 @@ export default function SiteOverviewPage({
 
   async function onUnpublishSite() {
     if (!siteId) return;
-    if (!window.confirm("Unpublish this site and set all pages back to draft?")) return;
+    if (!window.confirm("Take this site offline? Your pages and saved drafts will be kept.")) return;
 
     setPublishSuccess(null);
     setPublishError(null);

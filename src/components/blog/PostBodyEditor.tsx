@@ -1,122 +1,137 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 
 import { SITE_IMAGE_TYPES, uploadSiteImage } from "@/lib/assets";
+import { bodyEditorExtensions, plainTextBlocks, postImage } from "@/lib/blog/bodyEditor";
+import { safeUrl, sanitizePostHtml } from "@/lib/blog/sanitize";
 
 /**
  * A small word-processor for post bodies: headings, bold/italic, lists, quotes, links and images.
  * Emits HTML; the public site sanitises it again before showing it.
  */
 
-type Cmd = { label: string; title: string; run: () => void; active?: () => boolean };
+type Cmd = { label: string; title: string; run: () => void; active?: boolean };
 
-function exec(command: string, value?: string) {
-  // execCommand is deprecated but remains the only cross-browser way to edit rich text without a library.
-  document.execCommand(command, false, value);
-}
-
-/** Toolbar state; false during server rendering. */
-function stateOf(command: string): boolean {
-  if (typeof document === "undefined") return false;
-  try {
-    return document.queryCommandState(command);
-  } catch {
-    return false;
-  }
-}
-
-function blockIs(tag: string): boolean {
-  if (typeof document === "undefined") return false;
-  try {
-    return String(document.queryCommandValue("formatBlock")).toLowerCase() === tag;
-  } catch {
-    return false;
-  }
-}
-
-function escapeHtml(s: string) {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
+const EDITOR_ATTRIBUTES = {
+  class: "post-body-editor min-h-[320px] px-5 py-4 text-[15px] leading-7 text-koi-ink outline-none",
+  role: "textbox",
+  "aria-multiline": "true",
+  "aria-label": "Post text",
+  spellcheck: "true",
+};
 
 export default function PostBodyEditor({
   siteId,
   value,
   onChange,
-  resetKey,
 }: {
   siteId: string;
   value: string;
   onChange: (html: string) => void;
-  /** Changes when a different post loads, so the editor swaps its content. */
-  resetKey: string;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const [initialContent] = useState(() => sanitizePostHtml(value));
+  const editor = useEditor({
+    extensions: bodyEditorExtensions,
+    immediatelyRender: false,
+    content: initialContent,
+    onUpdate: ({ editor }) => onChange(editor.isEmpty ? "" : editor.getHTML()),
+    editorProps: {
+      attributes: EDITOR_ATTRIBUTES,
+      handlePaste: (_view, event) => {
+        // Insert text nodes only, including when the clipboard also offers formatted HTML.
+        const blocks = plainTextBlocks(event.clipboardData?.getData("text/plain") ?? "");
+        if (blocks.length) editor?.commands.insertContent(blocks, { applyInputRules: false, applyPasteRules: false });
+        return true;
+      },
+    },
+  });
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: body }) => body && ({
+      heading: body.getAttributes("heading").level,
+      bold: body.isActive("bold"),
+      italic: body.isActive("italic"),
+      bulletList: body.isActive("bulletList"),
+      orderedList: body.isActive("orderedList"),
+      blockquote: body.isActive("blockquote"),
+    }),
+  });
   const fileRef = useRef<HTMLInputElement>(null);
-  const [, force] = useState(0);
+  const altRef = useRef<HTMLInputElement>(null);
+  const linkInput = useRef<HTMLInputElement>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkError, setLinkError] = useState<string | null>(null);
+  const [image, setImage] = useState<{ file: File; alt: string; decorative: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Load content only when the post changes; typing must not re-render the DOM under the caret.
   useEffect(() => {
-    if (ref.current) ref.current.innerHTML = value || "<p><br></p>";
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [resetKey]);
+    if (image?.file) altRef.current?.focus();
+  }, [image?.file]);
 
   useEffect(() => {
-    const onSel = () => force((n) => n + 1);
-    document.addEventListener("selectionchange", onSel);
-    return () => document.removeEventListener("selectionchange", onSel);
-  }, []);
+    if (linkOpen) linkInput.current?.focus();
+  }, [linkOpen]);
 
-  const emit = () => onChange(ref.current?.innerHTML ?? "");
-  const run = (fn: () => void) => () => {
-    ref.current?.focus();
-    try {
-      exec("defaultParagraphSeparator", "p");
-    } catch {
-      /* not supported: browsers fall back to <div>, which the sanitiser turns into <p> */
+  function startLink() {
+    setLinkUrl(editor?.getAttributes("link").href ?? "");
+    setLinkError(null);
+    setLinkOpen(true);
+  }
+
+  function insertLink() {
+    const url = safeUrl(linkUrl.trim(), "href");
+    if (!url) return setLinkError("Enter a valid link, such as https://example.com or /contact.");
+    if (!editor) return;
+    const command = editor.chain().focus();
+    const updating = editor.isActive("link");
+    if (editor.state.selection.empty && !updating) {
+      command.insertContent({ type: "text", text: url, marks: [{ type: "link", attrs: { href: url } }] }).run();
+    } else {
+      if (updating && editor.state.selection.empty) command.extendMarkRange("link");
+      command.setLink({ href: url }).run();
     }
-    fn();
-    emit();
-  };
-
-  const toggleBlock = (tag: string) => run(() => exec("formatBlock", blockIs(tag) ? "<p>" : `<${tag}>`));
+    setLinkOpen(false);
+  }
 
   const cmds: Cmd[] = [
-    { label: "H2", title: "Heading", run: toggleBlock("h2"), active: () => blockIs("h2") },
-    { label: "H3", title: "Subheading", run: toggleBlock("h3"), active: () => blockIs("h3") },
-    { label: "B", title: "Bold (Ctrl+B)", run: run(() => exec("bold")), active: () => stateOf("bold") },
-    { label: "I", title: "Italic (Ctrl+I)", run: run(() => exec("italic")), active: () => stateOf("italic") },
-    { label: "• List", title: "Bulleted list", run: run(() => exec("insertUnorderedList")), active: () => stateOf("insertUnorderedList") },
-    { label: "1. List", title: "Numbered list", run: run(() => exec("insertOrderedList")), active: () => stateOf("insertOrderedList") },
-    { label: "“ Quote", title: "Quote", run: toggleBlock("blockquote"), active: () => blockIs("blockquote") },
+    { label: "H2", title: "Heading", run: () => editor?.chain().focus().toggleHeading({ level: 2 }).run(), active: active?.heading === 2 },
+    { label: "H3", title: "Subheading", run: () => editor?.chain().focus().toggleHeading({ level: 3 }).run(), active: active?.heading === 3 },
+    { label: "B", title: "Bold", run: () => editor?.chain().focus().toggleBold().run(), active: active?.bold },
+    { label: "I", title: "Italic", run: () => editor?.chain().focus().toggleItalic().run(), active: active?.italic },
+    { label: "• List", title: "Bulleted list", run: () => editor?.chain().focus().toggleBulletList().run(), active: active?.bulletList },
+    { label: "1. List", title: "Numbered list", run: () => editor?.chain().focus().toggleOrderedList().run(), active: active?.orderedList },
+    { label: "“ Quote", title: "Quote", run: () => editor?.chain().focus().toggleBlockquote().run(), active: active?.blockquote },
     {
       label: "Link",
       title: "Add a link to the selected text",
-      run: run(() => {
-        const url = window.prompt("Link address (https://… or /page)");
-        if (!url) return;
-        exec("createLink", url.trim());
-      }),
+      run: startLink,
     },
-    { label: "Unlink", title: "Remove link", run: run(() => exec("unlink")) },
-    { label: "— Line", title: "Divider", run: run(() => exec("insertHorizontalRule")) },
-    { label: "Clear", title: "Clear formatting", run: run(() => { exec("removeFormat"); exec("formatBlock", "<p>"); }) },
+    { label: "Unlink", title: "Remove link", run: () => editor?.chain().focus().extendMarkRange("link").unsetLink().run() },
+    { label: "— Line", title: "Divider", run: () => editor?.chain().focus().setHorizontalRule().run() },
+    { label: "Clear", title: "Clear formatting", run: () => editor?.chain().focus().unsetAllMarks().clearNodes().run() },
   ];
 
-  async function onImage(file: File | undefined) {
-    if (!file) return;
+  async function insertImage() {
+    if (!editor || !image || (!image.decorative && !image.alt.trim())) return;
+    const position = editor.state.selection.to;
     setBusy(true);
     setError(null);
+    editor.setEditable(false, false);
     try {
-      const url = await uploadSiteImage(siteId, file);
-      ref.current?.focus();
-      exec("insertHTML", `<figure><img src="${escapeHtml(url)}" alt=""></figure><p><br></p>`);
-      emit();
+      const url = await uploadSiteImage(siteId, image.file);
+      if (editor.isDestroyed) return;
+      editor.setEditable(true, false);
+      const alt = image.decorative ? "" : image.alt.trim();
+      editor.chain().focus().insertContentAt(Math.min(position, editor.state.doc.content.size), [postImage(url, alt), { type: "paragraph" }]).run();
+      setImage(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed.");
     } finally {
+      if (!editor.isDestroyed && !editor.isEditable) editor.setEditable(true, false);
       setBusy(false);
       if (fileRef.current) fileRef.current.value = "";
     }
@@ -133,7 +148,8 @@ export default function PostBodyEditor({
             type="button"
             title={c.title}
             aria-label={c.title}
-            aria-pressed={c.active ? !!c.active() : undefined}
+            aria-pressed={c.active}
+            disabled={!editor || busy}
             className={btn}
             onMouseDown={(e) => e.preventDefault()}
             onClick={c.run}
@@ -141,7 +157,7 @@ export default function PostBodyEditor({
             {c.label}
           </button>
         ))}
-        <button type="button" className={btn} title="Insert a photo" disabled={busy} onMouseDown={(e) => e.preventDefault()} onClick={() => fileRef.current?.click()}>
+        <button type="button" className={btn} title="Insert a photo" disabled={!editor || busy} onMouseDown={(e) => e.preventDefault()} onClick={() => fileRef.current?.click()}>
           {busy ? "Uploading…" : "Photo"}
         </button>
         <input
@@ -149,35 +165,47 @@ export default function PostBodyEditor({
           type="file"
           accept={SITE_IMAGE_TYPES.join(",")}
           className="hidden"
-          onChange={(e) => void onImage(e.target.files?.[0])}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) setImage({ file, alt: "", decorative: false });
+            e.target.value = "";
+          }}
         />
       </div>
-      <div
-        ref={ref}
-        className="post-body-editor min-h-[320px] px-5 py-4 text-[15px] leading-7 text-koi-ink outline-none"
-        contentEditable
-        suppressContentEditableWarning
-        role="textbox"
-        aria-multiline="true"
-        aria-label="Post text"
-        spellCheck
-        onInput={emit}
-        onBlur={emit}
-        onPaste={(e) => {
-          // Paste as plain paragraphs so formatting from Word / web pages doesn't come along.
-          const text = e.clipboardData.getData("text/plain");
-          if (!text) return;
-          e.preventDefault();
-          const html = text
-            .replace(/\r\n?/g, "\n")
-            .split(/\n{2,}/)
-            .map((para) => `<p>${escapeHtml(para.trim()).replace(/\n/g, "<br>")}</p>`)
-            .filter((p) => p !== "<p></p>")
-            .join("");
-          exec("insertHTML", html || escapeHtml(text));
-          emit();
-        }}
-      />
+      {linkOpen ? (
+        <fieldset className="space-y-2 border-b border-koi-ink/10 p-3 text-sm">
+          <legend className="sr-only">Insert link</legend>
+          <label className="block">Link address
+            <input ref={linkInput} value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); insertLink(); } }}
+              className="mt-1 block w-full rounded-md border border-koi-ink/20 px-2 py-1" />
+          </label>
+          {linkError ? <p role="alert" className="text-red-700">{linkError}</p> : null}
+          <div className="flex gap-2">
+            <button type="button" className={btn} onClick={insertLink}>Insert link</button>
+            <button type="button" className={btn} onClick={() => { setLinkOpen(false); editor?.commands.focus(); }}>Cancel</button>
+          </div>
+        </fieldset>
+      ) : null}
+      {image ? (
+        <fieldset className="space-y-2 border-b border-koi-ink/10 p-3 text-sm" disabled={busy}>
+          <legend className="sr-only">Insert photo</legend>
+          <label className="block">Describe the photo for someone who can’t see it.
+            <input ref={altRef} value={image.alt} maxLength={240} disabled={image.decorative}
+              onChange={(event) => setImage({ ...image, alt: event.target.value })}
+              className="mt-1 block w-full rounded-md border border-koi-ink/20 px-2 py-1" />
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={image.decorative} onChange={(event) => setImage({ ...image, decorative: event.target.checked })} />
+            This photo is decorative.
+          </label>
+          <div className="flex gap-2">
+            <button type="button" className={btn} onClick={() => void insertImage()} disabled={!image.decorative && !image.alt.trim()}>Insert photo</button>
+            <button type="button" className={btn} onClick={() => { setImage(null); editor?.commands.focus(); }}>Cancel</button>
+          </div>
+        </fieldset>
+      ) : null}
+      <EditorContent editor={editor} className="min-h-[320px]" />
       {error ? <p className="border-t border-red-100 bg-red-50 px-4 py-2 text-xs text-red-700">{error}</p> : null}
     </div>
   );

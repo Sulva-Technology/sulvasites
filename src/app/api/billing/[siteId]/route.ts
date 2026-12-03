@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 
-import { sendSalesEmail } from "@/lib/billing/email.server";
-import { disableSubscription, manageLink, verifyTransaction } from "@/lib/billing/paystackBilling.server";
+import { deliverOneDomainRequest } from "@/lib/billing/domainRequestDelivery.server";
+import { manageLink, verifyTransaction } from "@/lib/billing/paystackBilling.server";
+import { processSubscriptionCancellation } from "@/lib/billing/cancellation.server";
 import { isBillingReference } from "@/lib/billing/reference";
 import { daysLeft, isLive } from "@/lib/billing/subscriptionState";
-import { loadSubscription } from "@/lib/billing/subscriptions.server";
+import { billingContactFor, loadSubscription } from "@/lib/billing/subscriptions.server";
 import { settleFirstCharge } from "@/lib/billing/webhook.server";
 import { parseBillingEvent } from "@/lib/billing/webhookEvents";
 import { intervalPrice, isPromoActive, offeredPlans, parsePlanId, planId, type OfferedPlan } from "@/lib/marketing/pricing";
@@ -19,6 +20,7 @@ export const maxDuration = 60;
 
 type Ctx = { params: Promise<{ siteId: string }> };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+const HISTORY_PAGE_SIZE = 20;
 const DOMAIN_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
 /**
@@ -43,13 +45,29 @@ export async function GET(req: Request, ctx: Ctx) {
   const db = supabaseService();
 
   // Back from Paystack: settle now instead of waiting for the webhook.
-  const ref = new URL(req.url).searchParams.get("verify");
-  if (ref && isBillingReference(ref) && !rateLimit(`billing-verify:${auth.userId}`, { limit: 10, windowMs: 10 * 60_000 })) {
+  const params = new URL(req.url).searchParams;
+  const ref = params.get("verify");
+  const historyPage = Number(params.get("historyPage") ?? 0);
+  if (!Number.isSafeInteger(historyPage) || historyPage < 0 || historyPage > 1_000_000) {
+    return json({ error: "Invalid payment history page." }, 400);
+  }
+  const checkout = ref && isBillingReference(ref)
+    ? await db.from("billing_events").select("status").eq("event_key", ref).eq("site_id", siteId).eq("kind", "checkout").maybeSingle()
+    : null;
+  let paymentStatus = ref ? (checkout?.error ? "pending" : checkout?.data ? "pending" : "unavailable") : null;
+  if (checkout?.data?.status === "paid") paymentStatus = "confirmed";
+  if (checkout?.data?.status === "mismatch") paymentStatus = "review";
+  if (ref && checkout?.data && paymentStatus === "pending" && !rateLimit(`billing-verify:${auth.userId}`, { limit: 10, windowMs: 10 * 60_000 })) {
     try {
       const tx = await verifyTransaction(ref);
+      if (tx.status === "failed" || tx.status === "abandoned") paymentStatus = "failed";
       if (tx.status === "success") {
         const ev = parseBillingEvent({ event: "charge.success", data: tx });
-        if (ev.kind === "first_charge") await settleFirstCharge(db, ev);
+        if (ev.kind === "first_charge" && ev.reference === ref) {
+          const result = await settleFirstCharge(db, ev);
+          if (result === "settled" || result === "already") paymentStatus = "confirmed";
+          if (result === "mismatch") paymentStatus = "review";
+        }
       }
     } catch (err) {
       console.error("[billing] verify failed", err instanceof Error ? err.message : "error");
@@ -57,12 +75,23 @@ export async function GET(req: Request, ctx: Ctx) {
   }
 
   const sub = await loadSubscription(db, siteId);
-  const [events, domains] = await Promise.all([
-    db.from("billing_events").select("kind, amount_kobo, status, plan_id, created_at").eq("site_id", siteId).neq("status", "pending").order("created_at", { ascending: false }).limit(20),
+  const [events, domains, cancellation, billingContact] = await Promise.all([
+    db.from("billing_events").select("kind, amount_kobo, status, plan_id, created_at", { count: "exact" })
+      .eq("site_id", siteId).neq("status", "pending").order("created_at", { ascending: false }).order("id", { ascending: false })
+      .range(historyPage * HISTORY_PAGE_SIZE, (historyPage + 1) * HISTORY_PAGE_SIZE - 1),
     db.from("domain_requests").select("desired_name, status, renews_at").eq("site_id", siteId).order("created_at", { ascending: false }),
+    sub?.paystack_subscription_code ? db.from("subscription_cancellations").select("subscription_code")
+      .eq("site_id", siteId).eq("subscription_code", sub.paystack_subscription_code).is("completed_at", null).maybeSingle() : null,
+    sub && auth.role === "owner" ? billingContactFor(db, sub).catch(() => null) : null,
   ]);
   const now = Date.now();
   return json({
+    paymentStatus,
+    cancellationPending: !!cancellation?.data,
+    billingContact: billingContact ? (billingContact === auth.userId ? "you" : "another-owner") : null,
+    historyUnavailable: !!events.error,
+    historyHasNext: (historyPage + 1) * HISTORY_PAGE_SIZE < (events.count ?? 0),
+    domainsUnavailable: !!domains.error,
     subscription: sub && {
       status: sub.status, tier: sub.tier, interval: sub.interval, plan_id: sub.plan_id,
       trial_ends_at: sub.trial_ends_at, current_period_end: sub.current_period_end,
@@ -87,13 +116,22 @@ export async function POST(req: Request, ctx: Ctx) {
   const db = supabaseService();
   const sub = await loadSubscription(db, siteId);
 
+  if (body?.action === "billing-contact") {
+    if (!sub || !auth.email) return json({ error: "Your account cannot receive billing emails for this site." }, 409);
+    const saved = await db.from("site_subscriptions").update({ billing_contact_id: auth.userId })
+      .eq("site_id", siteId).select("site_id").single();
+    if (saved.error) return json({ error: "Could not save your billing contact." }, 500);
+    return json({ ok: true });
+  }
+
   if (body?.action === "domain") {
     const name = (body.desiredName ?? "").trim().toLowerCase();
     if (!DOMAIN_RE.test(name) || name.length > 100) return json({ error: "Enter a domain like yourbusiness.com.ng." }, 400);
-    const { error } = await db.from("domain_requests").insert({ site_id: siteId, requested_by: auth.userId, desired_name: name });
-    if (error) return json({ error: "Could not send your request." }, 500);
-    await sendSalesEmail(`Domain add-on request: ${name}`, `Site: ${siteId}\nOwner: ${auth.email ?? auth.userId}\nDomain: ${name}`);
-    return json({ ok: true });
+    const { data, error } = await db.rpc("enqueue_domain_request", { p_site: siteId, p_user: auth.userId, p_name: name });
+    if (error || !data?.id) return json({ error: "Could not record your request." }, 500);
+    const requestId = String(data.id);
+    after(async () => { await deliverOneDomainRequest(db, requestId); });
+    return json({ ok: true, existing: data.created !== true });
   }
 
   if (!sub?.paystack_subscription_code) return json({ error: "There's no active card subscription on this site." }, 409);
@@ -111,17 +149,12 @@ export async function POST(req: Request, ctx: Ctx) {
     if (!["active", "past_due"].includes(sub.status)) return json({ error: "There's no active subscription to cancel." }, 409);
     const { data: secret } = await db.from("billing_secrets").select("email_token").eq("site_id", siteId).maybeSingle();
     if (!secret?.email_token) return json({ error: "Could not cancel. Please contact Sulvatech." }, 500);
-    try {
-      await disableSubscription(sub.paystack_subscription_code, secret.email_token as string);
-    } catch {
-      return json({ error: "Could not reach Paystack. Please try again." }, 502);
-    }
-    const { error: updateError } = await db.from("site_subscriptions").update({ status: "cancelling", grace_ends_at: null }).eq("site_id", siteId);
-    if (updateError) {
-      console.error("[billing] cancel status update failed", updateError.message);
-      return json({ error: "Cancelled with Paystack, but we couldn't update your site. Please contact Sulvatech." }, 500);
-    }
-    return json({ ok: true });
+    const queued = await db.from("subscription_cancellations").upsert({
+      subscription_code: sub.paystack_subscription_code, site_id: siteId, email_token: secret.email_token,
+    }, { onConflict: "subscription_code", ignoreDuplicates: true });
+    if (queued.error) return json({ error: "Could not record your cancellation request. Please try again." }, 503);
+    const completed = await processSubscriptionCancellation(db, sub.paystack_subscription_code);
+    return json({ ok: true, pending: !completed }, completed ? 200 : 202);
   }
 
   return json({ error: "Unknown action." }, 400);

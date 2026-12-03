@@ -28,7 +28,7 @@ export async function POST(req: Request, ctx: Ctx) {
   const siteId = canonicalSiteId(siteParam);
   if (!siteId) return json({ error: "Not found." }, 404);
 
-  const ipLimited = shopRateLimit(`inbox-ip:${clientIp(req)}`, INBOX_LIMITS.ipMax, INBOX_LIMITS.ipWindowMs);
+  const ipLimited = await shopRateLimit(`inbox-ip:${clientIp(req)}`, INBOX_LIMITS.ipMax, INBOX_LIMITS.ipWindowMs);
   if (ipLimited) return ipLimited;
 
   const declared = Number(req.headers.get("content-length"));
@@ -60,11 +60,11 @@ export async function POST(req: Request, ctx: Ctx) {
     if (siteErr) throw new Error("site lookup");
     if (!site || site.status !== "published") return json({ error: "Not found." }, 404);
 
-    const sub = await loadSubscription(db, siteId);
+    const sub = await loadSubscription(db, siteId, { requireReadable: true });
     const billingGate = siteGateMessage(sub, Date.now());
     if (billingGate) return json({ error: billingGate }, 403);
 
-    const siteLimited = shopRateLimit(`inbox-site:${siteId}`, INBOX_LIMITS.siteMax, INBOX_LIMITS.siteWindowMs);
+    const siteLimited = await shopRateLimit(`inbox-site:${siteId}`, INBOX_LIMITS.siteMax, INBOX_LIMITS.siteWindowMs);
     if (siteLimited) return siteLimited;
 
     const score = spamScore(input);

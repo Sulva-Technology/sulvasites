@@ -3,9 +3,12 @@ import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 
 import { isTemplateKey } from "@/lib/ai/templateChoice";
+import { normalizeEmail } from "@/lib/billing/identity";
+import { isUnlimitedBuilder } from "@/lib/billing/signupGuard";
 import { hashSignal } from "@/lib/billing/signupSignals.server";
-import { clientIp } from "@/lib/shop/requestIp";
 import { shopRateLimit } from "@/lib/shop/rateLimit";
+import { canonicalSiteId } from "@/lib/shop/paymentInput";
+import { signupBuildBudgets, signupNetworkIp } from "@/lib/signup/buildLimits";
 import { createTrialSite } from "@/lib/signup/createTrialSite.server";
 import { parseSignupBody } from "@/lib/signup/fallbackSite";
 import { supabaseService } from "@/lib/supabase/admin.server";
@@ -21,12 +24,19 @@ const AI_BUDGET_MS = 40_000;
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(req: Request) {
-  const ip = clientIp(req);
-  const limited = shopRateLimit(`signup-build:${ip}`, 5, 60 * 60_000);
-  if (limited) return limited;
-
+  const ip = signupNetworkIp(req, process.env.VERCEL === "1");
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;
+  const attemptHeader = req.headers.get("idempotency-key");
+  const attemptId = canonicalSiteId(attemptHeader);
+  if (attemptHeader !== null && !attemptId) return json({ error: "Invalid build attempt." }, 400);
+
+  if (!isUnlimitedBuilder(normalizeEmail(auth.email), process.env.UNLIMITED_BUILDER_EMAILS)) {
+    for (const { key, limit } of signupBuildBudgets(auth.userId, ip)) {
+      const limited = await shopRateLimit(key, limit, 60 * 60_000);
+      if (limited) return limited;
+    }
+  }
 
   let body: unknown;
   try {
@@ -53,15 +63,14 @@ export async function POST(req: Request) {
     details,
     color,
     deviceHash: hashSignal(deviceId, secret),
-    ipHash: hashSignal(ip, secret),
+    ipHash: hashSignal(ip ?? `unknown:${auth.userId}`, secret),
     aiBudgetMs: AI_BUDGET_MS,
     createdVia: "dashboard",
+    attemptId: attemptId ?? undefined,
   });
   if (!created.ok) return json({ error: created.error }, created.status);
   const { siteId, slug, usedAi, warnings } = created;
-  if (created.reused) return json({ siteId, slug, usedAi: false, warnings: [] });
-
-  const res = json({ siteId, slug, usedAi, warnings });
+  const res = json({ siteId, slug, usedAi, warnings, reused: created.reused });
   res.cookies.set(DEVICE_COOKIE, deviceId, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 * 365 });
   return res;
 }

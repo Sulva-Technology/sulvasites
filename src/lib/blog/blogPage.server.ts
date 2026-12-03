@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 
 import { buildSiteMetadata, type PublicSiteContext } from "@/lib/publicSite.server";
 
-import { blogPath, parseBlogPath, POSTS_PER_PAGE, postsForTag, relatedPosts, tagLabel } from "./blogPath";
-import { loadPostBody, loadPublicBlog } from "./load.server";
+import { blogLabelFor, blogPath, parseBlogPath, relatedPosts, tagLabel } from "./blogPath";
+import { loadBlogListing, loadPublishedPost, loadPublicBlog } from "./load.server";
 import { sanitizePostHtml } from "./sanitize";
-import type { BlogData, BlogPost, BlogView } from "./types";
+import type { BlogData, BlogListing, BlogPost, BlogView } from "./types";
 
 export type BlogPageContext = {
   ctx: PublicSiteContext;
   blog: BlogData;
   view: BlogView;
+  listing?: BlogListing;
   /** Set on post views. */
   post?: BlogPost;
   /** Sanitised body HTML (post views). */
@@ -29,23 +30,20 @@ export async function loadBlogPage(
   const view = parseBlogPath(segments);
   if (!view) return null;
   const { site } = ctx.siteData;
-  const blog = await loadPublicBlog(site.id, site.template_key);
-  if (!blog) return null;
-
   if (view.kind === "post") {
-    const post = blog.posts.find((p) => p.slug === view.slug);
-    if (!post) return null;
-    const body = await loadPostBody(site.id, view.slug);
-    if (body === null) return null;
-    return { ctx, blog, view, post, bodyHtml: sanitizePostHtml(body) };
+    const [article, catalogue] = await Promise.all([
+      loadPublishedPost(site.id, view.slug),
+      loadPublicBlog(site.id, site.template_key),
+    ]);
+    if (!article) return null;
+    const blog = catalogue ?? { siteId: site.id, label: blogLabelFor(site.template_key), posts: [article.post] };
+    return { ctx, blog, view, post: article.post, bodyHtml: sanitizePostHtml(article.body) };
   }
 
-  const source = view.kind === "tag" ? postsForTag(blog.posts, view.tag) : blog.posts;
-  if (source.length === 0) return null;
-  // The list's first page leads with one post outside the grid; later pages page the rest.
-  const gridCount = view.kind === "list" ? source.length - 1 : source.length;
-  if (view.page > Math.max(1, Math.ceil(gridCount / POSTS_PER_PAGE))) return null;
-  return { ctx, blog, view };
+  const listing = await loadBlogListing(site.id, view.page, view.kind === "tag" ? view.tag : undefined);
+  if (!listing) return null;
+  const blog = { siteId: site.id, label: blogLabelFor(site.template_key), posts: listing.items };
+  return { ctx, blog, view, listing };
 }
 
 export function blogRelated(page: BlogPageContext): BlogPost[] {

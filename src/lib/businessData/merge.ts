@@ -109,6 +109,7 @@ export type MergeOptions = {
   pageKey?: string | null;
   /** True when the site has other published pages, so the home page shows a teaser only. */
   homeTeaser?: boolean;
+  hiddenSections?: readonly SectionTarget[];
 };
 
 type Plan = {
@@ -119,7 +120,7 @@ type Plan = {
 };
 
 /** Group usable items per target section and per gallery. Pure; also used by tests. */
-export function planBusinessData(items: BusinessItemRow[], templateKey: string): Plan {
+export function planBusinessData(items: BusinessItemRow[], templateKey: string, hidden: readonly SectionTarget[] = []): Plan {
   const category = categoryForTemplate(templateKey);
   const allowed = kindsForCategory(category);
   const plan: Plan = { gallery: [] };
@@ -129,7 +130,7 @@ export function planBusinessData(items: BusinessItemRow[], templateKey: string):
     const mine = items.filter((i) => i.kind === kind && i.active);
     if (mine.length === 0) continue;
     const def = kindDef(kind, category);
-    if (used.has(def.target)) continue; // first manager (display order) owning a target wins
+    if (used.has(def.target) || hidden.includes(def.target)) continue;
     used.add(def.target);
     const ordered = orderItems(mine, def);
     if (def.target === "services") plan.services = ordered.map(toServiceItem);
@@ -145,14 +146,15 @@ export function planBusinessData(items: BusinessItemRow[], templateKey: string):
  * those items; all other sections (and sites without any items) are returned untouched.
  */
 export function mergeBusinessData(page: PageData, items: BusinessItemRow[], opts: MergeOptions): PageData {
-  if (!items.length) return page;
-  const plan = planBusinessData(items, opts.templateKey);
-  if (!plan.services && !plan.team && !plan.use_cases && plan.gallery.length === 0) return page;
+  const hidden = new Set<string>(opts.hiddenSections);
+  if (!items.length && !hidden.size) return page;
+  const plan = planBusinessData(items, opts.templateKey, opts.hiddenSections);
+  if (!hidden.size && !plan.services && !plan.team && !plan.use_cases && plan.gallery.length === 0) return page;
 
   const teaser = opts.homeTeaser && opts.pageKey === "home";
   const cap = <T,>(list: T[], target: SectionTarget): T[] => (teaser ? list.slice(0, HOME_TEASER[target]) : list);
 
-  const sections = page.sections.map((s): Section => {
+  const sections = page.sections.filter((s) => !hidden.has(s.type)).map((s): Section => {
     switch (s.type) {
       case "services":
         return plan.services ? { ...s, items: cap(plan.services, "services") } : s;

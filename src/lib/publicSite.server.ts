@@ -141,7 +141,8 @@ export const loadPublishedExtraPage = cache(
       .eq("key", key)
       .eq("status", "published")
       .maybeSingle();
-    if (error || !data) return null;
+    if (error) throw error;
+    if (!data) return null;
     const pageData = (data as { data: unknown }).data;
     return validatePageData(pageData).ok ? (pageData as PageData) : null;
   },

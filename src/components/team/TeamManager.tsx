@@ -78,7 +78,7 @@ export default function TeamManager({ siteId, actor, currentUserId }: Props) {
       if (actor === "admin" && res.data.mustChangePassword) {
         setWarn(
           res.data.created
-            ? "A new account was created with the temporary password. Share it separately; they must change it at first sign-in."
+            ? "An invitation was emailed. The recipient can use it to set their own password."
             : "This account still has a temporary password and must change it at next sign-in.",
         );
       }
@@ -176,7 +176,7 @@ export default function TeamManager({ siteId, actor, currentUserId }: Props) {
         <p className="text-xs text-koi-ink/55">
           {actor === "owner"
             ? "Staff can see orders, the inbox and the business details, but cannot edit content. They need an existing account; Sulvatech creates accounts."
-            : "Creates the account if the email is new. The temporary password is never shown here; share it separately."}
+            : "Sends an email invitation if the address does not yet have an account."}
         </p>
       </form>
 

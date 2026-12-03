@@ -76,7 +76,7 @@ union all select site_id, staff_id, 'staff' from _ids
 union all select site_d_id, owner_id, 'owner' from _ids;
 
 insert into public.blog_posts (id, site_id, slug, title, body, status, published_at)
-select live_post, site_id, 'live', 'Live post', '<p>' || repeat('word ', 660) || '</p>', 'published', now() - interval '1 day' from _ids
+select live_post, site_id, 'live', 'Live post', '<p>' || repeat('word ', 660) || '</p>', 'published'::public.publish_status, now() - interval '1 day' from _ids
 union all select draft_post, site_id, 'draft', 'Draft post', '<p>Draft</p>', 'draft', null from _ids
 union all select future_post, site_id, 'future', 'Scheduled post', '<p>Soon</p>', 'published', now() + interval '7 days' from _ids
 union all select hidden_site_post, site_d_id, 'hidden', 'Post on a draft site', '<p>x</p>', 'published', now() - interval '1 day' from _ids;

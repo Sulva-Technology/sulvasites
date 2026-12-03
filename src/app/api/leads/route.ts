@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(req: Request) {
-  const limited = shopRateLimit(`leads:${clientIp(req)}`, 5, 60 * 60_000);
+  const limited = await shopRateLimit(`leads:${clientIp(req)}`, 5, 60 * 60_000);
   if (limited) return limited;
   let body: unknown;
   try {

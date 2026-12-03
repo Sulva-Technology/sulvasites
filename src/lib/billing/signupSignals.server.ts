@@ -34,24 +34,3 @@ export async function collectPriorSignals(db: SupabaseClient, k: SignalKeys): Pr
   ]);
   return { emailTrials, phoneTrials, deviceTrials, businessMatches, ipLastHour, ipLastDay };
 }
-
-export async function recordSignupSignal(
-  db: SupabaseClient,
-  row: SignalKeys & { userId: string; siteId: string; flags: string[] },
-): Promise<boolean> {
-  const { error } = await db.from("signup_signals").insert({
-    user_id: row.userId,
-    site_id: row.siteId,
-    normalized_email: row.emailKey,
-    phone_e164: row.phoneKey,
-    device_hash: row.deviceHash,
-    ip_hash: row.ipHash,
-    business_key: row.businessKey,
-    flags: row.flags,
-  });
-  if (error) {
-    console.error("[signup] signal insert failed", error.message);
-    return false;
-  }
-  return true;
-}

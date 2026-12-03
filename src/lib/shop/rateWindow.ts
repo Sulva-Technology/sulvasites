@@ -1,4 +1,4 @@
-export type Bucket = number[];
+export type Bucket = { timestamps: number[]; expiresAt: number };
 
 export const MAX_KEYS = 5000;
 
@@ -14,17 +14,16 @@ export function checkWindow(
   now: number,
   maxKeys = MAX_KEYS,
 ): number | null {
-  const recent = (store.get(key) ?? []).filter((t) => now - t < windowMs);
+  const recent = (store.get(key)?.timestamps ?? []).filter((t) => now - t < windowMs);
   if (recent.length >= limit) {
-    store.set(key, recent);
     return Math.max(1, Math.ceil((windowMs - (now - recent[0])) / 1000));
   }
   recent.push(now);
-  store.set(key, recent);
+  store.set(key, { timestamps: recent, expiresAt: now + windowMs });
 
   if (store.size > maxKeys) {
     for (const [k, v] of store) {
-      if (!v.some((t) => now - t < windowMs)) store.delete(k);
+      if (v.expiresAt <= now) store.delete(k);
     }
     // Still over cap: drop oldest-inserted keys.
     while (store.size > maxKeys) {

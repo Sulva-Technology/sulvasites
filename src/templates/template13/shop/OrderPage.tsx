@@ -48,6 +48,7 @@ const COPY: Record<OrderStatus["payment"], { title: string; icon: "ok" | "wait" 
   failed: { title: "Your payment did not go through", icon: "bad" },
   cancelled: { title: "This order was cancelled", icon: "bad" },
   refund_pending: { title: "We could not complete this order", icon: "bad" },
+  refunded: { title: "Your order was refunded", icon: "bad" },
 };
 
 /**
@@ -155,6 +156,8 @@ export default function OrderPage({ reference }: { reference: string }) {
                 </p>
               ) : order.payment === "failed" ? (
                 <p className="t13-muted">The payment was not completed, so this order has not been placed. Your bag is still saved so you can try again.</p>
+              ) : order.payment === "refunded" ? (
+                <p className="t13-muted">The shop has recorded a refund for this order.</p>
               ) : order.payment === "cancelled" ? (
                 <p className="t13-muted">This order was cancelled. If you think this is a mistake, contact us with your reference.</p>
               ) : (

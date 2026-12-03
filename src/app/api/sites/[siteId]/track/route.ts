@@ -42,9 +42,9 @@ export async function POST(req: Request, ctx: Ctx) {
   if (isBot(ua)) return ok();
 
   const ip = clientIp(req);
-  const ipLimited = shopRateLimit(`track-ip:${ip}`, TRACK_LIMITS.ipMax, TRACK_LIMITS.ipWindowMs);
+  const ipLimited = await shopRateLimit(`track-ip:${ip}`, TRACK_LIMITS.ipMax, TRACK_LIMITS.ipWindowMs);
   if (ipLimited) return fail(429);
-  const pairLimited = shopRateLimit(`track-ip-site:${ip}:${siteId}`, TRACK_LIMITS.ipSiteMax, TRACK_LIMITS.ipSiteWindowMs);
+  const pairLimited = await shopRateLimit(`track-ip-site:${ip}:${siteId}`, TRACK_LIMITS.ipSiteMax, TRACK_LIMITS.ipSiteWindowMs);
   if (pairLimited) return fail(429);
 
   const declared = Number(req.headers.get("content-length"));
@@ -62,7 +62,7 @@ export async function POST(req: Request, ctx: Ctx) {
     if (siteErr) throw new Error("site lookup");
     if (!site || site.status !== "published") return fail(404);
 
-    const siteLimited = shopRateLimit(`track-site:${siteId}`, TRACK_LIMITS.siteMax, TRACK_LIMITS.siteWindowMs);
+    const siteLimited = await shopRateLimit(`track-site:${siteId}`, TRACK_LIMITS.siteMax, TRACK_LIMITS.siteWindowMs);
     if (siteLimited) return fail(429);
 
     const secret = process.env.INSIGHTS_SALT?.trim() || process.env.SUPABASE_SERVICE_ROLE_KEY || "";

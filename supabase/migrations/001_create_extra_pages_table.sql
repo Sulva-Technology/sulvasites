@@ -34,17 +34,18 @@ $$;
 alter table public.extra_pages enable row level security;
 
 -- Admin-only full access
-create policy admin_full_access on public.extra_pages
-for all
-to authenticated
-using (public.is_admin())
-with check (public.is_admin());
+do $$
+begin
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'extra_pages' and policyname = 'admin_full_access') then
+    create policy admin_full_access on public.extra_pages
+      for all to authenticated using (public.is_admin()) with check (public.is_admin());
+  end if;
 
--- Public read for published pages
-create policy public_read_published_extra_pages on public.extra_pages
-for select
-to anon, authenticated
-using (status = 'published'::public.publish_status);
+  if not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'extra_pages' and policyname = 'public_read_published_extra_pages') then
+    create policy public_read_published_extra_pages on public.extra_pages
+      for select to anon, authenticated using (status = 'published'::public.publish_status);
+  end if;
+end $$;
 
 -- Grants
 grant select, insert, update, delete on public.extra_pages to authenticated;

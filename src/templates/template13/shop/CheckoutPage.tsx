@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
 
 import { startCheckout } from "@/lib/shop/checkoutClient";
+import { useCheckoutDraft } from "@/lib/shop/useCheckoutDraft";
 import {
   parseCheckoutBody,
   parseCustomerEmail,
@@ -40,7 +41,9 @@ export default function CheckoutPage() {
   const { rows, subtotal, blocked, ready } = useBag();
   const formRef = useRef<HTMLFormElement>(null);
 
-  const [method, setMethod] = useState<"delivery" | "pickup">("delivery");
+  const checkoutDraft = useCheckoutDraft(shop?.siteId);
+  const { method } = checkoutDraft.draft;
+  const setMethod = (value: "delivery" | "pickup") => checkoutDraft.update({ method: value });
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<number, LineProblem>>({});
@@ -53,7 +56,10 @@ export default function CheckoutPage() {
   const canWhatsApp = orderWhatsApp(shop.settings, profile.whatsapp) !== null;
   const pickup = shop.settings.pickupEnabled;
   const effective = pickup ? method : "delivery";
-  const fee = effective === "delivery" ? shop.settings.deliveryFeeKobo : 0;
+  const zones = shop.settings.deliveryZones ?? [];
+  const zone = zones.find((option) => option.name === checkoutDraft.draft.area);
+  const needsArea = effective === "delivery" && zones.length > 0 && !zone;
+  const fee = effective === "pickup" ? 0 : zone?.feeKobo ?? (zones.length ? 0 : shop.settings.deliveryFeeKobo);
   const total = subtotal + fee;
 
   // Whatever the shopper has typed so far rides along in the WhatsApp message.
@@ -72,6 +78,10 @@ export default function CheckoutPage() {
   const onSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy || !card) return;
+    if (needsArea) {
+      formRef.current?.querySelector<HTMLSelectElement>('[name="deliveryArea"]')?.focus();
+      return;
+    }
     setFormError(null);
     setProblems({});
     const data = new FormData(e.currentTarget);
@@ -107,6 +117,7 @@ export default function CheckoutPage() {
       lines: cart.lines,
       customer: { name: get("name"), email: get("email"), phone: get("phone") },
       deliveryMethod: effective,
+      ...(effective === "delivery" && zone ? { deliveryArea: zone.name, deliveryQuoteKobo: zone.feeKobo } : {}),
       address: effective === "delivery" ? address : null,
       notes: notes || null,
     };
@@ -119,6 +130,7 @@ export default function CheckoutPage() {
     setBusy(true);
     const res = await startCheckout(shop.siteId, payload);
     if (res.ok) {
+      checkoutDraft.clear();
       setRedirecting(true); // the browser is being sent to Paystack
       return;
     }
@@ -190,6 +202,8 @@ export default function CheckoutPage() {
                 <input
                   className="t13-input"
                   name="name"
+                  value={checkoutDraft.draft.name}
+                  onChange={(event) => checkoutDraft.update({ name: event.target.value })}
                   autoComplete="name"
                   required
                   aria-required="true"
@@ -204,6 +218,8 @@ export default function CheckoutPage() {
                   <input
                     className="t13-input"
                     name="email"
+                    value={checkoutDraft.draft.email}
+                    onChange={(event) => checkoutDraft.update({ email: event.target.value })}
                     type="email"
                     autoComplete="email"
                     required
@@ -218,6 +234,8 @@ export default function CheckoutPage() {
                   <input
                     className="t13-input"
                     name="phone"
+                    value={checkoutDraft.draft.phone}
+                    onChange={(event) => checkoutDraft.update({ phone: event.target.value })}
                     type="tel"
                     autoComplete="tel"
                     required
@@ -240,7 +258,7 @@ export default function CheckoutPage() {
                     <input type="radio" name="method" value="delivery" checked={effective === "delivery"} onChange={() => setMethod("delivery")} />
                     <span>
                       <b>Delivery</b>
-                      <small>{shop.settings.deliveryFeeKobo > 0 ? formatNaira(shop.settings.deliveryFeeKobo) : "Free"}</small>
+                      <small>{zones.length ? "By area" : shop.settings.deliveryFeeKobo > 0 ? formatNaira(shop.settings.deliveryFeeKobo) : "Free"}</small>
                     </span>
                   </label>
                   <label className="t13-choice" data-checked={effective === "pickup"}>
@@ -252,12 +270,25 @@ export default function CheckoutPage() {
                   </label>
                 </div>
               ) : null}
+              {effective === "delivery" && zones.length > 0 ? (
+                <label className="t13-field">
+                  <span>Delivery area</span>
+                  <select name="deliveryArea" className="t13-input" required value={zone?.name ?? ""}
+                    onChange={(event) => checkoutDraft.update({ area: event.target.value })}>
+                    <option value="">Choose your area</option>
+                    {zones.map((option) => <option key={option.name} value={option.name}>{option.name} · {option.feeKobo ? formatNaira(option.feeKobo) : "Free"}</option>)}
+                  </select>
+                  <small>Delivery is available to the areas listed.</small>
+                </label>
+              ) : null}
               {effective === "delivery" ? (
                 <label className="t13-field">
                   <span>Delivery address</span>
                   <textarea
                     className="t13-input"
                     name="address"
+                    value={checkoutDraft.draft.address}
+                    onChange={(event) => checkoutDraft.update({ address: event.target.value })}
                     rows={3}
                     maxLength={ADDRESS_MAX}
                     autoComplete="street-address"
@@ -276,6 +307,8 @@ export default function CheckoutPage() {
                 <textarea
                   className="t13-input"
                   name="notes"
+                  value={checkoutDraft.draft.notes}
+                  onChange={(event) => checkoutDraft.update({ notes: event.target.value })}
                   rows={2}
                   maxLength={NOTES_MAX}
                   aria-invalid={!!errors.notes}
@@ -321,7 +354,7 @@ export default function CheckoutPage() {
             </p>
             <p className="t13-sum-row t13-mono">
               <span>{effective === "pickup" ? "Pickup" : "Delivery"}</span>
-              <b>{fee > 0 ? formatNaira(fee) : "Free"}</b>
+              <b>{needsArea ? "Choose your area" : fee > 0 ? formatNaira(fee) : "Free"}</b>
             </p>
             <p className="t13-sum-row t13-sum-total t13-mono">
               <span>Total</span>
@@ -340,6 +373,7 @@ export default function CheckoutPage() {
               label={card ? "Finish on WhatsApp instead" : "Send order on WhatsApp"}
               className={card ? undefined : "t13-pill t13-pill-lg t13-add t13-wa"}
               deliveryMethod={effective}
+              deliveryArea={effective === "delivery" ? zone?.name : undefined}
               deliveryKobo={fee}
               getDetails={formDetails}
             />

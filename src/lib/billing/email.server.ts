@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { buildLifecycleEmail, emailKind } from "@/lib/billing/lifecycle";
 import { daysLeft } from "@/lib/billing/subscriptionState";
-import { loadSubscription } from "@/lib/billing/subscriptions.server";
+import { billingContactFor, loadSubscription } from "@/lib/billing/subscriptions.server";
 import { isNotifiable, sendResend } from "@/lib/inbox/notify";
 
 function platformDomain(): string {
@@ -26,9 +26,9 @@ export async function sendLifecycleEmail(db: SupabaseClient, siteId: string, key
     // No subscription row means nothing can be recorded, so send nothing (otherwise callers re-send every run).
     const sub = await loadSubscription(db, siteId);
     if (!sub) return false;
-    const { data: owner } = await db.from("site_members").select("user_id").eq("site_id", siteId).eq("role", "owner").limit(1).maybeSingle();
-    if (!owner) return false;
-    const { data: u } = await db.auth.admin.getUserById(owner.user_id as string);
+    const contact = await billingContactFor(db, sub);
+    if (!contact) return false;
+    const { data: u } = await db.auth.admin.getUserById(contact);
     const to = u.user?.email ?? null;
     const cfg = { ...resend(), to };
     if (!isNotifiable(cfg)) return false;

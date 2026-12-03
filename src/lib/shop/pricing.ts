@@ -1,4 +1,5 @@
 import type { CartLine } from "./cart.ts";
+import { baseVariantFor } from "./variantMatrix.ts";
 
 export type PricedProduct = { id: string; name: string; price_kobo: number; active: boolean };
 export type PricedVariant = {
@@ -47,7 +48,8 @@ export function priceCart(
     const productVariants = variants.filter((v) => v.product_id === product.id);
     let variant: PricedVariant | null = null;
     if (line.variantId === null) {
-      if (productVariants.length > 0) {
+      variant = baseVariantFor(productVariants);
+      if (!variant && productVariants.length > 0) {
         problems.push({ lineIndex, reason: "variant_required" });
         return;
       }
@@ -57,17 +59,17 @@ export function priceCart(
         problems.push({ lineIndex, reason: "unavailable" });
         return;
       }
-      if (variant.stock !== null) {
-        const stock = Number.isSafeInteger(variant.stock) ? Math.max(0, variant.stock) : 0;
-        const available = Math.max(0, stock - (reserved.get(variant.id) ?? 0));
-        if (available <= 0) {
-          problems.push({ lineIndex, reason: "out_of_stock" });
-          return;
-        }
-        if (line.quantity > available) {
-          problems.push({ lineIndex, reason: "insufficient_stock", available });
-          return;
-        }
+    }
+    if (variant && variant.stock !== null) {
+      const stock = Number.isSafeInteger(variant.stock) ? Math.max(0, variant.stock) : 0;
+      const available = Math.max(0, stock - (reserved.get(variant.id) ?? 0));
+      if (available <= 0) {
+        problems.push({ lineIndex, reason: "out_of_stock" });
+        return;
+      }
+      if (line.quantity > available) {
+        problems.push({ lineIndex, reason: "insufficient_stock", available });
+        return;
       }
     }
     const unitKobo = variant?.price_kobo ?? product.price_kobo;
@@ -85,7 +87,7 @@ export function priceCart(
       productId: product.id,
       variantId: variant ? variant.id : null,
       name: product.name,
-      variantLabel: variant ? variantLabel(variant.options) : null,
+      variantLabel: variant ? variantLabel(variant.options) || null : null,
       unitKobo,
       quantity: line.quantity,
       lineTotalKobo,

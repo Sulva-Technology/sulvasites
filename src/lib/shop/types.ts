@@ -1,5 +1,6 @@
 /** Public storefront data shapes shared by the loader, the routes and shop-capable templates. */
 import type { CheckoutMode } from "./checkoutMode.ts";
+import type { DeliveryZone } from "./deliveryZones.ts";
 
 export type ShopImage = { url: string; alt: string };
 
@@ -32,6 +33,7 @@ export type ShopCategory = { id: string; slug: string; name: string; position: n
 
 export type ShopSettings = {
   deliveryFeeKobo: number;
+  deliveryZones?: DeliveryZone[];
   pickupEnabled: boolean;
   pickupNote: string | null;
   /** How customers buy: Paystack, WhatsApp, or both (migration 018). */
@@ -57,7 +59,7 @@ export type ShopView =
   | { kind: "order"; reference: string };
 
 /** Payment states reported by GET /api/shop/[siteId]/orders/[reference]/verify. */
-export type OrderPaymentState = "paid" | "pending" | "failed" | "cancelled" | "refund_pending";
+export type OrderPaymentState = "paid" | "pending" | "failed" | "cancelled" | "refund_pending" | "refunded";
 
 export type OrderStatusItem = {
   name: string;

@@ -196,7 +196,10 @@ function Inner({ siteId, postId, basePath }: { siteId: string; postId: string; b
       if (error) throw error;
       if (status === "published") notifySearchEngines(siteId);
       await load();
-      setOk(status === "published" ? "Published. Your post is live." : "Saved as a draft. Visitors can't see it.");
+      setOk(status === "draft" ? "Saved as a draft. Visitors can't see it."
+        : publishedAt && Date.parse(publishedAt) > Date.now()
+          ? `Scheduled for ${new Date(publishedAt).toLocaleString()}.`
+          : "Published. Your post is live.");
     } catch (e) {
       const code = (e as { code?: string } | null)?.code;
       setErr(code === "23505" ? "Another post already uses this web address. Change it and try again." : errMsg(e));
@@ -274,7 +277,7 @@ function Inner({ siteId, postId, basePath }: { siteId: string; postId: string; b
           </div>
           <div>
             <span className="mb-2 block text-sm font-medium text-koi-ink">Post</span>
-            <PostBodyEditor siteId={siteId} value={form.body} resetKey={saved?.id ?? "new"} onChange={(html) => set("body", html)} />
+            <PostBodyEditor key={saved?.id ?? postId} siteId={siteId} value={form.body} onChange={(html) => set("body", html)} />
           </div>
         </div>
 
@@ -296,7 +299,7 @@ function Inner({ siteId, postId, basePath }: { siteId: string; postId: string; b
                 value={form.publish_at}
                 onChange={(e) => set("publish_at", e.target.value)}
               />
-              <span className="mt-1 block text-xs font-normal text-koi-ink/50">Pick a future date to schedule the post.</span>
+              <span className="mt-1 block text-xs font-normal text-koi-ink/50">Pick a future date to schedule the post. Times use your device’s time zone.</span>
             </label>
           </div>
 

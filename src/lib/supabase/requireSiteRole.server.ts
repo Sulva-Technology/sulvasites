@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
 import { isEmailExistsError, isUuid } from "../siteAccess";
-import { defaultNewUserPassword, supabaseService } from "./admin.server";
+import { supabaseService } from "./admin.server";
+import { platformOrigin } from "../billing/email.server";
 import { canAdminSite } from "./adminScope";
 
 export type ActorRole = "owner" | "staff" | "admin";
@@ -148,26 +149,18 @@ export async function findUserByEmail(rawEmail: string): Promise<FoundUser | nul
         mustChangePassword: Boolean(found.app_metadata?.must_change_password),
       };
     }
-    if (data.users.length < perPage) break;
+    if (data.users.length < perPage) return null;
   }
-  return null;
+  throw new Error("Account lookup is temporarily unavailable. Please try again.");
 }
 
-/**
- * ADMIN ROUTE ONLY. Creates the user with the shared default password (flagged
- * must_change_password); if the email is already registered, returns the existing user instead.
- * Never call this from an owner-facing route (pre-hijack risk: the temp password is shared).
- */
 export async function findOrCreateUser(rawEmail: string): Promise<FoundUser & { created: boolean }> {
   const email = rawEmail.trim().toLowerCase();
-  const { data, error } = await supabaseService().auth.admin.createUser({
-    email,
-    password: defaultNewUserPassword(),
-    email_confirm: true,
-    app_metadata: { must_change_password: true },
+  const { data, error } = await supabaseService().auth.admin.inviteUserByEmail(email, {
+    redirectTo: `${platformOrigin()}/change-password`,
   });
   if (!error && data.user) {
-    return { userId: data.user.id, email, mustChangePassword: true, created: true };
+    return { userId: data.user.id, email, mustChangePassword: false, created: true };
   }
   if (isEmailExistsError(error)) {
     const existing = await findUserByEmail(email);

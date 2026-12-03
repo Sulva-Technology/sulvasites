@@ -11,7 +11,7 @@ export type ShopPaymentMode = "platform" | "own_keys";
  */
 export type ShopPaymentConfig =
   | { mode: "platform"; subaccountCode: string; platformSecret: string }
-  | { mode: "own_keys"; secret: string; publicKey: string | null };
+  | { mode: "own_keys"; secret: string; publicKey: string | null; revision: string };
 
 /** Thrown when server env (service role, PAYSTACK_SECRET_KEY, SHOP_SECRETS_KEY) is missing or broken. */
 export class ShopPaymentsNotConfiguredError extends Error {
@@ -40,36 +40,24 @@ export async function getShopPaymentConfig(
   const db = requireServiceClient();
   if (!db) throw new ShopPaymentsNotConfiguredError();
 
-  const { data: settings, error } = await db
-    .from("shop_settings")
-    .select("payment_mode, paystack_public_key")
-    .eq("site_id", siteId)
-    .maybeSingle();
-  if (error) throw new Error("Could not load shop settings");
+  const { data: settings, error } = await db.rpc("read_shop_payment_config", { p_site: siteId });
+  if (error || !settings) throw new Error("Could not load shop payment settings");
 
   const effectiveMode: ShopPaymentMode | null =
     mode ?? ((settings?.payment_mode as ShopPaymentMode | null | undefined) ?? null);
   if (effectiveMode !== "platform" && effectiveMode !== "own_keys") return null;
-  const publicKey = (settings?.paystack_public_key as string | null | undefined) ?? null;
-
-  const { data: secrets, error: secretsError } = await db
-    .from("shop_payment_secrets")
-    .select("subaccount_code, secret_key_ciphertext")
-    .eq("site_id", siteId)
-    .maybeSingle();
-  if (secretsError) throw new Error("Could not load shop payment secrets");
-  if (!secrets) return null;
+  const publicKey = (settings.public_key as string | null | undefined) ?? null;
 
   if (effectiveMode === "platform") {
-    const subaccountCode = secrets.subaccount_code as string | null;
+    const subaccountCode = settings.subaccount as string | null;
     if (!subaccountCode) return null;
     const platformSecret = process.env.PAYSTACK_SECRET_KEY;
     if (!platformSecret) throw new ShopPaymentsNotConfiguredError();
     return { mode: "platform", subaccountCode, platformSecret };
   }
 
-  const ciphertext = secrets.secret_key_ciphertext as string | null;
-  if (!ciphertext) return null;
+  const ciphertext = settings.ciphertext as string | null;
+  if (!ciphertext || typeof settings.revision !== "string") return null;
   // Current-mode lookups (checkout) need the public key too; explicit-mode lookups don't.
   if (!mode && !publicKey) return null;
   const keyB64 = process.env.SHOP_SECRETS_KEY;
@@ -81,5 +69,5 @@ export async function getShopPaymentConfig(
     // Wrong/rotated SHOP_SECRETS_KEY or tampered row; details deliberately dropped.
     throw new ShopPaymentsNotConfiguredError();
   }
-  return { mode: "own_keys", secret, publicKey };
+  return { mode: "own_keys", secret, publicKey, revision: settings.revision };
 }

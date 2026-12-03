@@ -17,9 +17,6 @@ export function supabaseService(): SupabaseClient {
   });
 }
 
-/** Shared first-login password for newly created users (set in server env). */
 export function defaultNewUserPassword(): string {
-  const pw = process.env.DEFAULT_NEW_USER_PASSWORD;
-  if (!pw) throw new Error("Missing DEFAULT_NEW_USER_PASSWORD on the server.");
-  return pw;
+  return process.env.DEFAULT_NEW_USER_PASSWORD ?? "";
 }

@@ -1,6 +1,6 @@
 import type { OrderPaymentState, OrderStatus } from "./types.ts";
 
-const STATES: OrderPaymentState[] = ["paid", "pending", "failed", "cancelled", "refund_pending"];
+const STATES: OrderPaymentState[] = ["paid", "pending", "failed", "cancelled", "refund_pending", "refunded"];
 
 export type VerifyResult =
   | { ok: true; order: OrderStatus }

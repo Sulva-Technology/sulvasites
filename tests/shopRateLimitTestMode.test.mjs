@@ -19,6 +19,15 @@ test("checkWindow limits then recovers", () => {
   assert.equal(checkWindow(s, "k", 2, 1000, 1500), null);
 });
 
+test("a short-window bucket does not expire unrelated long-window counters", () => {
+  const store = new Map();
+  checkWindow(store, "long", 1, 60_000, 0, 2);
+  checkWindow(store, "expired", 1, 100, 0, 2);
+  checkWindow(store, "new", 1, 100, 1000, 2);
+  assert.equal(checkWindow(store, "long", 1, 60_000, 1000, 2), 59);
+  assert.equal(store.has("expired"), false);
+});
+
 test("checkWindow evicts stale keys over cap and hard-caps size", () => {
   const s = new Map();
   for (let i = 0; i < 10; i++) checkWindow(s, `a${i}`, 5, 1000, 0, 5);

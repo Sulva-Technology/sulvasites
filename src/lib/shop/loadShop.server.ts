@@ -1,10 +1,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PricedProduct, PricedVariant } from "./pricing";
 import { parseCheckoutMode, type CheckoutMode } from "./checkoutMode";
+import { configuredDeliveryZones, type DeliveryZone } from "./deliveryZones";
 
 export type CheckoutSite = { id: string; slug: string };
 export type CheckoutSettings = {
   delivery_fee_kobo: number;
+  delivery_zones: DeliveryZone[];
   pickup_enabled: boolean;
   platform_fee_bps: number;
   checkout_mode: CheckoutMode;
@@ -30,7 +32,7 @@ export async function loadCheckoutContext(
   if (error) throw new Error("Could not load site");
   if (!site || site.status !== "published") return null;
 
-  const base = "enabled, delivery_fee_kobo, pickup_enabled, platform_fee_bps";
+  const base = "enabled, delivery_fee_kobo, pickup_enabled, platform_fee_bps, delivery_zones";
   let { data: s, error: sErr } = await db
     .from("shop_settings")
     .select(`${base}, checkout_mode`)
@@ -51,6 +53,7 @@ export async function loadCheckoutContext(
     site: { id: site.id as string, slug: site.slug as string },
     settings: {
       delivery_fee_kobo: num(s.delivery_fee_kobo) ?? 0,
+      delivery_zones: configuredDeliveryZones(s.delivery_zones),
       pickup_enabled: s.pickup_enabled === true,
       platform_fee_bps: num(s.platform_fee_bps) ?? 0,
       checkout_mode: parseCheckoutMode(s.checkout_mode),

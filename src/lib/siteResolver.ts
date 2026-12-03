@@ -2,6 +2,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import type { PageData, PageKey } from "@/lib/pageSchema";
 import { defaultPageData, validatePageData } from "@/lib/pageSchema";
 import { normalizeHostname } from "@/lib/domains";
+import { loadCoreDrafts, type CoreDraftRow } from "@/lib/publishing";
 
 export interface SiteData {
   site: {
@@ -149,7 +150,9 @@ export async function resolveSiteBySlug(slug: string): Promise<SiteData | null> 
   };
 }
 
-export async function resolveSiteById(siteId: string): Promise<SiteData | null> {
+export type PreviewSiteData = SiteData & { pageRows: Partial<Record<PageKey, CoreDraftRow>> };
+
+export async function resolveSiteById(siteId: string): Promise<PreviewSiteData | null> {
   const supabase = supabaseBrowser();
 
   // Load site
@@ -189,41 +192,12 @@ export async function resolveSiteById(siteId: string): Promise<SiteData | null> 
     }
   }
 
-  // Load pages (both draft and published for admin preview)
-  const { data: pagesData, error: pagesError } = await supabase
-    .from("pages")
-    .select("key, data, status")
-    .eq("site_id", site.id)
-    .in("key", ["home", "about", "contact"]);
-
-  if (pagesError || !pagesData) {
-    return null;
-  }
-
-  // Organize pages by key (prefer published, fallback to draft)
+  const pagesData = await loadCoreDrafts(site.id);
+  const pageRows: PreviewSiteData["pageRows"] = {};
   const pagesMap = new Map<PageKey, PageData>();
   for (const page of pagesData) {
-    if (page.data && typeof page.data === "object") {
-      const existing = pagesMap.get(page.key as PageKey);
-      // Prefer published over draft
-      if (!existing || page.status === "published") {
-        const pageKey = page.key as PageKey;
-        // Validate page data structure
-        const validation = validatePageData(page.data);
-        if (validation.ok) {
-          const pageData = page.data as PageData;
-          // Filter out any invalid sections (undefined, null, or missing type)
-          const validSections = (pageData.sections || []).filter(
-            (section): section is NonNullable<typeof section> =>
-              section != null && typeof section === "object" && "type" in section
-          );
-          pagesMap.set(pageKey, { ...pageData, sections: validSections });
-        } else {
-          // Use default page data if validation fails
-          pagesMap.set(pageKey, defaultPageData(pageKey));
-        }
-      }
-    }
+    pageRows[page.key] = page;
+    if (validatePageData(page.data).ok) pagesMap.set(page.key, page.data as PageData);
   }
 
   // Ensure all pages exist, use defaults if missing
@@ -233,6 +207,7 @@ export async function resolveSiteById(siteId: string): Promise<SiteData | null> 
 
   return {
     site,
+    pageRows,
     profile: {
       ...profile,
       logo_path: logoPath,

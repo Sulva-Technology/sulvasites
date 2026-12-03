@@ -12,7 +12,12 @@ type Handoff = {
   id: string; phone: string; masked: string; reason: string; note: string | null; siteId: string | null;
   createdAt: string; canReply: boolean; messages: Msg[];
 };
-type Overview = { mode: "live" | "mock"; scorecard: Scorecard; handoffs: Handoff[] };
+type Overview = {
+  mode: "live" | "mock"; scorecard: Scorecard; handoffs: Handoff[];
+  handoffTotal: number;
+  handoffsHasNext: boolean;
+  eventReview: { count: number; items: Array<{ id: number; time: string; phone: string | null }> } | null;
+};
 
 export default function AdminWhatsAppPage() {
   const [data, setData] = useState<Overview | null>(null);
@@ -20,12 +25,13 @@ export default function AdminWhatsAppPage() {
   useShellHero(<PageHero title="WhatsApp" accent="bot" subtitle="This week's scorecard, people waiting for a human, and the test chat." />);
 
   const [version, setVersion] = useState(0);
+  const [handoffPage, setHandoffPage] = useState(0);
   const load = useCallback(async () => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     let cancelled = false;
     const run = () =>
-      apiFetch<Overview>("/api/admin/whatsapp").then((r) => {
+      apiFetch<Overview>(`/api/admin/whatsapp?page=${handoffPage}`).then((r) => {
         if (cancelled) return;
         if (!r.ok) setError(r.data.error ?? "Could not load.");
         else {
@@ -39,7 +45,12 @@ export default function AdminWhatsAppPage() {
       cancelled = true;
       clearInterval(t);
     };
-  }, [version]);
+  }, [version, handoffPage]);
+
+  function openHandoffPage(page: number) {
+    setData(null);
+    setHandoffPage(page);
+  }
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -51,14 +62,33 @@ export default function AdminWhatsAppPage() {
             <Notice kind="warn">Test mode: nothing is sent to WhatsApp. Set WA_PHONE_NUMBER_ID and WA_ACCESS_TOKEN to go live.</Notice>
           ) : null}
           <ScorecardCard s={data.scorecard} />
+          {data.eventReview === null ? <Notice kind="warn">WhatsApp event review is unavailable.</Notice> : null}
+          {data.eventReview && data.eventReview.count > 0 ? (
+            <section className={cardCls}>
+              <h2 className="font-semibold">Events needing review ({data.eventReview.count})</h2>
+              <p className="mt-1 text-sm text-koi-ink/60">These events were not automatically replayed because an action might already have happened.</p>
+              <ul className="mt-3 space-y-1 text-sm">
+                {data.eventReview.items.map((item) => (
+                  <li key={item.id}>Event {item.id} · {item.phone ?? "Delivery status"} · {new Date(item.time).toLocaleString()}</li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <section className={cardCls}>
-            <h2 className="text-lg font-semibold tracking-tight text-koi-ink">Waiting for a person ({data.handoffs.length})</h2>
-            {data.handoffs.length === 0 ? <p className="mt-2 text-sm text-koi-ink/60">Nobody is waiting.</p> : null}
+            <h2 className="text-lg font-semibold tracking-tight text-koi-ink">Waiting for a person ({data.handoffTotal})</h2>
+            {data.handoffs.length === 0 ? <p className="mt-2 text-sm text-koi-ink/60">No handoffs on this page.</p> : null}
             <div className="mt-4 space-y-4">
               {data.handoffs.map((h) => (
                 <HandoffCard key={h.id} h={h} onChange={load} />
               ))}
             </div>
+            {handoffPage > 0 || data.handoffsHasNext ? (
+              <nav aria-label="Handoff pages" className="mt-3 flex items-center gap-2 text-sm">
+                <button type="button" className={btnGhostCls} disabled={handoffPage === 0} onClick={() => openHandoffPage(handoffPage - 1)}>Previous</button>
+                <span>Page {handoffPage + 1}</span>
+                <button type="button" className={btnGhostCls} disabled={!data.handoffsHasNext} onClick={() => openHandoffPage(handoffPage + 1)}>Next</button>
+              </nav>
+            ) : null}
           </section>
           {data.mode === "mock" ? <Simulator /> : null}
         </>

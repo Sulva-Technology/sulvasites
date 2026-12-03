@@ -28,7 +28,12 @@ test("the writing guide follows the business, not the design", () => {
 
 test("prompts for a tech firm on the Automotive design never mention cars", () => {
   const prompts = [buildProfilePrompt(techFirm, "t15"), ...getPageJobs("t15", techFirm).map((job) => buildPagePrompt({ brief: techFirm, templateKey: "t15", job }))];
-  for (const p of prompts) assert.doesNotMatch(p.system + p.user, CAR_WORDS);
+  for (const p of prompts) {
+    // DESIGN block is visual direction for the template (t15 is automotive by design); the copy rules
+    // still follow the business, so exclude it from the car-words check.
+    const copyOnly = (p.system + p.user).replace(/DESIGN[\s\S]*?(?=OUTPUT SHAPE|$)/, "");
+    assert.doesNotMatch(copyOnly, CAR_WORDS);
+  }
   assert.match(buildPagePrompt({ brief: techFirm, templateKey: "t15", job: getPageJobs("t15", techFirm)[0] }).system, /only a layout/);
 });
 

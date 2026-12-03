@@ -378,18 +378,26 @@ export async function buildSite(
 
   const results: PageResult[] = [];
   const avoid: string[] = [];
+  const track = (page: PageData) => {
+    for (const s of page.sections) {
+      if (s.type === "hero") avoid.push(s.headline);
+      if (s.type === "use_cases") avoid.push(s.title);
+      if (s.type === "richtext") avoid.push(s.title);
+    }
+  };
   for (const p of plan.pages.filter((x) => x.kind === "core")) {
     progress(`page:${p.key}`);
     const r = await writePage(plan, p.key, deps, avoid);
     results.push(r);
-    const h = r.data.sections.find((s) => s.type === "hero");
-    if (h && h.type === "hero") avoid.push(h.headline);
+    track(r.data);
   }
   const extras = plan.pages.filter((x) => x.kind === "extra");
   for (let i = 0; i < extras.length; i += 3) {
     const batch = extras.slice(i, i + 3);
     batch.forEach((p) => progress(`page:${p.key}`));
-    results.push(...(await Promise.all(batch.map((p) => writePage(plan, p.key, deps, avoid)))));
+    const written = await Promise.all(batch.map((p) => writePage(plan, p.key, deps, avoid)));
+    results.push(...written);
+    for (const r of written) track(r.data);
   }
   progress("finish");
   return finishSite(plan, profile, results);

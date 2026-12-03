@@ -19,6 +19,7 @@ type Props = {
   className?: string;
   label?: string;
   deliveryMethod?: "delivery" | "pickup";
+  deliveryArea?: string;
   deliveryKobo?: number;
   /** Read at click time (e.g. what the shopper has typed into checkout so far). */
   getDetails?: () => WhatsAppOrderDetails;
@@ -36,6 +37,7 @@ export default function WhatsAppOrderButton({
   className = "t13-pill t13-pill-glass t13-pill-lg t13-wa",
   label = "Order on WhatsApp",
   deliveryMethod,
+  deliveryArea,
   deliveryKobo,
   getDetails,
   onNavigate,
@@ -43,6 +45,8 @@ export default function WhatsAppOrderButton({
   const { profile, baseUrl, siteId, shop } = useT13();
   const whatsapp = orderWhatsApp(shop?.settings, profile.whatsapp);
   const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const zoned = (shop?.settings.deliveryZones?.length ?? 0) > 0;
   const busy = useRef(false);
   const orderable = rows.filter((r) => r.product && r.problem === null);
 
@@ -68,11 +72,17 @@ export default function WhatsAppOrderButton({
   });
 
   const href = buildWhatsAppOrderLink(whatsapp, buildWhatsAppOrderMessage(localMessage(null)));
-  if (!href || orderable.length === 0) return null;
+  if (!href || orderable.length === 0 || (zoned && !deliveryMethod)) return null;
 
-  const onClick = async (e: MouseEvent<HTMLAnchorElement>) => {
+  const onClick = async (e: MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
     e.preventDefault();
     if (busy.current) return;
+    const details = getDetails?.();
+    setError(null);
+    if (zoned && deliveryMethod === "delivery" && (!deliveryArea || !details?.address?.trim())) {
+      setError("Choose your delivery area and enter your address.");
+      return;
+    }
     busy.current = true;
     setPending(true);
     // Open the tab now, inside the click, so popup blockers allow it; it's pointed at WhatsApp below.
@@ -80,14 +90,21 @@ export default function WhatsAppOrderButton({
     if (win) win.opener = null;
 
     const origin = window.location.origin;
-    const details = getDetails?.();
     const order = await registerWhatsAppOrder(siteId, {
       lines: orderable.map((r) => r.line),
       deliveryMethod: deliveryMethod ?? null,
+      deliveryArea,
       customer: details ? { name: details.name ?? "", email: details.email ?? "", phone: details.phone ?? "" } : undefined,
       address: details?.address ?? null,
       notes: details?.notes ?? null,
     });
+    if (zoned && !order) {
+      win?.close();
+      busy.current = false;
+      setPending(false);
+      setError("Could not confirm delivery options. Check your details or refresh checkout and try again.");
+      return;
+    }
 
     const message: WhatsAppOrderInput = order
       ? {
@@ -97,7 +114,7 @@ export default function WhatsAppOrderButton({
           subtotalKobo: order.subtotalKobo,
           deliveryMethod: order.deliveryMethod ?? "agree",
           deliveryKobo: order.deliveryKobo,
-          customer: details ?? null,
+          customer: order.deliveryAddress ? { ...details, address: order.deliveryAddress } : details ?? null,
         }
       : localMessage(origin, details);
     const link = buildWhatsAppOrderLink(whatsapp, buildWhatsAppOrderMessage(message)) ?? href;
@@ -109,6 +126,14 @@ export default function WhatsAppOrderButton({
     onNavigate?.();
   };
 
+  if (zoned) return (
+    <>
+      <button type="button" className={className} onClick={onClick} disabled={pending} aria-busy={pending}>
+        <IconChat size={18} /> {pending ? "Opening WhatsApp…" : label}
+      </button>
+      {error ? <p role="alert">{error}</p> : null}
+    </>
+  );
   return (
     <a className={className} href={href} target="_blank" rel="noreferrer" onClick={onClick} aria-busy={pending}>
       <IconChat size={18} /> {pending ? "Opening WhatsApp…" : label}

@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Badge, btnGhostCls, btnCls, cardCls, errMsg, inputCls, Notice } from "@/components/shop-admin/common";
 import { filterMessages, type InboxFilter, type InboxRow } from "@/lib/inbox/filter";
 import { INBOX_STATUS_LABEL, replyLinks, type InboxStatus } from "@/lib/inbox/status";
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
 
-const LIMIT = 300;
+const LIMIT = 50;
 export const INBOX_CHANGED_EVENT = "inbox:changed";
 
 function statusTone(s: InboxStatus): "blue" | "gray" | "green" | "amber" {
@@ -22,38 +22,47 @@ export default function InboxView({ siteId }: { siteId: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [filter, setFilter] = useState<InboxFilter>({ status: "open", kind: "all", q: "" });
+  const [page, setPage] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [unread, setUnread] = useState<number | null>(null);
+  const loadId = useRef(0);
 
   const load = useCallback(async () => {
+    const requestId = ++loadId.current;
+    setLoaded(false);
     setErr(null);
     try {
       const db = await getAuthenticatedClient();
-      const [{ data, error }, { data: profile }] = await Promise.all([
-        db
-          .from("inbox_messages")
-          .select("id, kind, name, email, phone, message, extra, status, source_page, created_at")
-          .eq("site_id", siteId)
-          .eq("is_spam", false)
-          .order("created_at", { ascending: false })
-          .limit(LIMIT),
+      const [{ data, error }, { data: profile }, total] = await Promise.all([
+        db.rpc("site_inbox_page", {
+          p_site: siteId, p_kind: filter.kind, p_status: filter.status, p_search: filter.q,
+          p_offset: page * LIMIT, p_limit: LIMIT + 1,
+        }),
         db.from("business_profiles").select("business_name").eq("site_id", siteId).maybeSingle(),
+        db.from("inbox_messages").select("id", { count: "exact", head: true }).eq("site_id", siteId)
+          .eq("is_spam", false).eq("status", "new"),
       ]);
+      if (requestId !== loadId.current) return;
       if (error) throw error;
+      setHasNext((data ?? []).length > LIMIT);
+      setUnread(total.count);
       setRows(
-        ((data ?? []) as InboxRow[]).map((r) => ({
+        ((data ?? []) as InboxRow[]).slice(0, LIMIT).map((r) => ({
           ...r,
           extra: r.extra && typeof r.extra === "object" ? r.extra : {},
         })),
       );
       if (typeof profile?.business_name === "string" && profile.business_name) setBusinessName(profile.business_name);
     } catch (e) {
-      setErr(errMsg(e));
+      if (requestId === loadId.current) setErr(errMsg(e));
     } finally {
-      setLoaded(true);
+      if (requestId === loadId.current) setLoaded(true);
     }
-  }, [siteId]);
+  }, [siteId, filter, page]);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => void load(), 200);
+    return () => { clearTimeout(timer); loadId.current++; };
   }, [load]);
 
   const visible = useMemo(() => filterMessages(rows, filter), [rows, filter]);
@@ -66,8 +75,12 @@ export default function InboxView({ siteId }: { siteId: string }) {
       setRows((cur) => cur.map((r) => (r.id === id ? { ...r, status } : r)));
       try {
         const db = await getAuthenticatedClient();
-        const { error } = await db.from("inbox_messages").update({ status }).eq("id", id).eq("site_id", siteId);
+        const { error } = await db.from("inbox_messages").update({ status }).eq("id", id).eq("site_id", siteId)
+          .select("id").single();
         if (error) throw error;
+        const total = await db.from("inbox_messages").select("id", { count: "exact", head: true }).eq("site_id", siteId)
+          .eq("is_spam", false).eq("status", "new");
+        setUnread(total.count);
         window.dispatchEvent(new Event(INBOX_CHANGED_EVENT));
       } catch (e) {
         setRows((cur) => cur.map((r) => (r.id === id ? { ...r, status: prev } : r)));
@@ -82,7 +95,6 @@ export default function InboxView({ siteId }: { siteId: string }) {
     if (r.status === "new") void setStatus(r.id, "read");
   };
 
-  const unread = rows.filter((r) => r.status === "new").length;
   const links = selected ? replyLinks(selected, businessName) : null;
 
   return (
@@ -94,7 +106,7 @@ export default function InboxView({ siteId }: { siteId: string }) {
             className={inputCls}
             value={filter.q}
             placeholder="Name, email, phone or message"
-            onChange={(e) => setFilter((f) => ({ ...f, q: e.target.value }))}
+            onChange={(e) => { setPage(0); setFilter((f) => ({ ...f, q: e.target.value })); }}
           />
         </label>
         <label className="text-sm font-medium text-koi-ink/80">
@@ -102,7 +114,7 @@ export default function InboxView({ siteId }: { siteId: string }) {
           <select
             className={inputCls}
             value={filter.status}
-            onChange={(e) => setFilter((f) => ({ ...f, status: e.target.value as InboxFilter["status"] }))}
+            onChange={(e) => { setPage(0); setFilter((f) => ({ ...f, status: e.target.value as InboxFilter["status"] })); }}
           >
             <option value="open">Open (hides archived)</option>
             <option value="all">All</option>
@@ -117,7 +129,7 @@ export default function InboxView({ siteId }: { siteId: string }) {
           <select
             className={inputCls}
             value={filter.kind}
-            onChange={(e) => setFilter((f) => ({ ...f, kind: e.target.value as InboxFilter["kind"] }))}
+            onChange={(e) => { setPage(0); setFilter((f) => ({ ...f, kind: e.target.value as InboxFilter["kind"] })); }}
           >
             <option value="all">All</option>
             <option value="enquiry">Enquiries</option>
@@ -134,7 +146,7 @@ export default function InboxView({ siteId }: { siteId: string }) {
         </div>
       ) : null}
       <p className="mb-2 text-xs text-koi-ink/55" aria-live="polite">
-        {unread} unread
+        {unread === null ? "Unread count unavailable" : `${unread} unread`}
       </p>
 
       <div className="grid gap-4 md:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
@@ -143,7 +155,7 @@ export default function InboxView({ siteId }: { siteId: string }) {
             <div className="p-4 text-sm text-koi-ink/60">Loading…</div>
           ) : visible.length === 0 ? (
             <div className="p-4 text-sm text-koi-ink/60">
-              {rows.length === 0 ? "No messages yet. Enquiries and bookings from your website will appear here." : "No messages match."}
+              {filter.q || filter.kind !== "all" || filter.status !== "all" ? "No messages match." : "No messages yet. Enquiries and bookings from your website will appear here."}
             </div>
           ) : (
             <ul className="max-h-[32rem] divide-y divide-koi-ink/5 overflow-y-auto">
@@ -173,7 +185,13 @@ export default function InboxView({ siteId }: { siteId: string }) {
               ))}
             </ul>
           )}
-          {rows.length >= LIMIT ? <p className="px-4 py-2 text-xs text-koi-ink/55">Showing the latest {LIMIT} messages.</p> : null}
+          {page > 0 || hasNext ? (
+            <nav aria-label="Message pages" className="flex items-center gap-2 px-4 py-2 text-xs">
+              <button type="button" className={btnGhostCls} disabled={!loaded || page === 0} onClick={() => setPage((value) => value - 1)}>Previous</button>
+              <span>Page {page + 1}</span>
+              <button type="button" className={btnGhostCls} disabled={!loaded || !hasNext} onClick={() => setPage((value) => value + 1)}>Next</button>
+            </nav>
+          ) : null}
         </section>
 
         <section className={cardCls} aria-label="Message detail">

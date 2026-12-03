@@ -230,8 +230,8 @@ export default function T14Hero({
   const inStockCount = shop ? shop.products.filter(productInStock).length : 0;
   let deliveryChip = "";
   if (shop) {
-    const { deliveryFeeKobo, pickupEnabled } = shop.settings;
-    const delivery = deliveryFeeKobo > 0 ? `Delivery from ${formatNaira(deliveryFeeKobo)}` : "Free delivery";
+    const { deliveryFeeKobo, deliveryZones, pickupEnabled } = shop.settings;
+    const delivery = deliveryZones?.length ? "Delivery by area" : deliveryFeeKobo > 0 ? `Delivery from ${formatNaira(deliveryFeeKobo)}` : "Free delivery";
     deliveryChip = pickupEnabled ? `Pickup available · ${delivery}` : delivery;
   }
 

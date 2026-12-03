@@ -89,7 +89,7 @@ export default function CartLines({
                         type="button"
                         aria-label={`Decrease quantity of ${name}`}
                         onClick={() => {
-                          cart.setQty(r.index, r.line.quantity - 1);
+                          cart.adjustQuantity(r.line, -1);
                           announce(r.line.quantity <= 1 ? `${name} removed from your bag` : `Quantity of ${name}: ${r.line.quantity - 1}`);
                         }}
                       >
@@ -103,7 +103,7 @@ export default function CartLines({
                         aria-label={`Increase quantity of ${name}`}
                         disabled={atMax}
                         onClick={() => {
-                          cart.setQty(r.index, r.line.quantity + 1);
+                          cart.adjustQuantity(r.line, 1);
                           announce(`Quantity of ${name}: ${r.line.quantity + 1}`);
                         }}
                       >
@@ -116,7 +116,7 @@ export default function CartLines({
                     className="t14-bl-rm"
                     aria-label={`Remove ${name} from bag`}
                     onClick={() => {
-                      cart.remove(r.index);
+                      cart.remove(r.line);
                       announce(`${name} removed from your bag`);
                     }}
                   >

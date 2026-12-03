@@ -3,6 +3,7 @@ import type { CartLine } from "./cart.ts";
 export type WhatsAppOrderPayload = {
   lines: CartLine[];
   deliveryMethod?: "delivery" | "pickup" | null;
+  deliveryArea?: string;
   customer?: { name?: string; email?: string; phone?: string };
   address?: string | null;
   notes?: string | null;
@@ -12,6 +13,7 @@ export type RegisteredWhatsAppOrder = {
   reference: string;
   /** null = delivery or pickup still to be agreed in the chat. */
   deliveryMethod: "delivery" | "pickup" | null;
+  deliveryAddress?: string;
   subtotalKobo: number;
   deliveryKobo: number;
   totalKobo: number;

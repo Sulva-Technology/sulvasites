@@ -1,6 +1,7 @@
 node_modules
 .next
 out
+*.tsbuildinfo
 
 .env
 .env.local
@@ -20,3 +21,5 @@ promo/captures/
 promo/out/
 promo/audio/*.wav
 promo/package-lock.json
+test-results/
+playwright-report/

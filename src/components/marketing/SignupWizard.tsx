@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import ContentStep, { type LogoPick } from "@/components/marketing/ContentStep";
+import { TemplatePreviewImage } from "@/components/marketing/TemplateThumb";
 import type { ColorChoice } from "@/lib/ai/setupPalette";
 import { uploadLogo } from "@/lib/assets";
 import { normalizePhoneNg } from "@/lib/billing/identity";
@@ -34,6 +35,20 @@ type Saved = {
 
 const STORAGE_KEY = "sv-signup";
 const LOGO_KEY = "sv-signup-logo";
+const BUILD_KEY = "sv-signup-build";
+
+function signupBuildKey(): string | undefined {
+  const generated = globalThis.crypto?.randomUUID?.();
+  if (!generated) return undefined;
+  try {
+    const saved = sessionStorage.getItem(BUILD_KEY);
+    if (saved) return saved;
+    sessionStorage.setItem(BUILD_KEY, generated);
+  } catch {
+    return generated;
+  }
+  return generated;
+}
 /** Logos above this are kept in memory only (sessionStorage is ~5 MB). */
 const MAX_STORED_LOGO_BYTES = 1_500_000;
 const LABELS = ["Your business", "Pick a look", "Your content", "Pick a plan", "Your account", "Building"];
@@ -143,7 +158,10 @@ export default function SignupWizard() {
     void Promise.resolve().then(() => {
       if (!live) return;
       const saved = load();
-      if (saved) setS({ ...saved, ...fromParams(paramsRef.current) });
+      if (saved) {
+        const resume = new URLSearchParams(window.location.search).get("resume") === "1";
+        setS({ ...saved, step: resume && saved.step === 5 ? 4 : saved.step, ...fromParams(paramsRef.current) });
+      }
       setRestored(true);
     });
     void loadLogo().then((l) => { if (live && l) setLogoState(l); });
@@ -171,7 +189,7 @@ export default function SignupWizard() {
         ))}
       </ol>
       <div className="mt-8 rounded-3xl bg-white p-6 ring-1 ring-koi-ink/5 sm:p-8">
-        {error ? <p className="mb-4 rounded-2xl bg-koi-orange/10 px-4 py-3 text-sm text-koi-orange">{error}</p> : null}
+        {error ? <p role="alert" className="mb-4 rounded-2xl bg-koi-orange/10 px-4 py-3 text-sm text-koi-orange">{error}</p> : null}
         {s.step === 1 ? <BusinessStep s={s} setAnswer={setAnswer} onNext={() => go(2)} setError={setError} /> : null}
         {s.step === 2 ? <LookStep s={s} set={set} onBack={() => go(1)} onNext={() => go(3)} /> : null}
         {s.step === 3 ? (
@@ -196,14 +214,14 @@ export default function SignupWizard() {
             logo={logo}
             onError={setError}
             onDone={(siteId) => {
-              try { sessionStorage.removeItem(STORAGE_KEY); sessionStorage.removeItem(LOGO_KEY); } catch { /* ignore */ }
+              try { sessionStorage.removeItem(STORAGE_KEY); sessionStorage.removeItem(LOGO_KEY); sessionStorage.removeItem(BUILD_KEY); } catch { /* ignore */ }
               router.push(`/dashboard/${siteId}?welcome=1`);
             }}
           />
         ) : null}
       </div>
       <p className="mt-4 text-center text-xs text-koi-ink/50">
-        Already have an account? <Link href="/login" className="text-koi-deep">Sign in</Link>
+        Already have an account? <Link href="/login?resume=signup" className="text-koi-deep">Sign in and resume setup</Link>
       </p>
     </div>
   );
@@ -232,11 +250,19 @@ function BusinessStep({ s, setAnswer, onNext, setError }: {
     >
       <h1 className="text-2xl font-semibold">Tell us about your business</h1>
       <div className="mt-6 grid gap-4">
+        <label className="block text-sm font-medium">Business name
         <input required minLength={2} maxLength={80} placeholder="Business name" value={a.businessName} onChange={(e) => setAnswer({ businessName: e.target.value })} className={input} />
+        </label>
+        <label className="block text-sm font-medium">What does your business do?
         <input required minLength={3} maxLength={160} placeholder="What do you do? e.g. Custom cakes for weddings" value={a.whatTheyDo} onChange={(e) => setAnswer({ whatTheyDo: e.target.value })} className={input} />
+        </label>
         <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block text-sm font-medium">City
           <input required minLength={2} maxLength={60} placeholder="City" value={a.city} onChange={(e) => setAnswer({ city: e.target.value })} className={input} />
+          </label>
+          <label className="block text-sm font-medium">WhatsApp number
           <input required placeholder="WhatsApp number" inputMode="tel" value={a.whatsapp} onChange={(e) => setAnswer({ whatsapp: e.target.value })} className={input} />
+          </label>
         </div>
         <label className="flex items-center gap-3 text-sm">
           <input type="checkbox" checked={a.sellOnline} onChange={(e) => setAnswer({ sellOnline: e.target.checked })} className="size-4 accent-koi-deep" />
@@ -261,9 +287,9 @@ function LookStep({ s, set, onBack, onNext }: { s: Saved; set: (p: Partial<Saved
           const t = TEMPLATE_META.find((m) => m.key === k)!;
           const on = s.templateKey === k;
           return (
-            <button key={k} type="button" onClick={() => set({ templateKey: k })} className={`rounded-2xl p-2 text-left ring-2 ${on ? "ring-koi-deep" : "ring-transparent hover:ring-koi-ink/10"}`}>
+            <button key={k} type="button" aria-pressed={on} onClick={() => set({ templateKey: k })} className={`rounded-2xl p-2 text-left ring-2 ${on ? "ring-koi-deep" : "ring-transparent hover:ring-koi-ink/10"}`}>
               <div className="relative aspect-[4/3] overflow-hidden rounded-xl bg-koi-paper">
-                <iframe src={`/templates/${k}?thumb=1`} title={`${t.name} preview`} loading="lazy" tabIndex={-1} aria-hidden className="pointer-events-none absolute left-0 top-0 h-[400%] w-[400%] origin-top-left scale-[0.25] border-0" />
+                <TemplatePreviewImage templateKey={k} />
               </div>
               <p className="mt-2 text-sm font-medium">{t.name}</p>
               <p className="text-xs text-koi-ink/60">{t.category}</p>
@@ -312,7 +338,7 @@ function PlanStep({ s, set, onBack, onNext }: { s: Saved; set: (p: Partial<Saved
       <p className="mt-1 text-sm text-koi-ink/60">₦0 today · {TRIAL_DAYS} days free · no card</p>
       <div className="mt-4 inline-flex rounded-full bg-koi-paper p-1 ring-1 ring-koi-ink/10">
         {(["monthly", "annually"] as const).map((i) => (
-          <button key={i} type="button" onClick={() => set({ interval: i })} className={`rounded-full px-4 py-2 text-sm ${s.interval === i ? "bg-koi-ink text-white" : "text-koi-ink/70"}`}>
+          <button key={i} type="button" aria-pressed={s.interval === i} onClick={() => set({ interval: i })} className={`rounded-full px-4 py-2 text-sm ${s.interval === i ? "bg-koi-ink text-white" : "text-koi-ink/70"}`}>
             {i === "monthly" ? "Monthly" : "Yearly · 2 months free"}
           </button>
         ))}
@@ -322,7 +348,7 @@ function PlanStep({ s, set, onBack, onNext }: { s: Saved; set: (p: Partial<Saved
           const p = plans.find((x) => x.tier === tier && x.interval === s.interval)!;
           const on = s.tier === tier;
           return (
-            <button key={tier} type="button" onClick={() => set({ tier })} className={`flex items-center justify-between gap-4 rounded-2xl p-4 text-left ring-2 ${on ? "ring-koi-deep" : "ring-koi-ink/10"}`}>
+            <button key={tier} type="button" aria-pressed={on} onClick={() => set({ tier })} className={`flex items-center justify-between gap-4 rounded-2xl p-4 text-left ring-2 ${on ? "ring-koi-deep" : "ring-koi-ink/10"}`}>
               <span>
                 <span className="font-medium">{PLAN_INFO[tier].name}</span>
                 <span className="block text-sm text-koi-ink/60">{PLAN_INFO[tier].blurb}</span>
@@ -355,6 +381,8 @@ function AccountStep({ onBack, onDone, setError }: { onBack: () => void; onDone:
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const [resending, setResending] = useState(false);
   const supabase = supabaseBrowser();
 
   async function signUp(e: React.FormEvent) {
@@ -366,7 +394,7 @@ function AccountStep({ onBack, onDone, setError }: { onBack: () => void; onDone:
     setBusy(false);
     if (error) return setError(error.message);
     if (data.user && (data.user.identities?.length ?? 0) === 0) {
-      return setError("This email already has an account. Sign in, then come back to add a site.");
+      return setError("This email already has an account. Use the sign-in link below to resume setup.");
     }
     if (data.session) return onDone();
     setPhase("code");
@@ -384,8 +412,17 @@ function AccountStep({ onBack, onDone, setError }: { onBack: () => void; onDone:
 
   async function resend() {
     setError(null);
-    const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
-    setError(error ? error.message : "We sent a new code.");
+    setNotice(null);
+    setResending(true);
+    try {
+      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
+      if (error) setError(error.message);
+      else setNotice("We sent a new code.");
+    } catch {
+      setError("Could not resend the code. Check your connection and try again.");
+    } finally {
+      setResending(false);
+    }
   }
 
   if (phase === "code") {
@@ -394,9 +431,20 @@ function AccountStep({ onBack, onDone, setError }: { onBack: () => void; onDone:
         <h1 className="text-2xl font-semibold">Check your email</h1>
         <p className="mt-1 text-sm text-koi-ink/60">We sent a code to {email}.</p>
         {/* Code length follows the Supabase "Email OTP Length" setting (6–10 digits). */}
+        <label className="block text-sm font-medium">Verification code
         <input required inputMode="numeric" autoComplete="one-time-code" placeholder="Enter code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 10))} className={`${input} mt-6 text-center text-2xl tracking-[0.3em]`} />
-        <button type="button" onClick={resend} className="mt-3 text-sm text-koi-deep">Send a new code</button>
-        <Nav onBack={() => setPhase("form")} next={busy ? "Checking…" : "Verify and build my site"} disabled={busy || code.length < 6} />
+        </label>
+        <div className="mt-3 flex gap-4 text-sm text-koi-deep">
+          <button type="button" disabled={resending || busy} onClick={resend}>{resending ? "Sending…" : "Send a new code"}</button>
+          <button type="button" disabled={resending || busy} onClick={() => {
+            setCode("");
+            setError(null);
+            setNotice(null);
+            setPhase("form");
+          }}>Change email</button>
+        </div>
+        {notice ? <p role="status" className="mt-2 text-sm">{notice}</p> : null}
+        <Nav next={busy ? "Checking…" : "Verify and build my site"} disabled={busy || resending || code.length < 6} />
       </form>
     );
   }
@@ -404,9 +452,15 @@ function AccountStep({ onBack, onDone, setError }: { onBack: () => void; onDone:
     <form onSubmit={signUp}>
       <h1 className="text-2xl font-semibold">Create your account</h1>
       <div className="mt-6 grid gap-4">
+        <label className="block text-sm font-medium">Full name
         <input required placeholder="Your full name" autoComplete="name" value={fullName} onChange={(e) => setFullName(e.target.value)} className={input} />
+        </label>
+        <label className="block text-sm font-medium">Email
         <input required type="email" placeholder="Email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
+        </label>
+        <label className="block text-sm font-medium">Password (8+ characters)
         <input required type="password" minLength={8} placeholder="Password (8+ characters)" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} />
+        </label>
       </div>
       <Nav onBack={onBack} next={busy ? "Creating…" : "Create account"} disabled={busy} />
     </form>
@@ -417,6 +471,9 @@ function BuildStep({ s, logo, onDone, onError }: { s: Saved; logo: LogoPick | nu
   const [msg, setMsg] = useState(0);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [complete, setComplete] = useState<{ siteId: string; warnings: string[] } | null>(null);
+  const [logoStatus, setLogoStatus] = useState<"idle" | "failed" | "retrying" | "uploaded">("idle");
+  const retryingLogo = useRef(false);
 
   useEffect(() => {
     const t = setInterval(() => setMsg((m) => Math.min(m + 1, BUILD_MESSAGES.length - 1)), 6000);
@@ -427,6 +484,7 @@ function BuildStep({ s, logo, onDone, onError }: { s: Saved; logo: LogoPick | nu
   // unless the component has really unmounted.
   const mounted = useRef(false);
   const startedAttempt = useRef(-1);
+  const buildKey = useRef<string | undefined>(undefined);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -439,17 +497,26 @@ function BuildStep({ s, logo, onDone, onError }: { s: Saved; logo: LogoPick | nu
       try {
         const { data } = await supabaseBrowser().auth.getSession();
         const token = data.session?.access_token;
+        buildKey.current ??= signupBuildKey();
         const res = await fetch("/api/signup/build", {
           method: "POST",
-          headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+          headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            ...(buildKey.current ? { "idempotency-key": buildKey.current } : {}) },
           body: JSON.stringify({ answers: s.answers, templateKey: s.templateKey, tier: s.tier, interval: s.interval, details: s.detailsText, color: s.color }),
         });
-        const body = (await res.json().catch(() => ({}))) as { siteId?: string; error?: string };
+        const body = (await res.json().catch(() => ({}))) as { siteId?: string; error?: string; warnings?: string[]; usedAi?: boolean; reused?: boolean };
         if (!mounted.current) return;
         if (res.ok && body.siteId) {
           // The site exists now, so the owner may upload to it. A failed logo never blocks the welcome.
-          if (logo) await uploadLogo(body.siteId, logo.file).catch(() => undefined);
+          const warnings = [...(body.warnings ?? [])];
+          if (body.usedAi === false && !body.reused) warnings.push("We used your business details to build a starter site without AI. Review the copy in your dashboard.");
+          const logoFailed = logo ? await uploadLogo(body.siteId, logo.file).then(() => false, () => true) : false;
           if (!mounted.current) return;
+          if (logoFailed) setLogoStatus("failed");
+          if (warnings.length || logoFailed) {
+            setComplete({ siteId: body.siteId, warnings });
+            return;
+          }
           return onDone(body.siteId);
         }
         setFailed(true);
@@ -462,6 +529,38 @@ function BuildStep({ s, logo, onDone, onError }: { s: Saved; logo: LogoPick | nu
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
+
+  async function retryLogo() {
+    if (!logo || !complete || retryingLogo.current) return;
+    retryingLogo.current = true;
+    setLogoStatus("retrying");
+    try {
+      await uploadLogo(complete.siteId, logo.file);
+      if (mounted.current) setLogoStatus("uploaded");
+    } catch {
+      if (mounted.current) setLogoStatus("failed");
+    } finally {
+      retryingLogo.current = false;
+    }
+  }
+
+  if (complete) {
+    return (
+      <div className="space-y-4 py-8">
+        <h2 className="text-xl font-semibold">Your site was created</h2>
+        {complete.warnings.length ? <ul className="list-disc space-y-2 pl-5 text-sm">
+          {complete.warnings.map((warning, index) => <li key={index}>{warning}</li>)}
+        </ul> : null}
+        {logoStatus === "failed" || logoStatus === "retrying" ? (
+          <div className="space-y-2 text-sm">
+            <p role="status">{logoStatus === "retrying" ? "Uploading your logo…" : "Your logo didn’t upload. Retry here or add it from your site profile later."}</p>
+            <button type="button" className="text-koi-deep underline" disabled={logoStatus === "retrying"} onClick={() => void retryLogo()}>Retry logo upload</button>
+          </div>
+        ) : logoStatus === "uploaded" ? <p role="status" className="text-sm">Logo uploaded.</p> : null}
+        <button type="button" className="rounded-full bg-koi-deep px-6 py-3 text-white" onClick={() => onDone(complete.siteId)}>Open dashboard</button>
+      </div>
+    );
+  }
 
   return (
     <div className="py-10 text-center">

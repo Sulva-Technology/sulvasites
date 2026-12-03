@@ -25,10 +25,11 @@ import {
 import {
   getExtraPageByKey,
   publishExtraPage,
-  saveExtraPageDraft,
   unpublishExtraPage,
   type ExtraPageRow,
 } from "@/lib/extraPages";
+import { savePageDraft } from "@/lib/publishing";
+import { useUnsavedPageGuard } from "./useUnsavedPageGuard";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
 import type { SiteEditorProps } from "./types";
 
@@ -62,6 +63,15 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [publishSuccess, setPublishSuccess] = useState(false);
   const [unpublishSuccess, setUnpublishSuccess] = useState(false);
+  let unappliedJson = false;
+  if (tab === "raw" && pageDraft) {
+    try {
+      unappliedJson = JSON.stringify(JSON.parse(rawText)) !== JSON.stringify(pageDraft);
+    } catch {
+      unappliedJson = true;
+    }
+  }
+  useUnsavedPageGuard(!!pageRow && !!pageDraft && (unappliedJson || JSON.stringify(pageDraft) !== JSON.stringify(pageRow.data)));
 
   useEffect(() => {
     if (!siteId || !key) return;
@@ -87,7 +97,7 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
         const seed = valid.ok ? (row.data as PageData) : ({ seo: { title: "", description: "" }, sections: [] } as PageData);
 
         if (!isMounted) return;
-        setPageRow(row);
+        setPageRow({ ...row, data: seed });
         setPageDraft(seed);
         setRawText(JSON.stringify(seed, null, 2));
       } catch (err) {
@@ -151,6 +161,7 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
 
   async function onSaveDraft() {
     if (!pageRow || !pageDraft) return;
+    if (unappliedJson) return setSaveError("Apply valid Raw JSON before saving.");
     setIsSaving(true);
     setSaveError(null);
     setSaveSuccess(false);
@@ -158,7 +169,8 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
     setUnpublishSuccess(false);
 
     try {
-      await saveExtraPageDraft(pageRow.id, pageDraft);
+      const revision = await savePageDraft(pageRow.id, pageDraft, pageRow.updated_at, true);
+      setPageRow({ ...pageRow, data: pageDraft, updated_at: revision });
       setSaveSuccess(true);
     } catch (err) {
       setSaveError(formatSupabaseError(err));
@@ -169,6 +181,7 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
 
   async function onPublish() {
     if (!pageRow || !pageDraft) return;
+    if (unappliedJson) return setSaveError("Apply valid Raw JSON before publishing.");
     if (!canPublish) {
       setSaveError("Fix validation errors before publishing.");
       return;
@@ -180,7 +193,7 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
     setUnpublishSuccess(false);
 
     try {
-      const updated = await publishExtraPage(pageRow.id, pageDraft);
+      const updated = await publishExtraPage(pageRow.id, pageDraft, pageRow.updated_at);
       setPageRow(updated);
       setPublishSuccess(true);
     } catch (err) {
@@ -271,7 +284,14 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
       <div className="flex gap-2">
         <button
           type="button"
-          onClick={() => setTab("form")}
+          onClick={() => {
+            if (unappliedJson && !window.confirm("Discard unapplied Raw JSON changes?")) return;
+            if (unappliedJson) {
+              setRawText(JSON.stringify(pageDraft, null, 2));
+              setRawError(null);
+            }
+            setTab("form");
+          }}
           className={`rounded px-3 py-1.5 text-sm font-medium ring-1 ring-koi-ink/10 ${tab === "form" ? "bg-black text-white" : "bg-white text-koi-ink"}`}
         >
           Form
@@ -292,7 +312,7 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
       ) : null}
       {saveSuccess ? (
         <div className="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          Saved.
+          Draft saved. Visitors still see the last published version.
         </div>
       ) : null}
       {publishSuccess ? (

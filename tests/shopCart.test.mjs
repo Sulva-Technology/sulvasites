@@ -1,10 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  addLine, setQty, removeLine, cartCount, parseCart, cartStorageKey,
+  addLine, setQty, removeLine, cartCount, parseCart, cartStorageKey, findCartLine,
 } from "../src/lib/shop/cart.ts";
 
 const L = (productId, variantId = null, quantity = 1) => ({ productId, variantId, quantity });
+
+test("a cart line keeps its identity after another tab removes an earlier line", () => {
+  const staleLine = L("product", "large");
+  const latest = [L("product", "small"), L("product", "large", 3)];
+  assert.equal(findCartLine(latest, staleLine), 1);
+  assert.equal(findCartLine(latest.slice(1), staleLine), 0);
+  assert.equal(findCartLine(latest.slice(0, 1), staleLine), -1);
+});
 
 test("addLine appends new line without mutating", () => {
   const a = [L("p1")];

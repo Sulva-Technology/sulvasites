@@ -8,7 +8,7 @@ import ImageField, { SiteImageProvider } from "@/components/page-editor/ImageFie
 import { ensureShopEnabled } from "@/lib/shop/autoEnable";
 import { slugify } from "@/lib/slugify";
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
-import type { VariantRow } from "@/lib/shop/variantMatrix";
+import { baseVariantFor, type VariantRow } from "@/lib/shop/variantMatrix";
 import {
   btnCls, btnDangerCls, btnGhostCls, cardCls, errMsg, inputCls, NairaInput, NoAccess, Notice, type ShopAdminProps,
 } from "./common";
@@ -52,7 +52,7 @@ function Inner(props: ShopAdminProps & { productId: string }) {
   const isNew = productId === "new";
   const [form, setForm] = useState<Form>(EMPTY);
   const [variants, setVariants] = useState<VariantRow[]>([]);
-  const [originalVariantIds, setOriginalVariantIds] = useState<string[]>([]);
+  const [originalStock, setOriginalStock] = useState<Record<string, number | null>>({});
   const [cats, setCats] = useState<Category[]>([]);
   const [slugTouched, setSlugTouched] = useState(!isNew);
   const [loaded, setLoaded] = useState(false);
@@ -60,6 +60,7 @@ function Inner(props: ShopAdminProps & { productId: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [tableKey, setTableKey] = useState(0);
+  const baseVariant = baseVariantFor(variants);
 
   const load = useCallback(async () => {
     try {
@@ -103,7 +104,7 @@ function Inner(props: ShopAdminProps & { productId: string }) {
             position: Number(r.position),
           }));
           setVariants(rows);
-          setOriginalVariantIds(rows.map((r) => r.id as string));
+          setOriginalStock(Object.fromEntries(rows.flatMap((row) => row.id ? [[row.id, row.stock]] : [])));
           setTableKey((k) => k + 1);
         }
       }
@@ -171,46 +172,25 @@ function Inner(props: ShopAdminProps & { productId: string }) {
         active: form.active,
         featured: form.featured,
       };
-      let id = productId;
-      if (isNew) {
-        const count = await db.from("products").select("id", { count: "exact", head: true }).eq("site_id", siteId);
-        const { data, error } = await db
-          .from("products")
-          .insert({ ...payload, position: count.count ?? 0 })
-          .select("id")
-          .single();
-        if (error) throw error;
-        id = data.id as string;
-      } else {
-        const { data, error } = await db.from("products").update(payload).eq("id", productId).eq("site_id", siteId).select("id");
-        if (error) throw error;
-        if (!data?.length) throw new Error("Product could not be updated.");
-      }
-
-      // Variants: delete removed, update kept, insert new.
-      const keptIds = variants.map((v) => v.id).filter((x): x is string => Boolean(x));
-      const removed = originalVariantIds.filter((x) => !keptIds.includes(x));
-      if (removed.length) {
-        const { error } = await db.from("product_variants").delete().in("id", removed).eq("site_id", siteId);
-        if (error) throw error;
-      }
-      for (const [position, v] of variants.entries()) {
-        const row = { options: v.options, price_kobo: v.price_kobo, stock: v.stock, sku: v.sku, position };
-        if (v.id) {
-          const { error } = await db.from("product_variants").update(row).eq("id", v.id).eq("site_id", siteId);
-          if (error) throw error;
-        }
-      }
-      const fresh = variants
-        .map((v, position) => ({ v, position }))
-        .filter(({ v }) => !v.id)
-        .map(({ v, position }) => ({
-          product_id: id, site_id: siteId, options: v.options, price_kobo: v.price_kobo, stock: v.stock, sku: v.sku, position,
-        }));
-      if (fresh.length) {
-        const { error } = await db.from("product_variants").insert(fresh);
-        if (error) throw error;
-      }
+      const keptIds = new Set(variants.flatMap((variant) => variant.id ? [variant.id] : []));
+      const removed = Object.keys(originalStock).filter((variantId) => !keptIds.has(variantId));
+      const { data: id, error } = await db.rpc("save_shop_product", {
+        p_site: siteId,
+        p_product: isNew ? null : productId,
+        p_values: payload,
+        p_variants: variants.map((variant) => ({
+          id: variant.id ?? null,
+          options: variant.options,
+          price_kobo: variant.price_kobo,
+          stock: variant.stock,
+          sku: variant.sku,
+          original_stock: variant.id ? originalStock[variant.id] ?? null : null,
+          stock_changed: !!variant.id && originalStock[variant.id] !== variant.stock,
+        })),
+        p_removed: removed,
+      });
+      if (error) throw error;
+      if (typeof id !== "string") throw new Error("Product could not be saved.");
 
       if (isNew) {
         // A first product is the signal the owner is selling: make sure customers can see it.
@@ -354,7 +334,20 @@ function Inner(props: ShopAdminProps & { productId: string }) {
 
           <section className={cardCls}>
             <h2 className="mb-2 text-sm font-semibold text-koi-ink">Variants and stock</h2>
-            <VariantTable key={tableKey} variants={variants} onChange={setVariants} basePriceKobo={form.price_kobo} />
+            {variants.length === 0 || baseVariant ? (
+              <label className="mb-4 block text-sm font-medium">Product stock (optional)
+                <input className={inputCls} inputMode="numeric" placeholder="Untracked" value={baseVariant?.stock ?? ""}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    if (value !== "" && !/^\d{1,7}$/.test(value)) return;
+                    if (value === "" && !baseVariant?.id) return setVariants([]);
+                    setVariants([{ ...(baseVariant ?? { options: {}, price_kobo: null, sku: null }), stock: value === "" ? null : Number(value) }]);
+                  }} />
+                <span className="text-xs font-normal text-koi-ink/60">Leave blank if stock is not tracked. If you add options, set stock for each option combination instead.</span>
+              </label>
+            ) : null}
+            <VariantTable key={tableKey} variants={baseVariant ? [] : variants}
+              onChange={(next) => setVariants(!next.length && baseVariant ? [baseVariant] : next)} basePriceKobo={form.price_kobo} />
           </section>
 
           <div className="flex flex-wrap items-center gap-3">

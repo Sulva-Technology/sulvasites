@@ -65,19 +65,26 @@ function Inner({ siteId, basePath, kind, templateKey }: { siteId: string; basePa
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [missing, setMissing] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const [editing, setEditing] = useState<"new" | string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const db = await getAuthenticatedClient();
-      const { data, error } = await db
+      const list = db
         .from("business_items")
         .select(COLS)
         .eq("site_id", siteId)
         .eq("kind", kind)
         .order("position", { ascending: true })
         .order("created_at", { ascending: true });
+      const [{ data, error }, visibility] = await Promise.all([
+        list,
+        db.from("hidden_business_sections").select("section").eq("site_id", siteId).eq("section", def.target).maybeSingle(),
+      ]);
       if (error) throw error;
+      if (visibility.error) throw visibility.error;
+      setHidden(!!visibility.data);
       setItems((data ?? []) as BusinessItemRow[]);
     } catch (e) {
       if (isMissingTable(e)) setMissing(true);
@@ -85,7 +92,7 @@ function Inner({ siteId, basePath, kind, templateKey }: { siteId: string; basePa
     } finally {
       setLoaded(true);
     }
-  }, [siteId, kind]);
+  }, [siteId, kind, def.target]);
 
   useEffect(() => {
     void load();
@@ -208,6 +215,20 @@ function Inner({ siteId, basePath, kind, templateKey }: { siteId: string; basePa
       {err ? <Notice kind="error">{err}</Notice> : null}
       {ok ? <Notice kind="ok">{ok}</Notice> : null}
 
+      {loaded && !missing ? (
+        <div className={cardCls}>
+          <p className="text-sm">{hidden ? "This section is hidden from visitors. Your items are kept." : "Hide this section to remove both managed items and original page copy from the live site."}</p>
+          <button type="button" className={btnGhostCls} disabled={busy} onClick={() => void run(async () => {
+            const db = await getAuthenticatedClient();
+            const result = hidden
+              ? await db.from("hidden_business_sections").delete().eq("site_id", siteId).eq("section", def.target).select("section").single()
+              : await db.from("hidden_business_sections").insert({ site_id: siteId, section: def.target });
+            if (result.error) throw result.error;
+            return hidden ? "Section visible again." : "Section hidden.";
+          })}>{hidden ? "Show section on website" : "Hide section on website"}</button>
+        </div>
+      ) : null}
+
       {editing === "new" ? (
         <ItemForm
           key="new"
@@ -228,7 +249,9 @@ function Inner({ siteId, basePath, kind, templateKey }: { siteId: string; basePa
         <div className={`${cardCls} text-center`}>
           <div className="font-medium text-koi-ink">No {def.plural.toLowerCase()} yet</div>
           <p className="mt-1 text-sm text-koi-ink/60">{def.emptyHint}</p>
-          <p className="mt-1 text-xs text-koi-ink/55">Until you add some, your website keeps showing its current content.</p>
+          <p className="mt-1 text-xs text-koi-ink/55">
+            {hidden ? "This section is hidden on your website." : "Until you add some, your website keeps showing its current content."}
+          </p>
           <div className="mt-3 flex justify-center gap-2">
             <button className={btnCls} disabled={busy} onClick={() => setEditing("new")}>Add {def.singular.toLowerCase()}</button>
             <button className={btnGhostCls} disabled={busy} onClick={() => void importFromSite()}>Import from my site content</button>
@@ -236,7 +259,7 @@ function Inner({ siteId, basePath, kind, templateKey }: { siteId: string; basePa
         </div>
       ) : null}
 
-      {ordered.length > 0 && !ordered.some((i) => i.active) ? (
+      {!hidden && ordered.length > 0 && !ordered.some((i) => i.active) ? (
         <Notice kind="info">Everything here is switched off, so your website shows its original content instead.</Notice>
       ) : null}
 

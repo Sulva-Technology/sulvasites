@@ -46,6 +46,26 @@ fill content (by hand or with AI), and publish it to `<slug>.soothecontrols.site
    - `supabase/migrations/015_whatsapp_orders.sql` (orders sent on WhatsApp show under Orders; owners mark them completed)
    - `supabase/migrations/016_shop_on_by_default.sql` (turns the shop on for sites that are plainly selling)
    - `supabase/migrations/017_blog_posts.sql` (blog for every site: posts at `/blog`, written on the Blog tab; check with `supabase/tests/017_blog_posts_check.sql`)
+   - `supabase/migrations/018_whatsapp_checkout_mode.sql`, `019_billing.sql`, `020_search_index.sql`, `021_whatsapp.sql`, and `022_whatsapp_edit_chat.sql` in the same migrations directory, in that order.
+   - `supabase/migrations/023_page_drafts_and_atomic_publishing.sql` before deploying the new page editor. It leaves existing live content in place and adds private draft storage. Verify with `supabase/tests/023_page_drafts_check.sql`.
+   - `supabase/migrations/024_atomic_catalogue_writes.sql` before deploying the updated shop catalogue editor.
+   - `supabase/migrations/025_checkout_attempts.sql` before deploying checkout retry deduplication. Verify migrations 024 and 025 with `supabase/tests/024_025_catalogue_checkout_check.sql`.
+   - `supabase/migrations/026_atomic_billing_restore.sql` before deploying billing restoration and its retry sweep. Verify with `supabase/tests/026_billing_restore_check.sql`.
+   - `supabase/migrations/027_atomic_signup_completion.sql` before deploying the updated web and WhatsApp signup flows. Verify with `supabase/tests/027_signup_completion_check.sql`.
+   - `supabase/migrations/028_subscription_cancellations.sql` before deploying recoverable subscription cancellation. The billing cron retries pending requests. Verify with `supabase/tests/028_subscription_cancellation_check.sql`.
+   - `supabase/migrations/029_whatsapp_event_queue.sql` before deploying WhatsApp webhook changes. Verify with `supabase/tests/029_whatsapp_event_queue_check.sql`.
+   - `supabase/migrations/030_paginated_orders_and_messages.sql` before deploying the paginated order and message lists. Verify with `supabase/tests/030_paginated_orders_and_messages_check.sql`.
+   - `supabase/migrations/031_domain_request_delivery.sql` before deploying domain-request deduplication and sales notification retries. Verify with `supabase/tests/031_domain_request_delivery_check.sql`.
+   - `supabase/migrations/032_atomic_logo_metadata.sql` before deploying the updated logo upload flow. Verify with `supabase/tests/032_atomic_logo_metadata_check.sql`.
+   - `supabase/migrations/033_atomic_shop_payment_settings.sql` before deploying atomic shop payment settings and safe key removal. Verify with `supabase/tests/033_shop_payment_settings_check.sql`.
+   - `supabase/migrations/034_shared_request_limits.sql`, `035_assistant_quota_reservations.sql`, and `036_site_billing_contact.sql` before deploying shared limits, AI quota reservations, and the selectable billing contact. Verify the rate and quota gates with `supabase/tests/034_035_limits_check.sql`.
+   - `supabase/migrations/037_billing_sweep_fairness.sql` before deploying the rotating billing sweep.
+   - `supabase/migrations/038_business_section_visibility.sql` before deploying the structured business section visibility controls.
+   - `supabase/migrations/039_verified_card_refunds.sql` before deploying verification of Paystack refunds.
+   - `supabase/migrations/040_shop_delivery_zones.sql` before deploying checkout with delivery areas.
+   - `supabase/migrations/041_billing_overdue_monitor.sql` before deploying billing sweep backlog metrics.
+   - `supabase/migrations/042_blog_archive_paging.sql` before deploying server-paginated blog archives. Verify with `supabase/tests/042_blog_archive_check.sql`.
+   - `supabase/migrations/043_archive_cancellation_retry.sql` before deploying rotating Paystack cancellation retries for archived sites.
    - `supabase/fixes/fix_storage_rls.sql` (bucket `site-assets`)
 4. Supabase → Authentication:
    - **SMTP settings:** use Resend (host `smtp.resend.com`, port 465, user `resend`, password = `RESEND_API_KEY`,
@@ -54,6 +74,7 @@ fill content (by hand or with AI), and publish it to `<slug>.soothecontrols.site
    - **URL configuration → Redirect URLs:** add `<NEXT_PUBLIC_SITE_ORIGIN>/change-password` and
      `http://localhost:3000/change-password`. Reset links always open on that address, even when the
      request came from a site's own subdomain or custom domain.
+   - Verify the Supabase Invite User email template links to the confirmation URL. Admin and team invitations redirect to the same platform `/change-password` page. Follow the [legacy account cutover checklist](docs/app-audit-release-checks.md#legacy-account-cutover) before retiring the legacy password configuration.
 5. `npm run dev` → http://localhost:3000/login, sites at http://localhost:3000/<slug>
 
 > ⚠️ `supabase/dev-only/` scripts disable RLS. Never run them on production — see its README.

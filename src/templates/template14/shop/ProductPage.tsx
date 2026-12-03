@@ -77,6 +77,7 @@ export default function ProductPage({ product }: { product: ShopProduct }) {
   const current = images[at];
   const settings = shop?.settings;
   const fee = settings?.deliveryFeeKobo ?? 0;
+  const zonedDelivery = Boolean(settings?.deliveryZones?.length);
   const pickup = !!settings?.pickupEnabled;
   const city = cityOf(profile.address);
   const lead = leadOf(product.description);
@@ -358,7 +359,7 @@ export default function ProductPage({ product }: { product: ShopProduct }) {
             <dl className="t14-pdp-sum">
               <div>
                 <dt>Delivery</dt>
-                <dd>{fee > 0 ? formatNaira(fee) : "Free"}</dd>
+                <dd>{zonedDelivery ? "By area" : fee > 0 ? formatNaira(fee) : "Free"}</dd>
               </div>
               {pickup ? (
                 <div>
@@ -418,7 +419,7 @@ export default function ProductPage({ product }: { product: ShopProduct }) {
           ) : null}
           {fee > 0 ? (
             <li>
-              <IconTruck size={16} /> Delivery from {formatNaira(fee)}
+              <IconTruck size={16} /> {zonedDelivery ? "Delivery by area" : `Delivery from ${formatNaira(fee)}`}
             </li>
           ) : null}
           {profile.whatsapp ? (
@@ -432,7 +433,7 @@ export default function ProductPage({ product }: { product: ShopProduct }) {
           <div className="t14-pdp-cells" data-n={pickup ? 2 : 1}>
             <div>
               <p className="t14-pdp-cell-t">Delivery</p>
-              <p>{fee > 0 ? `${formatNaira(fee)}, added at checkout` : "Free delivery"}</p>
+              <p>{zonedDelivery ? "Choose your delivery area at checkout" : fee > 0 ? `${formatNaira(fee)}, added at checkout` : "Free delivery"}</p>
             </div>
             {pickup ? (
               <div>
@@ -454,7 +455,7 @@ export default function ProductPage({ product }: { product: ShopProduct }) {
               Delivery &amp; returns <IconChevronDown size={16} />
             </summary>
             <div className="t14-pdp-desc">
-              <p>{fee > 0 ? `Delivery costs ${formatNaira(fee)} and is added at checkout.` : "Delivery is free."}</p>
+              <p>{zonedDelivery ? "Delivery rates and service areas are listed at checkout." : fee > 0 ? `Delivery costs ${formatNaira(fee)} and is added at checkout.` : "Delivery is free."}</p>
               {pickup ? <p>{settings?.pickupNote ? `Pickup: ${settings.pickupNote}` : "You can also pick your order up. Choose pickup at checkout."}</p> : null}
               {profile.phone || profile.email || profile.whatsapp ? <p>Questions? Get in touch and we will help.</p> : null}
             </div>

@@ -36,7 +36,7 @@ export async function handlePaystackWebhook(req: Request, scope: WebhookScope): 
     const declared = Number(req.headers.get("content-length") ?? "0");
     if (Number.isFinite(declared) && declared > SITE_MAX_BODY_BYTES) return status(413, "Payload too large");
     const key = `shop-webhook-site:${scope.siteIdParam.toLowerCase().slice(0, 64)}:${clientIp(req)}`;
-    const limited = shopRateLimit(key, 60, 60_000);
+    const limited = await shopRateLimit(key, 60, 60_000);
     if (limited) return limited;
   }
   // Raw body must be read exactly once, before any parsing, so the HMAC matches.

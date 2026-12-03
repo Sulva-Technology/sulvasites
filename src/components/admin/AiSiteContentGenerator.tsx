@@ -1,5 +1,7 @@
 "use client";
 
+import { loadCoreDrafts, savePageDraft } from "@/lib/publishing";
+
 import { useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -69,20 +71,16 @@ export default function AiSiteContentGenerator({ siteId, templateKey }: { siteId
       const { error: profileErr } = await supabase.from("business_profiles").update(payload).eq("site_id", siteId);
       if (profileErr) throw profileErr;
 
-      const updates: Array<Promise<void>> = [];
+      const rows = await loadCoreDrafts(siteId);
+      const updates: Array<Promise<string>> = [];
       for (const key of ["home", "about", "contact"] as const) {
         const data = generated.pages[key];
         const valid = validatePageData(data);
         if (!valid.ok) throw new Error(valid.error || `Invalid ${key} page data.`);
 
-        updates.push((async () => {
-          const { error } = await supabase
-            .from("pages")
-            .update({ data, status: "draft" })
-            .eq("site_id", siteId)
-            .eq("key", key);
-          if (error) throw error;
-        })());
+        const row = rows.find((page) => page.key === key);
+        if (!row) throw new Error(`The ${key} page was not found.`);
+        updates.push(savePageDraft(row.id, data, row.updated_at));
       }
 
       await Promise.all(updates);

@@ -2,6 +2,12 @@ export type CartLine = { productId: string; variantId: string | null; quantity: 
 
 const DEFAULT_MAX = 99;
 
+export type CartLineIdentity = Pick<CartLine, "productId" | "variantId">;
+
+export function findCartLine(lines: CartLine[], identity: CartLineIdentity): number {
+  return lines.findIndex((line) => line.productId === identity.productId && line.variantId === identity.variantId);
+}
+
 function safeMax(max: number): number {
   return Number.isSafeInteger(max) && max >= 1 ? max : DEFAULT_MAX;
 }
@@ -17,7 +23,7 @@ function validLine(line: unknown): line is CartLine {
 export function addLine(lines: CartLine[], line: CartLine, max: number = DEFAULT_MAX): CartLine[] {
   if (!validLine(line)) return lines;
   const cap = safeMax(max);
-  const idx = lines.findIndex((l) => l.productId === line.productId && l.variantId === line.variantId);
+  const idx = findCartLine(lines, line);
   if (idx === -1) return [...lines, { ...line, quantity: Math.min(line.quantity, cap) }];
   return lines.map((l, i) => (i === idx ? { ...l, quantity: Math.min(l.quantity + line.quantity, cap) } : l));
 }

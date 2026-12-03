@@ -1,5 +1,16 @@
 export const MIN_PASSWORD_LENGTH = 10;
 
+export function canResetLegacyPassword(
+  user: { email_confirmed_at?: string; phone?: string },
+  methods: unknown,
+  now = Math.floor(Date.now() / 1000),
+): boolean {
+  if (!user.email_confirmed_at || user.phone || !Array.isArray(methods) || methods.length !== 1) return false;
+  const [proof] = methods;
+  return proof?.method === "otp" && Number.isInteger(proof.timestamp)
+    && proof.timestamp <= now + 60 && proof.timestamp >= now - 900;
+}
+
 /**
  * Returns an error message for an unacceptable new password, or null if it is fine.
  * `defaultPassword` is the shared first-login password that must never be kept.

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { apiFetch, cardCls, Notice } from "@/components/shop-admin/common";
+import { apiFetch, btnGhostCls, cardCls, Notice } from "@/components/shop-admin/common";
 import { useShellHero } from "@/components/ui/AppShell";
 import { PageHero } from "@/components/ui/PageHero";
 
@@ -19,16 +19,30 @@ export default function AdminLeadsPage() {
   useShellHero(<PageHero title="Done-for-you" accent="leads" subtitle="Briefs sent from the Have us build it page." />);
 
   const [version, setVersion] = useState(0);
+  const [page, setPage] = useState(0);
+  const [status, setStatus] = useState("all");
+  const [hasNext, setHasNext] = useState(false);
+  const [total, setTotal] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    void apiFetch<{ leads: Lead[] }>("/api/admin/leads").then((r) => {
+    void apiFetch<{ leads: Lead[]; total: number; hasNext: boolean }>(`/api/admin/leads?page=${page}&status=${encodeURIComponent(status)}`).then((r) => {
       if (cancelled) return;
       if (!r.ok) setError(r.data.error ?? "Could not load leads.");
-      else setLeads(r.data.leads);
+      else {
+        setError(null);
+        setLeads(r.data.leads);
+        setTotal(r.data.total);
+        setHasNext(r.data.hasNext);
+      }
     });
     return () => { cancelled = true; };
-  }, [version]);
+  }, [version, page, status]);
+
+  function showPage(next: number) {
+    setLeads(null);
+    setPage(next);
+  }
 
   async function update(id: string, patch: Partial<Pick<Lead, "status" | "admin_notes">>) {
     const r = await apiFetch("/api/admin/leads", { method: "PATCH", body: JSON.stringify({ id, ...patch }) });
@@ -41,6 +55,12 @@ export default function AdminLeadsPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-4">
+      <label className="inline-flex items-center gap-2 text-sm">Lead status
+        <select value={status} onChange={(event) => { showPage(0); setStatus(event.target.value); }}>
+          {["all", "new", "contacted", "won", "lost"].map((value) => <option key={value}>{value}</option>)}
+        </select>
+      </label>
+      {leads !== null ? <p aria-live="polite" className="text-sm">{total} matching leads</p> : null}
       {error ? <Notice kind="error">{error}</Notice> : null}
       {leads === null ? <p className="text-sm">Loading…</p> : leads.length === 0 ? <p className="text-sm">No leads yet.</p> : null}
       {leads?.map((l) => (
@@ -69,6 +89,13 @@ export default function AdminLeadsPage() {
           />
         </div>
       ))}
+      {page > 0 || hasNext ? (
+        <nav aria-label="Lead pages" className="flex items-center gap-3 text-sm">
+          <button type="button" className={btnGhostCls} disabled={page === 0 || leads === null} onClick={() => showPage(page - 1)}>Previous</button>
+          <span>Page {page + 1}</span>
+          <button type="button" className={btnGhostCls} disabled={!hasNext || leads === null} onClick={() => showPage(page + 1)}>Next</button>
+        </nav>
+      ) : null}
     </div>
   );
 }

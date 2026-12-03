@@ -4,6 +4,7 @@
   "installCommand": "npm install",
   "crons": [
     { "path": "/api/cron/billing", "schedule": "0 7 * * *" },
-    { "path": "/api/cron/search", "schedule": "30 7 * * *" }
+    { "path": "/api/cron/search", "schedule": "30 7 * * *" },
+    { "path": "/api/cron/whatsapp", "schedule": "45 7 * * *" }
   ]
 }

@@ -22,11 +22,11 @@ function anonClient() {
  * (RLS hides the settings row in both cases) or the catalogue can't be read. Cached per request so
  * generateMetadata and the page share one round of queries.
  */
-export const loadPublicShop = cache(async (siteId: string): Promise<ShopData | null> => {
+export const loadPublicShop = cache(async (siteId: string, strict = false): Promise<ShopData | null> => {
   try {
     const db = anonClient();
 
-    const base = "enabled, delivery_fee_kobo, pickup_enabled, pickup_note";
+    const base = "enabled, delivery_fee_kobo, pickup_enabled, pickup_note, delivery_zones";
     let { data: settings, error: sErr } = await db
       .from("shop_settings")
       .select(`${base}, checkout_mode, whatsapp_orders_number`)
@@ -40,7 +40,8 @@ export const loadPublicShop = cache(async (siteId: string): Promise<ShopData | n
         .eq("site_id", siteId)
         .maybeSingle<Record<string, unknown>>());
     }
-    if (sErr || !settings || settings.enabled !== true) return null;
+    if (sErr) throw sErr;
+    if (!settings || settings.enabled !== true) return null;
 
     const [cats, prods, vars] = await Promise.all([
       db.from("product_categories").select("id, name, slug, position").eq("site_id", siteId).order("position"),
@@ -57,7 +58,7 @@ export const loadPublicShop = cache(async (siteId: string): Promise<ShopData | n
         .eq("site_id", siteId)
         .order("position"),
     ]);
-    if (cats.error || prods.error || vars.error) return null;
+    if (cats.error || prods.error || vars.error) throw cats.error ?? prods.error ?? vars.error;
 
     const shop = mapShopRows({
       siteId,
@@ -72,6 +73,7 @@ export const loadPublicShop = cache(async (siteId: string): Promise<ShopData | n
     return { ...shop, settings: { ...shop.settings, checkoutMode: mode } };
   } catch (err) {
     console.error("[shop] loadPublicShop failed", { error: err instanceof Error ? err.message : "error" });
+    if (strict) throw new Error("The shop is temporarily unavailable.");
     return null;
   }
 });

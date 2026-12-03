@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 
-import { addLine, cartCount, cartStorageKey, parseCart, removeLine, setQty, type CartLine } from "./cart";
+import { addLine, cartCount, cartStorageKey, findCartLine, parseCart, removeLine, setQty, type CartLine, type CartLineIdentity } from "./cart";
 
 const LOCAL_EVENT = "sulva-cart-change";
 
@@ -69,12 +69,15 @@ export function useCart(siteId: string) {
   );
 
   const add = useCallback((line: CartLine) => update((cur) => addLine(cur, line)), [update]);
-  const setQuantity = useCallback(
-    (index: number, qty: number) => update((cur) => setQty(cur, index, qty)),
+  const adjustQuantity = useCallback(
+    (identity: CartLineIdentity, delta: number) => update((cur) => {
+      const index = findCartLine(cur, identity);
+      return index < 0 ? cur : setQty(cur, index, cur[index].quantity + delta);
+    }),
     [update],
   );
-  const remove = useCallback((index: number) => update((cur) => removeLine(cur, index)), [update]);
+  const remove = useCallback((identity: CartLineIdentity) => update((cur) => removeLine(cur, findCartLine(cur, identity))), [update]);
   const clear = useCallback(() => update(() => []), [update]);
 
-  return { lines, ready, count: cartCount(lines), add, setQty: setQuantity, remove, clear };
+  return { lines, ready, count: cartCount(lines), add, adjustQuantity, remove, clear };
 }

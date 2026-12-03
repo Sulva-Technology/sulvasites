@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { formatNaira } from "@/lib/shop/money";
 import { allowedTransitions, ORDER_STATUS_LABEL, type OrderStatus } from "@/lib/shop/orderStatus";
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
-import { btnCls, btnDangerCls, cardCls, errMsg, Notice, type ShopAdminProps } from "./common";
+import { apiFetch, btnCls, btnDangerCls, cardCls, errMsg, inputCls, Notice, type ShopAdminProps } from "./common";
 import { ChannelBadge, customerLabel, isWhatsAppOrder, OrderFlags, StatusBadge } from "./OrderInbox";
 import ShopAdminTabs from "./ShopAdminTabs";
 
@@ -25,6 +25,7 @@ type Order = {
   total_kobo: number;
   payment_mode: string | null;
   paystack_reference: string | null;
+  refund_reference: string | null;
   paid_at: string | null;
   stock_issue: boolean;
   amount_mismatch: boolean;
@@ -64,6 +65,7 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [refundId, setRefundId] = useState("");
 
   const load = useCallback(async () => {
     try {
@@ -104,7 +106,7 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
       next === "cancelled"
         ? "Cancel this order? Stock is not restored automatically."
         : next === "refunded"
-          ? "Mark this order refunded? Refund the customer in Paystack first; this only records it."
+          ? "Mark this WhatsApp order refunded? Return the money to the customer first."
           : null;
     if (warn && !window.confirm(warn)) return;
     setBusy(true);
@@ -120,6 +122,26 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
       await load();
     } catch (e) {
       setErr(errMsg(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verifyRefund() {
+    if (!order || !refundId.trim()) return;
+    setBusy(true);
+    setErr(null);
+    setOk(null);
+    try {
+      const response = await apiFetch(`/api/sites/${siteId}/shop/orders/${order.id}/refund`, {
+        method: "POST", body: JSON.stringify({ refundId }),
+      });
+      if (!response.ok) throw new Error(response.data.error ?? "Could not verify the refund.");
+      setOk("Paystack confirmed the full refund. The order has been updated.");
+      setRefundId("");
+      await load();
+    } catch (error) {
+      setErr(errMsg(error));
     } finally {
       setBusy(false);
     }
@@ -174,7 +196,7 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
         <div className="text-sm text-koi-ink/60">Loading…</div>
       ) : order ? (
         <div className="space-y-4">
-          {order.paid_after_cancel ? (
+          {order.paid_after_cancel && order.status !== "refunded" ? (
             <Notice kind="error">
               Paid after cancel – refund required. The customer paid {formatNaira(order.total_kobo)} for an order that was already
               cancelled. Refund them in Paystack{order.paystack_reference ? ` (reference ${order.paystack_reference})` : ""}.
@@ -272,7 +294,7 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
                     Mark completed
                   </button>
                 ) : null}
-                {actions.map((a) => (
+                {actions.filter((action) => action !== "refunded" || whatsapp).map((a) => (
                   <button
                     key={a}
                     type="button"
@@ -285,10 +307,19 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
                 ))}
               </div>
             )}
+            {!whatsapp && actions.includes("refunded") ? (
+              <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); void verifyRefund(); }}>
+                <label className="text-sm">Paystack refund ID
+                  <input className={inputCls} value={refundId} onChange={(event) => setRefundId(event.target.value)} inputMode="numeric" maxLength={15} required />
+                </label>
+                <button className={btnCls} type="submit" disabled={busy || !refundId.trim()}>Verify refund</button>
+              </form>
+            ) : null}
+            {order.refund_reference ? <p className="mt-2 text-sm">Verified Paystack refund ID: {order.refund_reference}</p> : null}
             <p className="mt-3 text-xs text-koi-ink/55">
               {whatsapp
                 ? "Refunds for WhatsApp orders are made directly with the customer; \"Mark refunded\" only records it here."
-                : <>Refunds are made in Paystack by hand; &quot;Mark refunded&quot; only records it here.</>}
+                : "Issue the refund in Paystack first. Verification records a processed full refund here; it does not move money."}
               {role === "staff" ? " Only the shop owner can mark an order refunded." : ""}
             </p>
           </section>

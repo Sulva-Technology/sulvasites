@@ -23,7 +23,7 @@ export default function OrderMenu({ categorySlug }: { categorySlug?: string }) {
   const loose = active ? [] : byPos.filter((p) => !p.categoryId || !cats.some((c) => c.id === p.categoryId));
   if (loose.length) groups.push({ id: "more", slug: "more", name: cats.length ? "More" : "Menu", items: loose });
 
-  const { deliveryFeeKobo, pickupEnabled } = shop.settings;
+  const { deliveryFeeKobo, deliveryZones, pickupEnabled } = shop.settings;
 
   return (
     <section className="t7-section t7-ordermenu">
@@ -34,7 +34,7 @@ export default function OrderMenu({ categorySlug }: { categorySlug?: string }) {
           <p className="t7-lead">
             Pick your dishes, pay securely online and choose
             {pickupEnabled ? " delivery or pickup." : " delivery to your door."}
-            {deliveryFeeKobo === 0 ? " Delivery is free." : ""}
+            {deliveryZones?.length ? " Delivery rates depend on your area." : deliveryFeeKobo === 0 ? " Delivery is free." : ""}
           </p>
         </header>
 

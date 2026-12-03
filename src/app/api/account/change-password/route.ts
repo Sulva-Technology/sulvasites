@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
-import { validateNewPassword } from "@/lib/passwordPolicy";
+import { canResetLegacyPassword, validateNewPassword } from "@/lib/passwordPolicy";
 import { defaultNewUserPassword, supabaseService } from "@/lib/supabase/admin.server";
 
 /**
@@ -26,10 +26,20 @@ export async function POST(req: Request) {
   if (userError || !userData.user) {
     return NextResponse.json({ error: "Session invalid or expired. Please log in again." }, { status: 401 });
   }
+  const { data: verified, error: claimsError } = await anon.auth.getClaims(token);
+  if (claimsError || verified?.claims.sub !== userData.user.id) {
+    return NextResponse.json({ error: "Session invalid or expired. Please log in again." }, { status: 401 });
+  }
+  const legacy = [true, "true"].includes(userData.user.app_metadata?.must_change_password);
+  const legacyToken = [true, "true"].some((flag) => flag === verified.claims.app_metadata?.must_change_password);
+  if ((legacy || legacyToken) && !canResetLegacyPassword(userData.user, verified.claims.amr)) {
+    return NextResponse.json({ error: "Verify your email using a new password reset link first.", recoveryRequired: true }, { status: 403 });
+  }
 
   let password = "";
   try {
-    password = ((await req.json()) as { password?: string }).password ?? "";
+    const body = (await req.json()) as { password?: unknown } | null;
+    if (typeof body?.password === "string") password = body.password;
   } catch {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
@@ -40,7 +50,7 @@ export async function POST(req: Request) {
 
     const { error } = await supabaseService().auth.admin.updateUserById(userData.user.id, {
       password,
-      app_metadata: { ...userData.user.app_metadata, must_change_password: false },
+      ...(legacy ? { app_metadata: { must_change_password: false } } : {}),
     });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
 

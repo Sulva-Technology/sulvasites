@@ -1,4 +1,5 @@
 import type { CartLine } from "@/lib/shop/cart";
+import { baseVariantFor } from "../../../lib/shop/variantMatrix.ts";
 import type { ShopData, ShopProduct, ShopVariant } from "@/lib/shop/types";
 
 /** Display-only shop maths. The server re-prices every order from the database at checkout. */
@@ -47,7 +48,8 @@ export function isSizeOption(name: string): boolean {
 
 export function findVariant(product: ShopProduct, selected: Record<string, string>): ShopVariant | null {
   const groups = optionGroups(product);
-  if (groups.length === 0 || groups.some((g) => !selected[g.name])) return null;
+  if (groups.length === 0) return baseVariantFor(product.variants);
+  if (groups.some((g) => !selected[g.name])) return null;
   return (
     product.variants.find((v) => groups.every((g) => v.options[g.name] === selected[g.name])) ?? null
   );
@@ -112,9 +114,11 @@ export type ResolvedLine = {
 export function resolveCart(lines: CartLine[], shop: ShopData): ResolvedLine[] {
   return lines.map((line, index) => {
     const product = shop.products.find((p) => p.id === line.productId) ?? null;
-    const variant = product && line.variantId ? product.variants.find((v) => v.id === line.variantId) ?? null : null;
+    const variant = !product ? null : line.variantId
+      ? product.variants.find((v) => v.id === line.variantId) ?? null
+      : baseVariantFor(product.variants);
     const missingVariant = !!line.variantId && !variant;
-    const needsVariant = !!product && !line.variantId && product.variants.length > 0;
+    const needsVariant = !!product && !variant && !line.variantId && product.variants.length > 0;
     if (!product || missingVariant || needsVariant) {
       return { index, line, product, variant, problem: "unavailable", unitKobo: 0, totalKobo: 0, maxQty: null };
     }

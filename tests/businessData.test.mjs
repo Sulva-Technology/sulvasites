@@ -141,6 +141,15 @@ test("merge: no items -> page returned as-is; items of other templates ignored",
   assert.equal(mergeBusinessData(p, [row({})], { templateKey: "t13" }), p);
 });
 
+test("merge: explicit section hiding keeps old copy and managed images off the live site", () => {
+  const gallery = { type: "gallery", images: [{ url: "https://example.invalid/original.jpg", alt: "Original" }] };
+  const original = page([{ type: "services", items: [{ title: "Old", desc: "" }] }, gallery]);
+  const items = [row({ data: { photo: "https://example.invalid/managed.jpg" } })];
+  assert.deepEqual(mergeBusinessData(original, items, { templateKey: "t7", hiddenSections: ["services"] }).sections, [gallery]);
+  assert.deepEqual(mergeBusinessData(original, [], { templateKey: "t7", hiddenSections: ["services"] }).sections, [gallery]);
+  assert.equal(original.sections.length, 2);
+});
+
 test("merge: doctors fill team; services fill services (clinic)", () => {
   const p = page([
     { type: "team", title: "T", subtitle: "", members: [{ name: "old", role: "", bio: "" }] },

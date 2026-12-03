@@ -28,10 +28,11 @@ import {
   type PageKey,
   type Section,
 } from "@/lib/pageSchema";
-import { publishPage, unpublishPage } from "@/lib/publishing";
+import { publishPage, savePageDraft, unpublishPage } from "@/lib/publishing";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
-import { supabaseBrowser, getAuthenticatedClient } from "@/lib/supabase/browser";
+import { getAuthenticatedClient } from "@/lib/supabase/browser";
 import type { SiteEditorProps } from "./types";
+import { useUnsavedPageGuard } from "./useUnsavedPageGuard";
 
 type PagesRow = {
   id: string;
@@ -78,11 +79,11 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
   const [unpublishSuccess, setUnpublishSuccess] = useState(false);
 
   const [seedNotice, setSeedNotice] = useState<string | null>(null);
+  useUnsavedPageGuard(!!pageRow && !!pageDraft && (!!rawError || JSON.stringify(pageDraft) !== JSON.stringify(pageRow.data)));
 
   useEffect(() => {
     if (!siteId || !pageKey) return;
     let isMounted = true;
-    const supabase = supabaseBrowser();
     const pk = pageKey;
 
     async function load(keyForLoad: PageKey) {
@@ -108,7 +109,7 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
 
       const { data, error } = await authenticatedSupabase
         .from("pages")
-        .select("*")
+        .select("id, site_id, key, status, data, updated_at, published_at, draft:pages_drafts(data)")
         .eq("site_id", siteId)
         .eq("key", pageKey)
         .single();
@@ -121,7 +122,8 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
         return;
       }
 
-      const row = data as PagesRow;
+      const { draft, ...page } = data as unknown as PagesRow & { draft: { data: unknown } | null };
+      const row = { ...page, data: draft?.data ?? page.data };
       setPageRow(row);
 
       const isEmptyObject =
@@ -132,6 +134,7 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
 
       if (!row.data || isEmptyObject) {
         const seeded = defaultPageData(keyForLoad);
+        setPageRow({ ...row, data: seeded });
         setPageDraft(seeded);
         setRawText(JSON.stringify(seeded, null, 2));
         setSeedNotice(
@@ -143,6 +146,7 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
       const valid = validatePageData(row.data);
       if (!valid.ok) {
         const seeded = defaultPageData(keyForLoad);
+        setPageRow({ ...row, data: seeded });
         setPageDraft(seeded);
         setRawText(JSON.stringify(seeded, null, 2));
         setSeedNotice(
@@ -268,23 +272,12 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
 
     setIsSaving(true);
     try {
-      // Ensure client is fully authenticated before making database call
-      const supabase = await getAuthenticatedClient();
-
-      const { error } = await supabase
-        .from("pages")
-        .update({ data: pageDraft, status: "draft" })
-        .eq("id", pageRow.id);
-
-      if (error) {
-        setSaveError(formatSupabaseError(error));
-        return;
-      }
-
+      const revision = await savePageDraft(pageRow.id, pageDraft, pageRow.updated_at);
+      setPageRow({ ...pageRow, data: pageDraft, updated_at: revision });
       setSaveSuccess(true);
       setSeedNotice(null);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Failed to save draft. Please try again.");
+      setSaveError(formatSupabaseError(err));
     } finally {
       setIsSaving(false);
     }
@@ -312,11 +305,12 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
     setIsSaving(true);
     try {
       // publishPage already ensures authentication
-      const updated = await publishPage(pageRow.id, pageDraft);
+      const updated = await publishPage(pageRow.id, pageDraft, pageRow.updated_at);
       setPageRow((prev) =>
         prev
           ? {
               ...prev,
+              data: pageDraft,
               status: updated.status,
               published_at: updated.published_at,
               updated_at: updated.updated_at,
@@ -695,7 +689,7 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
           ) : null}
           {saveSuccess ? (
             <div className="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-              Draft saved.
+              Draft saved. Visitors still see the last published version.
             </div>
           ) : null}
           {publishSuccess ? (

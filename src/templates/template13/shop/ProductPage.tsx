@@ -293,7 +293,7 @@ export default function ProductPage({ product }: { product: ShopProduct }) {
                   </summary>
                   <div className="t13-acc-body">
                     <p>
-                      {delivery.deliveryFeeKobo > 0
+                      {delivery.deliveryZones?.length ? "Choose an available delivery area at checkout." : delivery.deliveryFeeKobo > 0
                         ? `Delivery is ${formatNaira(delivery.deliveryFeeKobo)}, added at checkout.`
                         : "Delivery is free."}
                     </p>

@@ -114,7 +114,7 @@ export default function ShopList({ categorySlug }: { categorySlug?: string }) {
     setOnSaleOnly(false);
   };
   const fee = shop.settings.deliveryFeeKobo;
-  const deliveryText = fee > 0 ? `, delivery from ${formatNaira(fee)}` : ", free delivery";
+  const deliveryText = shop.settings.deliveryZones?.length ? ", delivery by area" : fee > 0 ? `, delivery from ${formatNaira(fee)}` : ", free delivery";
   const countText = `${products.length} ${products.length === 1 ? "product" : "products"}`;
   const priceLabel = `Price ${minRaw.trim() ? `from ₦${minRaw.trim()}` : ""} ${maxRaw.trim() ? `to ₦${maxRaw.trim()}` : ""}`.replace(/\s+/g, " ").trim();
 

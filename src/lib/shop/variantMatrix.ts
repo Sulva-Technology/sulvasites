@@ -11,6 +11,11 @@ export type VariantRow = {
 
 export const MAX_VARIANTS = 100;
 
+export function baseVariantFor<Variant extends { options: Record<string, string> }>(variants: readonly Variant[]): Variant | null {
+  const only = variants.length === 1 ? variants[0] : undefined;
+  return only && Object.keys(only.options).length === 0 ? only : null;
+}
+
 function clean(optionValues: Record<string, string[]>): Array<[string, string[]]> {
   const out: Array<[string, string[]]> = [];
   const seenNames = new Set<string>();

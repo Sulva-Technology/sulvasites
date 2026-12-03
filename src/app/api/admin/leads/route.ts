@@ -7,13 +7,24 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const STATUSES = ["new", "contacted", "won", "lost"];
+const PAGE_SIZE = 25;
 
 export async function GET(req: Request) {
   const auth = await requireAdmin(req, { superOnly: true });
   if (!auth.ok) return auth.response;
-  const { data, error } = await supabaseService().from("leads").select("*").order("created_at", { ascending: false }).limit(500);
+  const params = new URL(req.url).searchParams;
+  const page = Number(params.get("page") ?? 0);
+  const status = params.get("status") ?? "all";
+  if (!Number.isSafeInteger(page) || page < 0 || page > 1_000_000 || (status !== "all" && !STATUSES.includes(status))) {
+    return NextResponse.json({ error: "Invalid lead filters." }, { status: 400 });
+  }
+  let query = supabaseService().from("leads").select("*", { count: "exact" })
+    .order("created_at", { ascending: false }).order("id", { ascending: false });
+  if (status !== "all") query = query.eq("status", status);
+  const { data, error, count } = await query.range(page * PAGE_SIZE, (page + 1) * PAGE_SIZE - 1);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ leads: data ?? [] });
+  return NextResponse.json({ leads: data ?? [], total: count ?? 0, hasNext: (page + 1) * PAGE_SIZE < (count ?? 0) },
+    { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function PATCH(req: Request) {

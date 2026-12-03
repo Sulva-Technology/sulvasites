@@ -36,7 +36,7 @@ export async function getExtraPageByKey(
   const supabase = await getAuthenticatedClient();
   const { data, error } = await supabase
     .from("extra_pages")
-    .select("id, site_id, key, status, data, updated_at, published_at")
+    .select("id, site_id, key, status, data, updated_at, published_at, draft:extra_pages_drafts(data)")
     .eq("site_id", siteId)
     .eq("key", key)
     .single();
@@ -48,7 +48,8 @@ export async function getExtraPageByKey(
     if (code === "PGRST116" || msg.toLowerCase().includes("0 rows")) return null;
     throw error;
   }
-  return data as unknown as ExtraPageRow;
+  const { draft, ...page } = data as unknown as ExtraPageRow & { draft: { data: PageData } | null };
+  return { ...page, data: draft?.data ?? page.data };
 }
 
 export async function createExtraPage(siteId: string, key: string, data: PageData) {
@@ -88,19 +89,7 @@ export async function createPresetPages(
   return (data ?? []) as unknown as ExtraPageRow[];
 }
 
-export async function saveExtraPageDraft(pageId: string, data: PageData) {
-  const valid = validatePageData(data);
-  if (!valid.ok) throw new Error(valid.error ?? "Invalid page data.");
-
-  const supabase = await getAuthenticatedClient();
-  const { error } = await supabase
-    .from("extra_pages")
-    .update({ data, status: "draft" })
-    .eq("id", pageId);
-  if (error) throw error;
-}
-
-export async function publishExtraPage(pageId: string, data: PageData) {
+export async function publishExtraPage(pageId: string, data: PageData, revision: string) {
   const valid = validatePageData(data);
   if (!valid.ok) throw new Error(valid.error ?? "Invalid page data.");
 
@@ -110,6 +99,7 @@ export async function publishExtraPage(pageId: string, data: PageData) {
     .from("extra_pages")
     .update({ data, status: "published", published_at: now })
     .eq("id", pageId)
+    .eq("updated_at", revision)
     .select("id, site_id, key, status, data, updated_at, published_at")
     .single();
   if (error) throw error;

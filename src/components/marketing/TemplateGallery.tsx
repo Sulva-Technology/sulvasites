@@ -14,6 +14,7 @@ export default function TemplateGallery() {
     <button
       key={id}
       type="button"
+      aria-pressed={group === id}
       onClick={() => setGroup(id)}
       className={`whitespace-nowrap rounded-full px-4 py-2 text-sm ring-1 ${
         group === id ? "bg-koi-ink text-white ring-koi-ink" : "bg-white text-koi-ink ring-koi-ink/10 hover:ring-koi-deep/40"

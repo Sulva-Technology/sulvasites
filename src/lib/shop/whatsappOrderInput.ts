@@ -16,6 +16,7 @@ export type WhatsAppOrderRequest = {
   lines: CartLine[];
   /** null = not chosen yet (sent from the bag): agreed in the chat. */
   deliveryMethod: "delivery" | "pickup" | null;
+  deliveryArea?: string;
   customer: { name: string; email: string; phone: string };
   address: string | null;
   notes: string | null;
@@ -45,6 +46,7 @@ export function parseWhatsAppOrderBody(body: unknown): Parsed<WhatsAppOrderReque
     return { ok: false, error: "Choose delivery or pickup." };
   }
   const deliveryMethod = dm === "delivery" || dm === "pickup" ? dm : null;
+  const deliveryArea = deliveryMethod === "delivery" ? optionalText(b.deliveryArea, 80) : null;
 
   const c = b.customer && typeof b.customer === "object" && !Array.isArray(b.customer)
     ? (b.customer as Record<string, unknown>)
@@ -60,6 +62,7 @@ export function parseWhatsAppOrderBody(body: unknown): Parsed<WhatsAppOrderReque
     value: {
       lines: lines.value,
       deliveryMethod,
+      ...(deliveryArea ? { deliveryArea } : {}),
       customer,
       address: deliveryMethod === "pickup" ? null : optionalText(b.address, 300),
       notes: optionalText(b.notes, 500),

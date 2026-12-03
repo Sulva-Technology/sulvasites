@@ -8,7 +8,8 @@ import { getTemplate, TEMPLATE_KEYS } from "@/templates/registry";
 import ColorPaletteSidebar from "@/components/admin/ColorPaletteSidebar";
 import { InlineEditorProvider } from "@/components/inline-editor/InlineEditorContext";
 import { resolveSiteById } from "@/lib/siteResolver";
-import type { SiteData } from "@/lib/siteResolver";
+import type { PreviewSiteData } from "@/lib/siteResolver";
+import { savePageDraft } from "@/lib/publishing";
 import { validatePageData, type PageKey, type Section } from "@/lib/pageSchema";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
@@ -36,7 +37,7 @@ export default function SitePreviewPage() {
   const params = useParams();
   const siteId = params?.siteId as string;
 
-  const [siteData, setSiteData] = useState<SiteData | null>(null);
+  const [siteData, setSiteData] = useState<PreviewSiteData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState<PageKey>("home");
@@ -386,15 +387,13 @@ export default function SitePreviewPage() {
                     return;
                   }
 
-                  // Ensure client is fully authenticated before making database call
-                  const supabase = await getAuthenticatedClient();
-                  const { error: err } = await supabase
-                    .from("pages")
-                    .update({ data: draft, status: "draft" })
-                    .eq("site_id", siteId)
-                    .eq("key", currentPage);
-
-                  if (err) throw err;
+                  const row = siteData.pageRows[currentPage];
+                  if (!row) throw new Error("This page was not found.");
+                  const revision = await savePageDraft(row.id, draft, row.updated_at);
+                  setSiteData((previous) => previous && ({
+                    ...previous,
+                    pageRows: { ...previous.pageRows, [currentPage]: { ...row, data: draft, updated_at: revision } },
+                  }));
                   setSaveSuccess(true);
                 } catch (err) {
                   setSaveError(formatSupabaseError(err));

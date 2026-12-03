@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import Script from "next/script";
 
 import InsightsBeacon from "@/components/site/InsightsBeacon";
-import { loadBusinessItems } from "@/lib/businessData/load.server";
+import { loadBusinessItems, loadHiddenBusinessSections } from "@/lib/businessData/load.server";
 import { mergeBusinessData } from "@/lib/businessData/merge";
 import { serializeJsonLd } from "@/lib/jsonLd";
 import {
@@ -29,18 +29,15 @@ export default async function PublicSitePage({
   const { siteData } = ctx;
   const Template = getTemplate(siteData.site.template_key);
   if (!Template) notFound();
-  const navPages = await loadNavPages(siteData.site.id, siteData.site.template_key);
-  // Shop templates show the bag and "shop the looks" on every page while the shop is live.
-  const shop = templateSupportsShop(siteData.site.template_key) ? await loadPublicShop(siteData.site.id) : null;
-  // Blog-first templates lead their home page with the latest posts.
-  const blog = templateIsBlogFirst(siteData.site.template_key)
-    ? await loadPublicBlog(siteData.site.id, siteData.site.template_key)
-    : null;
-
-  // Owner-managed business data (menu, timetable, doctors...) replaces the matching sections' items;
-  // sites without items (or before migration 009) render their own page content unchanged.
-  const items = await loadBusinessItems(siteData.site.id);
-  const mergeOpts = { templateKey: siteData.site.template_key, homeTeaser: navPages.length > 0 };
+  const { id: siteId, template_key: templateKey } = siteData.site;
+  const [navPages, shop, blog, items, hiddenSections] = await Promise.all([
+    loadNavPages(siteId, templateKey),
+    templateSupportsShop(templateKey) ? loadPublicShop(siteId) : null,
+    templateIsBlogFirst(templateKey) ? loadPublicBlog(siteId, templateKey) : null,
+    loadBusinessItems(siteId, templateKey),
+    loadHiddenBusinessSections(siteId),
+  ]);
+  const mergeOpts = { templateKey, hiddenSections, homeTeaser: navPages.length > 0 };
   const pages = {
     home: mergeBusinessData(siteData.pages.home, items, { ...mergeOpts, pageKey: "home" }),
     about: mergeBusinessData(siteData.pages.about, items, { ...mergeOpts, pageKey: "about" }),

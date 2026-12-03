@@ -1,5 +1,6 @@
 import { PaystackError, paystackRequest } from "@/lib/shop/paystack.server";
 import { isBillingReference } from "@/lib/billing/reference";
+import { reconcileSubscriptionCancellation } from "@/lib/billing/reconcileCancellation";
 
 function secret(): string {
   const s = process.env.PAYSTACK_SECRET_KEY;
@@ -44,6 +45,13 @@ export async function createSubscription(i: { customer: string; plan: string; au
 
 export async function disableSubscription(code: string, token: string): Promise<void> {
   await paystackRequest<unknown>("/subscription/disable", { method: "POST", secret: secret(), body: { code, token } });
+}
+
+export async function ensureSubscriptionDisabled(code: string, token: string): Promise<void> {
+  await reconcileSubscriptionCancellation(
+    () => disableSubscription(code, token),
+    async () => (await paystackRequest<{ status?: unknown }>(`/subscription/${encodeURIComponent(code)}`, { secret: secret() })).status,
+  );
 }
 
 /** Paystack-hosted page where the owner updates their card. */

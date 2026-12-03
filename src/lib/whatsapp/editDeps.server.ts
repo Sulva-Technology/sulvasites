@@ -6,8 +6,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ATTACHMENT_BUCKET, ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES, attachmentFolder } from "@/lib/ai/agent/attachments";
 import { runAssistantTurn } from "@/lib/ai/agent/run.server";
 import { applyAssistantActionWith, undoAssistantActionWith } from "@/lib/ai/assistantApplyCore";
-import { loadBlog, loadShop, loadSnapshot, usedThisMonth } from "@/lib/ai/assistantContext.server";
-import { USAGE_CHAT, chatAllowanceFor, monthlyLimitFor, usageFeatureFor } from "@/lib/ai/siteAssistant";
+import { loadBlog, loadShop, loadSnapshot } from "@/lib/ai/assistantContext.server";
+import { finishAssistantTurn, releaseAssistantTurn, reserveAssistantTurn } from "@/lib/ai/assistantQuota.server";
+import { monthlyLimitFor, usageFeatureFor } from "@/lib/ai/siteAssistant";
 import { effectiveAiLimit } from "@/lib/billing/planFeatures";
 import { loadSubscription } from "@/lib/billing/subscriptions.server";
 import { checkWindow, type Bucket } from "@/lib/shop/rateWindow";
@@ -43,18 +44,17 @@ export function editDeps(db: SupabaseClient, cfg: WaConfig): EditDeps {
     lastApplied: (phone) => store.lastApplied(phone),
     memberRole: (userId, siteId) => store.memberRole(userId, siteId),
 
-    async quota(siteId) {
-      const limit = effectiveAiLimit("owner", await loadSubscription(db, siteId), monthlyLimitFor("owner", process.env));
-      const used = await usedThisMonth(siteId);
-      if (limit !== null && used !== null && used >= limit) {
-        return { ok: false, message: `You've used all ${limit} AI edits for this month. Your allowance resets on the 1st, or upgrade your plan: ${platformOrigin()}/dashboard/${siteId}/billing` };
+    async quota(siteId, userId) {
+      try {
+        const limit = effectiveAiLimit("owner", await loadSubscription(db, siteId, { requireReadable: true }), monthlyLimitFor("owner", process.env));
+        const reserved = await reserveAssistantTurn(db, siteId, userId, limit);
+        if (reserved.id !== null) return { ok: true, reservation: reserved.id };
+        if (reserved.reason === "edits") return { ok: false, message: `You've used all your AI edits this month. Upgrade at ${platformOrigin()}/dashboard/${siteId}/billing or wait for the reset on the 1st.` };
+        if (reserved.reason === "chat") return { ok: false, message: "You've reached this month's limit for AI chat. It resets on the 1st." };
+        return { ok: false, message: "Another AI request is using the remaining allowance. Try again shortly." };
+      } catch {
+        return { ok: false, message: "I couldn't check your AI allowance. Please try again shortly." };
       }
-      const chatLimit = chatAllowanceFor(limit);
-      if (chatLimit !== null) {
-        const chats = await usedThisMonth(siteId, USAGE_CHAT);
-        if (chats !== null && chats >= chatLimit) return { ok: false, message: "You've reached this month's limit for AI chat. It resets on the 1st." };
-      }
-      return { ok: true };
     },
 
     async runTurn({ siteId, messages, attachments }) {
@@ -76,10 +76,11 @@ export function editDeps(db: SupabaseClient, cfg: WaConfig): EditDeps {
       return result;
     },
 
-    async recordUsage(siteId, userId, result) {
-      const { error } = await db.from("ai_usage").insert({ site_id: siteId, user_id: userId, feature: usageFeatureFor(result) });
-      if (error) console.error("[whatsapp] ai_usage insert failed", error.message);
+    async recordUsage(siteId, _userId, result, reservation) {
+      if (!reservation) throw new Error("No assistant quota reservation");
+      await finishAssistantTurn(db, siteId, reservation, usageFeatureFor(result));
     },
+    releaseQuota: (siteId, reservation) => releaseAssistantTurn(db, siteId, reservation).catch(() => console.error("[whatsapp] assistant quota release failed")),
 
     apply: (siteId, action) => applyAssistantActionWith(db, siteId, action),
     undo: (siteId, undo) => undoAssistantActionWith(db, siteId, undo),

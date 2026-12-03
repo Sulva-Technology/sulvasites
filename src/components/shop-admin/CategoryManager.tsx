@@ -103,13 +103,10 @@ function Inner(props: ShopAdminProps) {
     [next[index], next[j]] = [next[j], next[index]];
     await run(async () => {
       const db = await getAuthenticatedClient();
-      const results = await Promise.all(
-        next.map((c, i) =>
-          c.position === i ? null : db.from("product_categories").update({ position: i }).eq("id", c.id).eq("site_id", siteId),
-        ),
-      );
-      const bad = results.find((r) => r && r.error);
-      if (bad?.error) throw bad.error;
+      const { error } = await db.rpc("reorder_shop_catalogue", {
+        p_site: siteId, p_categories: true, p_ids: next.map((category) => category.id),
+      });
+      if (error) throw error;
     });
   }
 

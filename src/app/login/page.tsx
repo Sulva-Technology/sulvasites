@@ -37,7 +37,9 @@ export default function LoginPage() {
         return;
       }
 
-      router.replace(await resolvePostLoginRoute(supabase));
+      const destination = await resolvePostLoginRoute(supabase);
+      const resumeSignup = new URLSearchParams(window.location.search).get("resume") === "signup";
+      router.replace(resumeSignup && destination !== "/change-password" ? "/signup?resume=1" : destination);
     } catch (err) {
       setIsLoading(false);
       setError(err instanceof Error ? err.message : "Sign in failed.");

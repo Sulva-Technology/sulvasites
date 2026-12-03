@@ -13,7 +13,7 @@ create temp table _ids (
   ord1 uuid default gen_random_uuid(), ord2 uuid default gen_random_uuid(),
   ord3 uuid default gen_random_uuid(), ord4 uuid default gen_random_uuid()
 );
-grant select on _ids to anon, authenticated;
+grant select on _ids to anon, authenticated, service_role;
 insert into _ids default values;
 
 create schema zz_chk;

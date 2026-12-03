@@ -206,11 +206,10 @@ export function fallbackSection(type: ModelSectionType, job: PageJob, brief: Bri
     case "values":
       return {
         type: "values",
-        items: [
-          { title: "Clear communication", desc: "We explain what to expect before we begin." },
-          { title: "Easy to reach", desc: "Send a message and we reply as soon as we can." },
-          { title: "Built around you", desc: "We listen first, then suggest what fits your needs." },
-        ],
+        items: g.features.slice(0, ITEM_COUNTS.values[1]).map((f, i) => ({
+          title: cap(fitSentence(f, B.valueTitle)),
+          desc: fitSentence(`${f}. ${name} keeps this promise on every job.`, B.valueDesc),
+        })),
       };
     case "use_cases": {
       const list = offersOf(brief, templateKey, 3).slice(0, 3);

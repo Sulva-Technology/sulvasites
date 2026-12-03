@@ -1,9 +1,8 @@
 import { after, NextResponse } from "next/server";
 
 import { requireServiceClient } from "@/lib/shop/serviceClient.server";
-import { chatHandlers } from "@/lib/whatsapp/chat.server";
-import { handleEvents } from "@/lib/whatsapp/inbound";
-import { inboundDeps, waConfig } from "@/lib/whatsapp/runtime.server";
+import { drainWhatsAppEvents, enqueueWhatsAppEvents } from "@/lib/whatsapp/eventQueue.server";
+import { waConfig } from "@/lib/whatsapp/runtime.server";
 import { verifySignature } from "@/lib/whatsapp/signature";
 import { parseWebhook } from "@/lib/whatsapp/webhookPayload";
 
@@ -26,11 +25,6 @@ export async function GET(req: Request) {
   return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 }
 
-/**
- * Inbound messages and delivery statuses. Returns 200 as soon as the signature passes and does the
- * work afterwards (AI turns and site builds take longer than Meta waits). Meta retries anything that
- * isn't a 2xx; retried messages are dropped by the wamid dedupe.
- */
 export async function POST(req: Request) {
   const cfg = waConfig();
   const raw = await req.text();
@@ -54,12 +48,17 @@ export async function POST(req: Request) {
   const db = requireServiceClient();
   if (!db) {
     console.error("[whatsapp] service client unavailable");
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ error: "Temporarily unavailable" }, { status: 503 });
   }
   const events = parseWebhook(body);
   if (events.length > 0) {
+    try {
+      await enqueueWhatsAppEvents(db, events);
+    } catch {
+      return NextResponse.json({ error: "Could not queue events" }, { status: 503 });
+    }
     after(async () => {
-      await handleEvents(events, inboundDeps(db, chatHandlers(db, cfg), cfg));
+      await drainWhatsAppEvents(db);
     });
   }
   return NextResponse.json({ ok: true });

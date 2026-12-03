@@ -11,6 +11,7 @@ export const dynamic = "force-dynamic";
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 const WEEK_MS = 7 * 24 * 60 * 60_000;
+const HANDOFF_PAGE_SIZE = 15;
 /** Business-initiated templates (billed by Meta). */
 const PAID_KINDS = ["alert", "trial_nudge"];
 
@@ -18,6 +19,8 @@ const PAID_KINDS = ["alert", "trial_nudge"];
 export async function GET(req: Request) {
   const auth = await requireAdmin(req, { superOnly: true });
   if (!auth.ok) return auth.response;
+  const page = Number(new URL(req.url).searchParams.get("page") ?? 0);
+  if (!Number.isSafeInteger(page) || page < 0 || page > 1_000_000) return json({ error: "Invalid handoff page." }, 400);
   const db = supabaseService();
   const since = new Date(Date.now() - WEEK_MS).toISOString();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -28,7 +31,7 @@ export async function GET(req: Request) {
     return n ?? 0;
   };
   try {
-    const [linked, inbound, alertsSent, alertsDelivered, proposed, approved, undone, paid, handoffs, subs] = await Promise.all([
+    const [linked, inbound, alertsSent, alertsDelivered, proposed, approved, undone, paid, handoffs, subs, eventReview] = await Promise.all([
       db.from("wa_contacts").select("user_id", { count: "exact", head: true }).eq("opted_out", false),
       count("wa_messages", (q) => q.eq("direction", "in").gte("created_at", since)),
       count("wa_messages", (q) => q.eq("direction", "out").eq("kind", "alert").gte("created_at", since)),
@@ -37,8 +40,12 @@ export async function GET(req: Request) {
       count("wa_pending_actions", (q) => q.eq("kind", "edit").in("status", ["done", "undoing", "undone"]).gte("created_at", since)),
       count("wa_pending_actions", (q) => q.eq("kind", "edit").eq("status", "undone").gte("created_at", since)),
       count("wa_messages", (q) => q.eq("direction", "out").in("kind", PAID_KINDS).neq("status", "failed").gte("created_at", since)),
-      db.from("wa_handoffs").select("id, phone_e164, user_id, site_id, reason, note, created_at").eq("status", "open").order("created_at", { ascending: true }).limit(50),
+      db.from("wa_handoffs").select("id, phone_e164, user_id, site_id, reason, note, created_at", { count: "exact" })
+        .eq("status", "open").order("created_at", { ascending: true }).order("id")
+        .range(page * HANDOFF_PAGE_SIZE, (page + 1) * HANDOFF_PAGE_SIZE - 1),
       db.from("sites").select("created_via, site_subscriptions(status)").in("created_via", ["whatsapp", "dashboard"]).limit(5000),
+      db.from("wa_event_queue").select("id, finished_at, phone_e164", { count: "exact" }).eq("status", "review")
+        .order("finished_at", { ascending: false }).limit(20),
     ]);
     if (linked.error) throw new Error(linked.error.message);
     if (handoffs.error) throw new Error(handoffs.error.message);
@@ -90,9 +97,17 @@ export async function GET(req: Request) {
         templateCostNgn: Number.isFinite(cost) && cost > 0 ? cost : 0,
         whatsappSites: tally.whatsapp,
         dashboardSites: tally.dashboard,
-        openHandoffs: queue.length,
+        openHandoffs: handoffs.count ?? 0,
       }),
       handoffs: queue,
+      handoffTotal: handoffs.count ?? 0,
+      handoffsHasNext: (page + 1) * HANDOFF_PAGE_SIZE < (handoffs.count ?? 0),
+      eventReview: eventReview.error ? null : {
+        count: eventReview.count ?? 0,
+        items: (eventReview.data ?? []).map((item) => ({
+          id: item.id, time: item.finished_at, phone: item.phone_e164 ? maskPhone(item.phone_e164 as string) : null,
+        })),
+      },
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "error";

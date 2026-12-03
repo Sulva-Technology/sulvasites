@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { formatNaira } from "@/lib/shop/money";
 import { ORDER_STATUS_LABEL, type OrderStatus } from "@/lib/shop/orderStatus";
@@ -35,12 +35,12 @@ export const isWhatsAppOrder = (o: Pick<OrderRow, "channel">) => o.channel === "
 export function customerLabel(o: Pick<OrderRow, "customer_name" | "channel">): string {
   return o.customer_name || (isWhatsAppOrder(o) ? "WhatsApp customer" : "—");
 }
-const LIMIT = 300;
+const LIMIT = 50;
 
-export function OrderFlags({ o }: { o: Pick<OrderRow, "stock_issue" | "amount_mismatch" | "paid_after_cancel"> }) {
+export function OrderFlags({ o }: { o: Pick<OrderRow, "stock_issue" | "amount_mismatch" | "paid_after_cancel" | "status"> }) {
   return (
     <>
-      {o.paid_after_cancel ? <Badge tone="red">Paid after cancel – refund required</Badge> : null}
+      {o.paid_after_cancel && o.status !== "refunded" ? <Badge tone="red">Paid after cancel – refund required</Badge> : null}
       {o.stock_issue ? <Badge tone="amber">Stock issue</Badge> : null}
       {o.amount_mismatch ? <Badge tone="red">Amount mismatch</Badge> : null}
     </>
@@ -61,59 +61,49 @@ export default function OrderInbox(props: ShopAdminProps) {
   const [orders, setOrders] = useState<OrderRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"active" | "all" | "whatsapp" | OrderStatus>("active");
+  const [filter, setFilter] = useState<"active" | "all" | "whatsapp" | "attention" | OrderStatus>("active");
   const [q, setQ] = useState("");
 
+  const [page, setPage] = useState(0);
+  const [hasNext, setHasNext] = useState(false);
+  const [attention, setAttention] = useState<number | null>(null);
+  const [waitingOnWhatsApp, setWaitingOnWhatsApp] = useState<number | null>(null);
+  const loadId = useRef(0);
+
   const load = useCallback(async () => {
+    const requestId = ++loadId.current;
+    setLoaded(false);
     setErr(null);
     try {
       const db = await getAuthenticatedClient();
-      const { data, error } = await db
-        .from("orders")
-        // "*" so the inbox keeps working on databases that haven't run migration 015 (channel) yet.
-        .select("*")
-        .eq("site_id", siteId)
-        .order("created_at", { ascending: false })
-        .limit(LIMIT);
-      if (error) throw error;
-      setOrders(((data ?? []) as OrderRow[]).map((o) => ({ ...o, total_kobo: Number(o.total_kobo) })));
-    } catch (e) {
-      setErr(errMsg(e));
+      const [result, flagged, waiting] = await Promise.all([
+        db.rpc("shop_order_page", { p_site: siteId, p_filter: filter, p_search: q, p_offset: page * LIMIT, p_limit: LIMIT + 1 }),
+        db.from("orders").select("id", { count: "exact", head: true }).eq("site_id", siteId)
+          .or("and(paid_after_cancel.eq.true,status.neq.refunded),stock_issue.eq.true,amount_mismatch.eq.true"),
+        db.from("orders").select("id", { count: "exact", head: true }).eq("site_id", siteId)
+          .eq("channel", "whatsapp").eq("status", "pending")
+          .gte("created_at", new Date(Date.now() - WHATSAPP_WAIT_MS).toISOString()),
+      ]);
+      if (requestId !== loadId.current) return;
+      if (result.error) throw result.error;
+      const rows = (result.data ?? []) as OrderRow[];
+      setHasNext(rows.length > LIMIT);
+      setOrders(rows.slice(0, LIMIT).map((order) => ({ ...order, total_kobo: Number(order.total_kobo) })));
+      setAttention(flagged.count);
+      setWaitingOnWhatsApp(waiting.count);
+    } catch (error) {
+      if (requestId === loadId.current) setErr(errMsg(error));
     } finally {
-      setLoaded(true);
+      if (requestId === loadId.current) setLoaded(true);
     }
-  }, [siteId]);
+  }, [siteId, filter, q, page]);
 
   useEffect(() => {
-    void load();
+    const timer = setTimeout(() => void load(), 200);
+    return () => { clearTimeout(timer); loadId.current++; };
   }, [load]);
 
-  const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    const now = Date.now();
-    return orders.filter((o) => {
-      if (filter === "active") {
-        // Abandoned checkouts (still awaiting payment after a day) are hidden by default.
-        const wait = isWhatsAppOrder(o) ? WHATSAPP_WAIT_MS : DAY_MS;
-        if (o.status === "pending" && now - new Date(o.created_at).getTime() > wait) return false;
-      } else if (filter === "whatsapp") {
-        if (!isWhatsAppOrder(o)) return false;
-      } else if (filter !== "all" && o.status !== filter) {
-        return false;
-      }
-      return (
-        !needle ||
-        o.reference.toLowerCase().includes(needle) ||
-        o.customer_name.toLowerCase().includes(needle) ||
-        o.customer_email.toLowerCase().includes(needle)
-      );
-    });
-  }, [orders, filter, q]);
-
-  const attention = orders.filter((o) => o.paid_after_cancel || o.stock_issue || o.amount_mismatch).length;
-  const waitingOnWhatsApp = orders.filter(
-    (o) => isWhatsAppOrder(o) && o.status === "pending" && Date.now() - new Date(o.created_at).getTime() <= WHATSAPP_WAIT_MS,
-  ).length;
+  const rows = orders;
 
   return (
     <div>
@@ -122,13 +112,14 @@ export default function OrderInbox(props: ShopAdminProps) {
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label className="min-w-[12rem] flex-1 text-sm font-medium text-koi-ink/80">
           Search
-          <input className={inputCls} value={q} placeholder="Reference, name or email" onChange={(e) => setQ(e.target.value)} />
+          <input aria-label="Search orders" className={inputCls} value={q} placeholder="Reference, name or email" onChange={(e) => { setPage(0); setQ(e.target.value); }} />
         </label>
         <label className="text-sm font-medium text-koi-ink/80">
           Status
-          <select className={inputCls} value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+          <select className={inputCls} value={filter} onChange={(e) => { setPage(0); setFilter(e.target.value as typeof filter); }}>
             <option value="active">Active (hides old unpaid)</option>
             <option value="all">All</option>
+            <option value="attention">Needs attention</option>
             <option value="whatsapp">WhatsApp orders</option>
             <option value="paid">Paid</option>
             <option value="fulfilled">Fulfilled</option>
@@ -141,12 +132,12 @@ export default function OrderInbox(props: ShopAdminProps) {
           Refresh
         </button>
       </div>
-      {attention > 0 ? (
+      {attention !== null && attention > 0 ? (
         <div className="mb-3">
-          <Notice kind="warn">{attention} order(s) need attention (flagged below).</Notice>
+          <Notice kind="warn">{attention} order(s) need attention across all pages. Use the Needs attention filter to review them.</Notice>
         </div>
       ) : null}
-      {waitingOnWhatsApp > 0 ? (
+      {waitingOnWhatsApp !== null && waitingOnWhatsApp > 0 ? (
         <div className="mb-3">
           <Notice kind="info">
             {waitingOnWhatsApp} WhatsApp order{waitingOnWhatsApp === 1 ? "" : "s"} waiting. Open one and click &quot;Mark completed&quot; once the
@@ -203,7 +194,13 @@ export default function OrderInbox(props: ShopAdminProps) {
             </table>
           </div>
         )}
-        {orders.length >= LIMIT ? <p className="mt-3 text-xs text-koi-ink/55">Showing the latest {LIMIT} orders.</p> : null}
+        {page > 0 || hasNext ? (
+          <nav aria-label="Order pages" className="mt-3 flex items-center gap-3 text-sm">
+            <button type="button" className={btnGhostCls} disabled={!loaded || page === 0} onClick={() => setPage((value) => value - 1)}>Previous</button>
+            <span>Page {page + 1}</span>
+            <button type="button" className={btnGhostCls} disabled={!loaded || !hasNext} onClick={() => setPage((value) => value + 1)}>Next</button>
+          </nav>
+        ) : null}
       </section>
     </div>
   );

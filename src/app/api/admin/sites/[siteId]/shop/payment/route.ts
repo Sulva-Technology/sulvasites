@@ -295,16 +295,11 @@ export async function POST(req: Request, ctx: Ctx) {
   }
   if (input.platformFeeBps !== undefined) settingsPatch.platform_fee_bps = input.platformFeeBps;
 
-  if (secretsPatch) {
-    const { error } = await db
-      .from("shop_payment_secrets")
-      .upsert({ site_id: siteId, ...secretsPatch }, { onConflict: "site_id" });
-    if (error) return dbFailure("secrets upsert", error);
-  }
-  const { error: settingsError } = await db
-    .from("shop_settings")
-    .upsert({ site_id: siteId, ...settingsPatch }, { onConflict: "site_id" });
-  if (settingsError) return dbFailure("settings upsert", settingsError);
+  const { error: settingsError } = await db.rpc("write_shop_payment_config", {
+    p_site: siteId, p_settings: settingsPatch, p_secrets: secretsPatch, p_remove: false,
+  });
+  if (settingsError?.code === "SP409") return json({ error: settingsError.message }, 409);
+  if (settingsError) return dbFailure("settings update", settingsError);
 
   if (input.platform && secretsPatch) {
     await recordChange(
@@ -350,7 +345,7 @@ export async function POST(req: Request, ctx: Ctx) {
 /**
  * "Remove my keys": deletes the shop's own Paystack secret key (ciphertext + last4) and, if the shop
  * was taking payments with its own keys, switches payments off (mode and public key cleared).
- * Platform subaccount data is untouched. Orders created in own_keys mode can no longer be verified.
+ * Platform subaccount data is untouched; recent pending orders retain their verification key.
  */
 export async function DELETE(req: Request, ctx: Ctx) {
   const loaded = await loadSite(req, ctx, 10);
@@ -371,21 +366,10 @@ export async function DELETE(req: Request, ctx: Ctx) {
     if (denied) return denied;
   }
 
-  // Stop taking own-key payments first, then drop the secret.
-  const patch: Record<string, unknown> = { paystack_public_key: null };
-  if (loaded.settings?.payment_mode === "own_keys") patch.payment_mode = null;
-  if (loaded.settings) {
-    const { error } = await db.from("shop_settings").update(patch).eq("site_id", siteId);
-    if (error) return dbFailure("settings clear", error);
-  }
-  if (loaded.secrets) {
-    const { error } = await db
-      .from("shop_payment_secrets")
-      .update({ secret_key_ciphertext: null, secret_key_last4: null })
-      .eq("site_id", siteId);
-    if (error) return dbFailure("secrets clear", error);
-  }
-  await recordChange(loaded, { action: "keys_removed", detail: {} }, { bank: null, accountLast4: null });
+  const removal = await db.rpc("write_shop_payment_config", { p_site: siteId, p_settings: {}, p_secrets: null, p_remove: true });
+  if (removal.error) return dbFailure("keys removal", removal.error);
+  const retainedForPendingOrders = removal.data === true;
+  if (!retainedForPendingOrders) await recordChange(loaded, { action: "keys_removed", detail: {} }, { bank: null, accountLast4: null });
 
   const [settings, secrets] = await Promise.all([
     db
@@ -401,5 +385,5 @@ export async function DELETE(req: Request, ctx: Ctx) {
   ]);
   if (settings.error) return dbFailure("settings re-read", settings.error);
   if (secrets.error) return dbFailure("secrets re-read", secrets.error);
-  return json(maskedStatus(settings.data, secrets.data));
+  return json({ ...maskedStatus(settings.data, secrets.data), retainedForPendingOrders });
 }

@@ -1,10 +1,10 @@
-import { supabaseBrowser, getAuthenticatedClient } from "@/lib/supabase/browser";
-import { validatePageData, type PageData } from "@/lib/pageSchema";
+import { getAuthenticatedClient } from "@/lib/supabase/browser";
+import { validatePageData, type PageData, type PageKey } from "@/lib/pageSchema";
 import { notifySearchEngines } from "@/lib/search/notifyClient";
 
 type PublishablePageKey = "home" | "about" | "contact";
 
-export async function publishPage(pageId: string, pageDraft: PageData) {
+export async function publishPage(pageId: string, pageDraft: PageData, revision: string) {
   const valid = validatePageData(pageDraft);
   if (!valid.ok) throw new Error(valid.error ?? "Invalid page JSON structure.");
 
@@ -17,6 +17,7 @@ export async function publishPage(pageId: string, pageDraft: PageData) {
     .from("pages")
     .update({ status: "published", data: pageDraft, published_at: now })
     .eq("id", pageId)
+    .eq("updated_at", revision)
     .select("status, published_at, updated_at, site_id")
     .single();
 
@@ -42,84 +43,53 @@ export async function unpublishPage(pageId: string) {
   return data as { status: string; published_at: string | null; updated_at: string };
 }
 
-export async function publishSite(siteId: string) {
-  // Ensure client is fully authenticated before making database call
+export async function savePageDraft(pageId: string, data: PageData, revision: string, extra = false): Promise<string> {
+  const valid = validatePageData(data);
+  if (!valid.ok) throw new Error(valid.error ?? "Invalid page data.");
+
   const supabase = await getAuthenticatedClient();
-
-  const now = new Date().toISOString();
-
-  const { data: pages, error: pagesError } = await supabase
-    .from("pages")
-    .update({ status: "published", published_at: now })
-    .eq("site_id", siteId)
-    .in("key", ["home", "about", "contact"] satisfies PublishablePageKey[])
-    .select("id, key, status, published_at");
-
-  if (pagesError) throw pagesError;
-
-  const { data: site, error: siteError } = await supabase
-    .from("sites")
-    .update({ status: "published" })
-    .eq("id", siteId)
-    .select("status, updated_at")
-    .single();
-
-  if (siteError) throw siteError;
-
-  // Extra pages (Services, Menu, Shop pages…) go live with the site; already-live ones keep their
-  // published_at. Best effort: the site is already live, so a failure here only leaves drafts.
-  const { data: extras, error: extrasError } = await supabase
-    .from("extra_pages")
-    .update({ status: "published", published_at: now })
-    .eq("site_id", siteId)
-    .neq("status", "published")
-    .select("id");
-  if (extrasError) console.error("Extra pages were not published:", extrasError.message);
-  notifySearchEngines(siteId);
-
-  return {
-    pages: (pages ?? []) as Array<{
-      id: string;
-      key: PublishablePageKey;
-      status: string;
-      published_at: string | null;
-    }>,
-    site: site as { status: string; updated_at: string },
-    extraPagesPublished: extras?.length ?? 0,
-    extraPagesError: extrasError?.message ?? null,
-  };
+  const { data: savedRevision, error } = await supabase.rpc("save_page_draft", {
+    p_page_id: pageId,
+    p_extra: extra,
+    p_revision: revision,
+    p_data: data,
+  });
+  if (error) throw error;
+  if (typeof savedRevision !== "string") throw new Error("No saved draft revision was returned.");
+  return savedRevision;
 }
 
-export async function unpublishSite(siteId: string) {
-  // Ensure client is fully authenticated before making database call
+export type CoreDraftRow = { id: string; key: PageKey; data: unknown; updated_at: string };
+
+export async function loadCoreDrafts(siteId: string): Promise<CoreDraftRow[]> {
   const supabase = await getAuthenticatedClient();
+  const { data, error } = await supabase.from("pages")
+    .select("id, key, data, updated_at, draft:pages_drafts(data)")
+    .eq("site_id", siteId).in("key", ["home", "about", "contact"]);
+  if (error) throw error;
+  return ((data ?? []) as unknown as Array<CoreDraftRow & { draft: { data: unknown } | null }>)
+    .map(({ draft, ...page }) => ({ ...page, data: draft?.data ?? page.data }));
+}
 
-  const { data: pages, error: pagesError } = await supabase
-    .from("pages")
-    .update({ status: "draft", published_at: null })
-    .eq("site_id", siteId)
-    .in("key", ["home", "about", "contact"] satisfies PublishablePageKey[])
-    .select("id, key, status, published_at");
+type SitePublication = {
+  pages: Array<{ id: string; key: PublishablePageKey; status: string; published_at: string | null }>;
+  site: { status: string; updated_at: string };
+  extraPagesPublished: number;
+};
 
-  if (pagesError) throw pagesError;
+async function setSitePublication(siteId: string, publish: boolean): Promise<SitePublication> {
+  const supabase = await getAuthenticatedClient();
+  const { data, error } = await supabase.rpc("set_site_publication", { p_site: siteId, p_publish: publish });
+  if (error) throw error;
+  if (publish) notifySearchEngines(siteId);
+  return data as SitePublication;
+}
 
-  const { data: site, error: siteError } = await supabase
-    .from("sites")
-    .update({ status: "draft" })
-    .eq("id", siteId)
-    .select("status, updated_at")
-    .single();
+export function publishSite(siteId: string) {
+  return setSitePublication(siteId, true);
+}
 
-  if (siteError) throw siteError;
-
-  return {
-    pages: (pages ?? []) as Array<{
-      id: string;
-      key: PublishablePageKey;
-      status: string;
-      published_at: string | null;
-    }>,
-    site: site as { status: string; updated_at: string },
-  };
+export function unpublishSite(siteId: string) {
+  return setSitePublication(siteId, false);
 }
 

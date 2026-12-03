@@ -7,7 +7,7 @@ export default function Faq({ items }: { items: FaqItem[] }) {
         <details key={f.q} className="group px-5 py-4">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
             {f.q}
-            <span className="text-koi-deep transition group-open:rotate-45">+</span>
+            <span aria-hidden="true" className="text-koi-deep transition group-open:rotate-45">+</span>
           </summary>
           <p className="mt-2 text-sm text-koi-ink/70">{f.a}</p>
         </details>

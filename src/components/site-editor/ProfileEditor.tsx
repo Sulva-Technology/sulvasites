@@ -180,7 +180,7 @@ export default function ProfileEditor({ siteId }: SiteEditorProps) {
       const { error } = await supabase
         .from("business_profiles")
         .update(payload)
-        .eq("site_id", siteId);
+        .eq("site_id", siteId).select("site_id").single();
 
       if (error) {
         setSaveError(formatSupabaseError(error));

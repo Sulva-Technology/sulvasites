@@ -72,6 +72,10 @@ Useful scripts to run in the test chat:
   Business 300, Commerce 1000 (`waAlertsMonthly` in `src/lib/billing/planFeatures.ts`).
 - **Retention:** the daily billing cron deletes `wa_messages` after 90 days, used link codes after a
   day, resolved actions after 30 days.
+- **Event recovery:** deploy migration 029 before the webhook update. The webhook records events
+  before acknowledgment, then drains the queue. `/api/cron/whatsapp` is the daily fallback and uses
+  `CRON_SECRET`. Check Admin → WhatsApp for events requiring review: the bot does not replay a
+  claimed action if it cannot confirm the outcome.
 
 ## 7. Week 10 launch checklist
 

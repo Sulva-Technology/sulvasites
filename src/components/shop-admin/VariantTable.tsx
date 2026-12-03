@@ -54,8 +54,7 @@ export default function VariantTable({
         <div className="text-sm font-medium text-koi-ink/80">Options</div>
         <p className="text-xs text-koi-ink/55">
           Add options such as Size and Colour, list the values separated by commas, then generate the variants. Existing
-          variants keep their price and stock when they still match. Stock is tracked per variant; products without
-          variants do not track stock.
+          variants keep their price and stock when they still match. Products with options track stock for each variant.
         </p>
         {defs.map((d, i) => (
           <div key={i} className="mt-2 flex flex-wrap items-center gap-2">

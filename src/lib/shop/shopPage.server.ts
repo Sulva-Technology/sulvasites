@@ -22,7 +22,7 @@ export async function loadShopPage(
   const view = parseShopPath(segments);
   if (!view) return null;
   if (!templateSupportsShop(ctx.siteData.site.template_key)) return null;
-  const shop = await loadPublicShop(ctx.siteData.site.id);
+  const shop = await loadPublicShop(ctx.siteData.site.id, true);
   if (!shop || !shopViewExists(shop, view)) return null;
   return { ctx, shop, view };
 }

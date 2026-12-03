@@ -20,6 +20,14 @@ test("variantLabel joins option values", () => {
   assert.equal(variantLabel({}), "");
 });
 
+test("a simple product consumes inventory without requiring shoppers to choose options", () => {
+  const tracked = [...variants, { id: "base", product_id: "p2", price_kobo: null, stock: 3, options: {} }];
+  const result = priceCart([L("p2", null, 2), L("p2", "base", 2)], products, tracked, settings, "pickup");
+  assert.equal(result.items[0]?.variantId, "base");
+  assert.equal(result.items[0]?.variantLabel, null);
+  assert.deepEqual(result.problems, [{ lineIndex: 1, reason: "insufficient_stock", available: 1 }]);
+});
+
 test("prices simple product with delivery", () => {
   const r = priceCart([L("p2", null, 2)], products, variants, settings, "delivery");
   assert.equal(r.items.length, 1);

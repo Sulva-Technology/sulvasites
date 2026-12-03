@@ -44,26 +44,16 @@ export async function uploadLogo(siteId: string, file: File) {
 
   if (uploadError) throw uploadError;
 
-  const { data: asset, error: assetError } = await supabase
-    .from("assets")
-    .insert({
-      site_id: siteId,
-      path,
-      mime_type: file.type || null,
-      size_bytes: file.size || null,
-      meta: { originalFilename: file.name },
-    })
-    .select("id, site_id, path, mime_type, size_bytes, meta, created_at")
-    .single();
-
-  if (assetError) throw assetError;
-
-  const { error: profileError } = await supabase
-    .from("business_profiles")
-    .update({ logo_asset_id: asset.id })
-    .eq("site_id", siteId);
-
-  if (profileError) throw profileError;
+  const { data: asset, error: assetError } = await supabase.rpc("save_logo_asset", {
+    p_site: siteId, p_path: path, p_mime: file.type || null, p_size: file.size || null, p_name: file.name,
+  });
+  if (assetError || !asset) {
+    if (assetError?.code && (/^[0-9A-Z]{5}$/.test(assetError.code) || assetError.code === "PGRST202")) {
+      const existing = await supabase.from("assets").select("id").eq("site_id", siteId).eq("path", path).limit(1).maybeSingle();
+      if (!existing.error && !existing.data) await supabase.storage.from("site-assets").remove([path]);
+    }
+    throw assetError ?? new Error("Your logo could not be saved.");
+  }
 
   return asset as {
     id: string;
@@ -91,7 +81,7 @@ export async function uploadSiteImage(siteId: string, file: File): Promise<strin
     .upload(path, file, { contentType: file.type, upsert: false });
   if (uploadError) {
     if (/bucket not found/i.test(uploadError.message)) {
-      throw new Error("Storage bucket 'site-assets' is missing. Run supabase/migrations/004_site_assets_bucket.sql in the Supabase SQL Editor.");
+      throw new Error("Image storage is unavailable. Please contact Sulvatech support.");
     }
     throw uploadError;
   }

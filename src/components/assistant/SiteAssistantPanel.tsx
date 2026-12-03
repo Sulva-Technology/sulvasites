@@ -35,6 +35,7 @@ type ChatEntry = {
   actions?: AssistantAction[];
   error?: boolean;
   files?: SentFile[];
+  focusPage?: string;
 };
 
 const KIND_NAMES: Record<AttachmentKind, string> = { photo: "Photo", logo: "Logo", document: "Document" };
@@ -215,6 +216,9 @@ export default function SiteAssistantPanel({
   const [picked, setPicked] = useState<Record<string, number | null>>({});
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
   const siteBase = editorBase.endsWith("/content") ? editorBase.slice(0, -"/content".length) : editorBase;
   const shopBase = `${siteBase}/shop`;
   const blogBase = `${siteBase}/blog`;
@@ -237,6 +241,19 @@ export default function SiteAssistantPanel({
   useEffect(() => {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [messages, busy, open]);
+
+  useEffect(() => {
+    if (open) closeRef.current?.focus();
+    else if (restoreFocus.current) {
+      launcherRef.current?.focus();
+      restoreFocus.current = false;
+    }
+  }, [open]);
+
+  function closeAssistant() {
+    restoreFocus.current = true;
+    setOpen(false);
+  }
 
   const authHeaders = useCallback(async () => {
     const session = await ensureSession();
@@ -304,18 +321,22 @@ export default function SiteAssistantPanel({
     if (!content || busy || uploading) return;
     const files: SentFile[] = ready.map((a) => ({ kind: a.kind, url: a.url, name: a.name }));
     const userId = newId();
-    const next: ChatEntry[] = [...messages, { id: userId, role: "user", content, files: files.length ? files : undefined }];
-    setMessages(next);
+    const next: ChatEntry[] = [...messages, { id: userId, role: "user", content, focusPage, files: files.length ? files : undefined }];
     setInput("");
     attached.forEach((a) => URL.revokeObjectURL(a.preview));
     setAttached([]);
+    await requestTurn(next, files, focusPage);
+  }
+
+  async function requestTurn(next: ChatEntry[], files: SentFile[], page: string | undefined) {
+    setMessages(next);
     setBusy(true);
     try {
       const res = await fetch(`/api/sites/${siteId}/assistant`, {
         method: "POST",
         headers: await authHeaders(),
         body: JSON.stringify({
-          focusPage,
+          focusPage: page,
           attachments: files,
           messages: next.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content })),
         }),
@@ -331,6 +352,14 @@ export default function SiteAssistantPanel({
     } finally {
       setBusy(false);
     }
+  }
+
+  function retryTurn() {
+    if (busy || !messages.at(-1)?.error) return;
+    const previous = messages.slice(0, -1);
+    const userEntry = previous.at(-1);
+    if (userEntry?.role !== "user") return;
+    void requestTurn(previous, userEntry.files ?? [], userEntry.focusPage ?? focusPage);
   }
 
   /** True when the screen behind the panel shows what `action` changes (and keeps its own copy of it). */
@@ -423,6 +452,17 @@ export default function SiteAssistantPanel({
     setExpanded({});
   }
 
+  function downloadChat() {
+    const transcript = messages.filter((message) => !message.error)
+      .map((message) => `${message.role === "user" ? "You" : "Assistant"}: ${message.content}`).join("\n\n");
+    const url = URL.createObjectURL(new Blob([transcript], { type: "text/plain;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "site-assistant-chat.txt";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
   function editorHref(action: AssistantAction, appliedKey: string) {
     if (action.type === "update_profile") return profileHref;
     if (action.type === "add_page") return `${editorBase}/extra-pages/${appliedKey}`;
@@ -437,6 +477,7 @@ export default function SiteAssistantPanel({
   if (!open) {
     return (
       <button
+        ref={launcherRef}
         type="button"
         onClick={() => setOpen(true)}
         className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full bg-koi-ink px-5 py-3 text-sm font-semibold text-white shadow-[0_12px_30px_-10px_rgba(10,15,31,.6)] hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-koi-orange"
@@ -451,6 +492,13 @@ export default function SiteAssistantPanel({
     <div
       role="dialog"
       aria-label="AI assistant"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          event.stopPropagation();
+          closeAssistant();
+        }
+      }}
       className="fixed inset-0 z-50 flex flex-col bg-white sm:inset-auto sm:bottom-4 sm:right-4 sm:h-[min(680px,calc(100vh-2rem))] sm:w-[420px] sm:rounded-3xl sm:shadow-[0_24px_60px_-20px_rgba(10,15,31,.45)] sm:ring-1 sm:ring-koi-ink/10"
     >
       <header className="flex items-center justify-between gap-3 border-b border-koi-ink/5 px-4 py-3">
@@ -464,13 +512,17 @@ export default function SiteAssistantPanel({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {messages.length > 0 ? (
-            <button type="button" onClick={clearChat} className="rounded-full px-3 py-1.5 text-xs text-koi-ink/60 hover:bg-koi-paper">
-              New chat
-            </button>
+            <>
+              <button type="button" onClick={downloadChat} className="rounded-full px-2 py-1.5 text-xs hover:bg-koi-paper">Download chat</button>
+              <button type="button" disabled={busy} onClick={clearChat} className="rounded-full px-2 py-1.5 text-xs text-koi-ink/60 hover:bg-koi-paper">
+                New chat
+              </button>
+            </>
           ) : null}
           <button
+            ref={closeRef}
             type="button"
-            onClick={() => setOpen(false)}
+            onClick={closeAssistant}
             aria-label="Close assistant"
             className="rounded-full px-3 py-1.5 text-lg leading-none text-koi-ink/60 hover:bg-koi-paper"
           >
@@ -478,6 +530,7 @@ export default function SiteAssistantPanel({
           </button>
         </div>
       </header>
+      <p className="px-4 pt-2 text-xs text-koi-ink/60">Only the last {MAX_STORED} messages are kept in this tab. Download the chat to keep a copy.</p>
 
       <div ref={listRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
         {messages.length === 0 ? (
@@ -527,6 +580,10 @@ export default function SiteAssistantPanel({
               >
                 {m.content}
               </div>
+              {m.error && messages.at(-1)?.id === m.id ? (
+                <button type="button" disabled={busy || outOfRequests} onClick={retryTurn}
+                  className="rounded-full px-3 py-1.5 text-xs font-medium text-koi-deep ring-1 ring-koi-ink/15">Retry last message</button>
+              ) : null}
               {(m.actions ?? []).length > 1
                 ? (() => {
                     const list = m.actions!;

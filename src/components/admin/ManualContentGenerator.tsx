@@ -6,6 +6,7 @@ import Link from "next/link";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
 import { validatePageData, type PageData, defaultPageData } from "@/lib/pageSchema";
+import { loadCoreDrafts, savePageDraft, type CoreDraftRow } from "@/lib/publishing";
 
 export default function ManualContentGenerator({ siteId }: { siteId: string }) {
   const [isLoading, setIsLoading] = useState(true);
@@ -28,6 +29,7 @@ export default function ManualContentGenerator({ siteId }: { siteId: string }) {
   const [homeData, setHomeData] = useState<PageData>(defaultPageData("home"));
   const [aboutData, setAboutData] = useState<PageData>(defaultPageData("about"));
   const [contactData, setContactData] = useState<PageData>(defaultPageData("contact"));
+  const [pageRows, setPageRows] = useState<CoreDraftRow[]>([]);
 
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -66,11 +68,8 @@ export default function ManualContentGenerator({ siteId }: { siteId: string }) {
         }
 
         // Load pages
-        const { data: pages } = await supabase
-          .from("pages")
-          .select("*")
-          .eq("site_id", siteId)
-          .in("key", ["home", "about", "contact"]);
+        const pages = await loadCoreDrafts(siteId);
+        setPageRows(pages);
 
         if (pages) {
           for (const page of pages) {
@@ -140,14 +139,10 @@ export default function ManualContentGenerator({ siteId }: { siteId: string }) {
         throw new Error(valid.error || "Invalid page data");
       }
 
-      const supabase = supabaseBrowser();
-      const { error } = await supabase
-        .from("pages")
-        .update({ data: pageData, status: "draft" })
-        .eq("site_id", siteId)
-        .eq("key", pageKey);
-      
-      if (error) throw error;
+      const row = pageRows.find((page) => page.key === pageKey);
+      if (!row) throw new Error(`The ${pageKey} page was not found.`);
+      const revision = await savePageDraft(row.id, pageData, row.updated_at);
+      setPageRows((rows) => rows.map((page) => page.id === row.id ? { ...page, data: pageData, updated_at: revision } : page));
       setSuccess(`${pageKey.charAt(0).toUpperCase() + pageKey.slice(1)} page saved as draft!`);
     } catch (e) {
       setError(formatSupabaseError(e));

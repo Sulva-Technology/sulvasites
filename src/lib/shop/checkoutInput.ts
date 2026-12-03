@@ -12,6 +12,8 @@ export type CheckoutInput = {
   lines: CartLine[];
   customer: CheckoutCustomer;
   deliveryMethod: "delivery" | "pickup";
+  deliveryArea?: string;
+  deliveryQuoteKobo?: number;
   address: string | null;
   notes: string | null;
   returnUrl: string | null;
@@ -105,6 +107,8 @@ export function parseCheckoutBody(body: unknown): Parsed<CheckoutInput> {
 
   if (b.deliveryMethod !== "delivery" && b.deliveryMethod !== "pickup") return fail("Choose delivery or pickup.");
   const deliveryMethod = b.deliveryMethod;
+  const area = parseOptionalText(b.deliveryArea, 80, "Delivery area");
+  if (!area.ok) return fail(area.error);
 
   const addr = parseOptionalText(b.address, 300, "Delivery address");
   if (!addr.ok) return fail(addr.error);
@@ -120,6 +124,9 @@ export function parseCheckoutBody(body: unknown): Parsed<CheckoutInput> {
       lines: lines.value,
       customer: { name: name.value, email: email.value, phone: phone.value },
       deliveryMethod,
+      ...(deliveryMethod === "delivery" && area.value ? { deliveryArea: area.value } : {}),
+      ...(deliveryMethod === "delivery" && typeof b.deliveryQuoteKobo === "number" && Number.isSafeInteger(b.deliveryQuoteKobo)
+        ? { deliveryQuoteKobo: b.deliveryQuoteKobo } : {}),
       address: deliveryMethod === "delivery" ? addr.value : null,
       notes: notes.value,
       returnUrl,

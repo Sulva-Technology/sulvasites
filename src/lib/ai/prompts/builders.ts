@@ -15,6 +15,7 @@ import {
   type LocaleInfo,
 } from "./rules.ts";
 import { isModelSection, renderSectionSpecs, seoShapeLine, type ModelSectionType } from "./sections.ts";
+import { renderDesignBlock } from "./design.ts";
 
 export type Prompt = { system: string; user: string };
 
@@ -162,6 +163,7 @@ export function buildPagePrompt(args: {
   const types = modelSectionsOf(job);
   const extraRules: string[] = [
     "The website design is only a layout. Write about what THIS business does, from the business facts. Never borrow products, services, examples or wording from any other industry.",
+    "COHERENCE: the hero headline, the services/use_cases titles, and every CTA on this page must refer to the same offer. No section may introduce a service, product or project not listed elsewhere on this page. Use the same CTA verb down the page.",
   ];
   if (getIndustry(templateKey).shop) {
     extraRules.push(
@@ -194,6 +196,8 @@ export function buildPagePrompt(args: {
     `SECTIONS TO WRITE: exactly ${types.length}, in this exact order. ${job.heroHref ? `Hero ctaHref must be "${job.heroHref}".` : 'Hero ctaHref must be an empty string "".'}`,
     "",
     renderSectionSpecs(types, industry.roles),
+    "",
+    renderDesignBlock(templateKey, types),
     "",
     `OUTPUT SHAPE: ${shape}`,
     "Return only the JSON object.",

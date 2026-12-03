@@ -15,6 +15,7 @@ import {
   detectLocale,
   renderSectionSpecs,
 } from "../src/lib/ai/prompts/index.ts";
+import { renderDesignBlock } from "../src/lib/ai/prompts/design.ts";
 import { emptyBrief, normalizeBrief } from "../src/lib/ai/brief.ts";
 import { getPageJobs } from "../src/lib/ai/pagePlans.ts";
 import { TEMPLATE_META } from "../src/templates/meta.ts";

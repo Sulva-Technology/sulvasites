@@ -1,4 +1,4 @@
-import { loadPublicBlog } from "@/lib/blog/load.server";
+import { listPublishedPostLinks } from "@/lib/blog/load.server";
 import { loadPublicShop } from "@/lib/shop/loadPublicShop.server";
 import { siteUrl, type SitemapEntry } from "@/lib/sitemap";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -14,27 +14,27 @@ export async function listSitemapEntries(
   const [core, extras, blog, shop] = await Promise.all([
     db
       .from("pages")
-      .select("key, updated_at")
+      .select("key, published_at")
       .eq("site_id", site.id)
       .eq("status", "published")
       .in("key", Object.keys(CORE_PATHS)),
-    db.from("extra_pages").select("key, updated_at").eq("site_id", site.id).eq("status", "published"),
-    loadPublicBlog(site.id, site.template_key),
+    db.from("extra_pages").select("key, published_at").eq("site_id", site.id).eq("status", "published"),
+    listPublishedPostLinks(site.id),
     loadPublicShop(site.id),
   ]);
 
   const entries: SitemapEntry[] = [];
-  const coreRows = ((core.data ?? []) as Array<{ key: string; updated_at: string }>).sort(
+  const coreRows = ((core.data ?? []) as Array<{ key: string; published_at: string | null }>).sort(
     (a, b) => Object.keys(CORE_PATHS).indexOf(a.key) - Object.keys(CORE_PATHS).indexOf(b.key),
   );
-  for (const row of coreRows) entries.push({ url: siteUrl(host, CORE_PATHS[row.key]!), lastmod: row.updated_at });
-  for (const row of (extras.data ?? []) as Array<{ key: string; updated_at: string }>) {
-    entries.push({ url: siteUrl(host, `/p/${encodeURIComponent(row.key)}`), lastmod: row.updated_at });
+  for (const row of coreRows) entries.push({ url: siteUrl(host, CORE_PATHS[row.key]!), lastmod: row.published_at ?? undefined });
+  for (const row of (extras.data ?? []) as Array<{ key: string; published_at: string | null }>) {
+    entries.push({ url: siteUrl(host, `/p/${encodeURIComponent(row.key)}`), lastmod: row.published_at ?? undefined });
   }
-  if (blog && blog.posts.length > 0) {
-    entries.push({ url: siteUrl(host, "/blog"), lastmod: blog.posts[0]!.updatedAt });
-    for (const post of blog.posts) {
-      entries.push({ url: siteUrl(host, `/blog/${encodeURIComponent(post.slug)}`), lastmod: post.updatedAt });
+  if (blog.length > 0) {
+    entries.push({ url: siteUrl(host, "/blog"), lastmod: blog[0]!.updated_at });
+    for (const post of blog) {
+      entries.push({ url: siteUrl(host, `/blog/${encodeURIComponent(post.slug)}`), lastmod: post.updated_at });
     }
   }
   if (shop) {

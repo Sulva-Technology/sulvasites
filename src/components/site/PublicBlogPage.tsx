@@ -16,7 +16,7 @@ import { InboxSiteProvider } from "@/templates/shared/inbox";
 
 /** Renders a blog page (list / tag / post) inside the site's template, under its own hero. */
 export default async function PublicBlogPage(page: BlogPageContext) {
-  const { ctx, blog, view, post, bodyHtml } = page;
+  const { ctx, blog, view, listing, post, bodyHtml } = page;
   const { siteData } = ctx;
   const Template = getTemplate(siteData.site.template_key);
   if (!Template) notFound();
@@ -39,7 +39,7 @@ export default async function PublicBlogPage(page: BlogPageContext) {
           pages: siteData.pages,
           currentPage: null,
           baseUrl: ctx.baseUrl,
-          pageOverride: blogHeroPage(blog, view, post, siteData.profile.business_name),
+          pageOverride: blogHeroPage(blog, view, post, siteData.profile.business_name, listing?.total),
           navPages,
           currentExtraKey: BLOG_NAV_KEY,
           shop: shop ?? undefined,
@@ -47,6 +47,7 @@ export default async function PublicBlogPage(page: BlogPageContext) {
           slot: blogSlot({
             blog,
             view,
+            listing,
             post,
             bodyHtml,
             related: blogRelated(page),

@@ -1,14 +1,11 @@
 import { NextResponse } from "next/server";
 
 import { rateLimit, requireAdmin } from "@/lib/supabase/requireAdmin.server";
-import { defaultNewUserPassword, supabaseService } from "@/lib/supabase/admin.server";
+import { supabaseService } from "@/lib/supabase/admin.server";
+import { platformOrigin } from "@/lib/billing/email.server";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/**
- * Creates a user with the shared default password, flags them to change it on
- * first login, and grants admin access (this app is team-only).
- */
 export async function POST(req: Request) {
   const auth = await requireAdmin(req, { superOnly: true });
   if (!auth.ok) return auth.response;
@@ -32,11 +29,8 @@ export async function POST(req: Request) {
 
   try {
     const service = supabaseService();
-    const { data, error } = await service.auth.admin.createUser({
-      email,
-      password: defaultNewUserPassword(),
-      email_confirm: true,
-      app_metadata: { must_change_password: true },
+    const { data, error } = await service.auth.admin.inviteUserByEmail(email, {
+      redirectTo: `${platformOrigin()}/change-password`,
     });
     if (error || !data.user) {
       const exists = /already|registered|exists/i.test(error?.message ?? "");

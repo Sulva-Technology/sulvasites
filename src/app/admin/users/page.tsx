@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
 import { supabaseBrowser, getAuthenticatedClient } from "@/lib/supabase/browser";
 import { useShellHero } from "@/components/ui/AppShell";
+import DeleteAccountCard from "@/components/admin/DeleteAccountCard";
 import { useIsSuperAdmin } from "@/components/admin/useIsSuperAdmin";
 import { PillButton } from "@/components/ui/Button";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -296,7 +297,7 @@ export default function AdminUsersPage() {
         <Card>
           <CardHeader
             title="Create user"
-            description="Enter an email. The user is created with the default password and admin access, and must set their own password on first sign-in."
+            description="Send a one-time email invitation to grant admin access. The recipient sets their own password."
           />
 
           <form onSubmit={onCreateUser} className="space-y-4">
@@ -318,13 +319,12 @@ export default function AdminUsersPage() {
 
             {createdEmail ? (
               <div className="rounded-2xl border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-                Created {createdEmail}. Share the default password with them; they&apos;ll be
-                asked to change it when they sign in.
+                Invitation sent to {createdEmail}.
               </div>
             ) : null}
 
             <PillButton type="submit" loading={isCreating} disabled={!newEmail.trim()}>
-              {isCreating ? "Creating..." : "Create user"}
+              {isCreating ? "Sending..." : "Send invitation"}
             </PillButton>
           </form>
         </Card>
@@ -378,6 +378,8 @@ export default function AdminUsersPage() {
           </form>
         </Card>
       </div>
+
+      <DeleteAccountCard />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { shopRateLimit } from "@/lib/shop/rateLimit";
+import type { OrderPaymentState } from "@/lib/shop/types";
 import { requireServiceClient, SHOP_NOT_CONFIGURED } from "@/lib/shop/serviceClient.server";
 import { ShopPaymentsNotConfiguredError } from "@/lib/shop/shopSecrets.server";
 import { canonicalSiteId } from "@/lib/shop/paymentInput";
@@ -38,10 +39,11 @@ const ORDER_COLUMNS =
   "id, site_id, reference, status, payment_mode, paystack_key_ref, customer_name, delivery_method, subtotal_kobo, delivery_kobo, total_kobo, paid_at, created_at";
 
 /** Maps settlement to a shopper-facing payment state. */
-function paymentState(order: OrderRow, settle: SettleResult | null): "paid" | "pending" | "failed" | "cancelled" | "refund_pending" {
+function paymentState(order: OrderRow, settle: SettleResult | null): OrderPaymentState {
   // Cancelled after payment was received: money is held; shop owner must refund.
   if (order.status === "cancelled" && order.paid_at) return "refund_pending";
-  if (order.paid_at || order.status === "paid" || order.status === "fulfilled" || order.status === "refunded") {
+  if (order.status === "refunded") return "refunded";
+  if (order.paid_at || order.status === "paid" || order.status === "fulfilled") {
     return "paid";
   }
   if (order.status === "cancelled") return "cancelled";
@@ -58,9 +60,9 @@ export async function GET(req: Request, ctx: Ctx) {
 
   // Each poll can hit Paystack, so cap by IP and per site. No per-reference limit: a stranger who
   // knows a reference must not be able to block the shopper's own polling.
-  const ipLimited = shopRateLimit(`shop-verify:${clientIp(req)}`, 60, 60_000);
+  const ipLimited = await shopRateLimit(`shop-verify:${clientIp(req)}`, 60, 60_000);
   if (ipLimited) return ipLimited;
-  const siteLimited = shopRateLimit(`shop-verify-site:${siteId}`, 600, 60_000);
+  const siteLimited = await shopRateLimit(`shop-verify-site:${siteId}`, 600, 60_000);
   if (siteLimited) return siteLimited;
 
   const db = requireServiceClient();

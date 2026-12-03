@@ -48,22 +48,22 @@ export default function LeadForm({ template, plan }: { template?: string; plan?:
 
   return (
     <form onSubmit={submit} className="grid gap-4 rounded-3xl bg-white/60 p-6 ring-1 ring-koi-ink/5 sm:grid-cols-2 sm:p-8">
-      <input name="name" required placeholder="Your name" className={input} autoComplete="name" />
-      <input name="business" required placeholder="Business name" className={input} autoComplete="organization" />
-      <input name="email" type="email" required placeholder="Email" className={input} autoComplete="email" />
-      <input name="phone" required placeholder="WhatsApp number" className={input} autoComplete="tel" />
-      <input name="category" placeholder="What do you do? (e.g. bakery)" className={input} />
-      <select name="tier" defaultValue={plan ?? "business"} className={input}>
+      <input name="name" aria-label="Your name" required placeholder="Your name" className={input} autoComplete="name" />
+      <input name="business" aria-label="Business name" required placeholder="Business name" className={input} autoComplete="organization" />
+      <input name="email" aria-label="Email address" type="email" required placeholder="Email" className={input} autoComplete="email" />
+      <input name="phone" aria-label="WhatsApp number" required placeholder="WhatsApp number" className={input} autoComplete="tel" />
+      <input name="category" aria-label="What does your business do?" placeholder="What do you do? (e.g. bakery)" className={input} />
+      <select name="tier" aria-label="Plan" defaultValue={plan ?? "business"} className={input}>
         {OFFERED_TIERS.map((t) => <option key={t} value={t}>{PLAN_INFO[t].name} plan</option>)}
       </select>
-      <select name="templateKey" defaultValue={template ?? ""} className={input}>
+      <select name="templateKey" aria-label="Design" defaultValue={template ?? ""} className={input}>
         <option value="">Help me choose a design</option>
         {TEMPLATE_META.map((t) => <option key={t.key} value={t.key}>{t.name} — {t.category}</option>)}
       </select>
-      <input name="domain" placeholder="Domain you'd like (optional)" className={input} />
-      <textarea name="notes" rows={4} placeholder="Anything else? Pages you need, colours, examples you like…" className={`${input} sm:col-span-2`} />
+      <input name="domain" aria-label="Preferred domain (optional)" placeholder="Domain you'd like (optional)" className={input} />
+      <textarea name="notes" aria-label="Additional details (optional)" rows={4} placeholder="Anything else? Pages you need, colours, examples you like…" className={`${input} sm:col-span-2`} />
       <input name="website" tabIndex={-1} autoComplete="off" className="hidden" aria-hidden />
-      {error ? <p className="text-sm text-koi-orange sm:col-span-2">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-koi-orange sm:col-span-2">{error}</p> : null}
       <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
         <button disabled={state === "sending"} className="rounded-full bg-koi-deep px-6 py-3 font-medium text-white disabled:opacity-60">
           {state === "sending" ? "Sending…" : "Send my brief"}

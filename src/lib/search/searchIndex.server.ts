@@ -37,25 +37,44 @@ export type RowResult = { host: string; google: GoogleStep | "skipped"; pushed: 
 
 type DesiredHost = { host: string; site_id: string | null; kind: HostKind };
 
+async function fullSnapshot<Row extends { id: string }>(
+  load: (cursor: string | null) => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>,
+): Promise<Row[]> {
+  const rows: Row[] = [];
+  let cursor: string | null = null;
+  for (;;) {
+    const { data, error } = await load(cursor);
+    if (error) throw new Error(error.message);
+    if (!data?.length) return rows;
+    const next = data[data.length - 1]?.id;
+    if (!next || (cursor && next <= cursor)) throw new Error("Could not verify a complete search-index snapshot.");
+    rows.push(...data);
+    cursor = next;
+  }
+}
+
 /** The platform host plus each published site's primary host (all sites, or one when `siteId` is given). */
 async function desiredHosts(db: SupabaseClient, siteId?: string): Promise<DesiredHost[]> {
   const platform = platformDomain();
-  let sitesQuery = db.from("sites").select("id, slug").eq("status", "published");
-  let domainsQuery = db.from("domains").select("site_id, hostname, created_at").eq("status", "active");
-  if (siteId) {
-    sitesQuery = sitesQuery.eq("id", siteId);
-    domainsQuery = domainsQuery.eq("site_id", siteId);
-  }
-  const [sites, domains] = await Promise.all([sitesQuery.limit(10_000), domainsQuery.limit(10_000)]);
-  if (sites.error) throw new Error(sites.error.message);
-  if (domains.error) throw new Error(domains.error.message);
+  const [sites, domains] = await Promise.all([
+    fullSnapshot<{ id: string; slug: string }>((cursor) => {
+      let query = db.from("sites").select("id, slug").eq("status", "published").order("id").limit(500);
+      if (siteId) query = query.eq("id", siteId);
+      return cursor ? query.gt("id", cursor) : query;
+    }),
+    fullSnapshot<{ id: string; site_id: string; hostname: string; created_at: string }>((cursor) => {
+      let query = db.from("domains").select("id, site_id, hostname, created_at").eq("status", "active").order("id").limit(500);
+      if (siteId) query = query.eq("site_id", siteId);
+      return cursor ? query.gt("id", cursor) : query;
+    }),
+  ]);
 
   const bySite = new Map<string, Array<{ hostname: string; created_at: string }>>();
-  for (const d of (domains.data ?? []) as Array<{ site_id: string; hostname: string; created_at: string }>) {
+  for (const d of domains) {
     bySite.set(d.site_id, [...(bySite.get(d.site_id) ?? []), d]);
   }
   const out: DesiredHost[] = siteId ? [] : [{ host: platform, site_id: null, kind: "platform" }];
-  for (const s of (sites.data ?? []) as Array<{ id: string; slug: string }>) {
+  for (const s of sites) {
     const host = primaryHost(s.slug, bySite.get(s.id) ?? [], platform);
     out.push({ host, site_id: s.id, kind: host.endsWith(`.${platform}`) ? "subdomain" : "custom" });
   }
@@ -68,11 +87,11 @@ async function desiredHosts(db: SupabaseClient, siteId?: string): Promise<Desire
  */
 export async function syncRows(db: SupabaseClient, siteId?: string): Promise<{ inserted: number; deactivated: number }> {
   const desired = await desiredHosts(db, siteId);
-  let existingQuery = db.from("site_search_index").select("id, host, site_id, kind, active");
-  if (siteId) existingQuery = existingQuery.eq("site_id", siteId);
-  const { data, error } = await existingQuery.limit(20_000);
-  if (error) throw new Error(error.message);
-  const existing = (data ?? []) as Array<{ id: string; host: string; site_id: string | null; kind: HostKind; active: boolean }>;
+  const existing = await fullSnapshot<{ id: string; host: string; site_id: string | null; kind: string; active: boolean }>((cursor) => {
+    let query = db.from("site_search_index").select("id, host, site_id, kind, active").order("id").limit(500);
+    if (siteId) query = query.eq("site_id", siteId);
+    return cursor ? query.gt("id", cursor) : query;
+  });
   const byHost = new Map(existing.map((r) => [r.host, r]));
   const wanted = new Set(desired.map((d) => d.host));
   const now = new Date().toISOString();
@@ -98,8 +117,8 @@ export async function syncRows(db: SupabaseClient, siteId?: string): Promise<{ i
   }
 
   const stale = existing.filter((r) => r.active && !wanted.has(r.host)).map((r) => r.id);
-  if (stale.length > 0) {
-    const { error: e } = await db.from("site_search_index").update({ active: false }).in("id", stale);
+  for (let offset = 0; offset < stale.length; offset += 200) {
+    const { error: e } = await db.from("site_search_index").update({ active: false }).in("id", stale.slice(offset, offset + 200));
     if (e) throw new Error(e.message);
   }
   return { inserted, deactivated: stale.length };

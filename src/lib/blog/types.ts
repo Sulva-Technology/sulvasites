@@ -25,6 +25,14 @@ export type BlogData = {
   posts: BlogPost[];
 };
 
+export type BlogListing = {
+  items: BlogPost[];
+  lead?: BlogPost;
+  topics: { slug: string; label: string }[];
+  total: number;
+  pages: number;
+};
+
 /**
  *   /blog                -> list (page 1)
  *   /blog/page/<n>       -> list (page n)
