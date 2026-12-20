@@ -14,8 +14,9 @@ import {
   type Brief,
   type ChatMessage,
 } from "./brief.ts";
-import { GroqError, extractJson } from "./groq.server.ts";
-import { aiChat } from "./llm.server.ts";
+import type { BuildTrace } from "./buildTrace.ts";
+import { GroqError, extractJson, type GroqChatOptions } from "./groq.server.ts";
+import { aiChat, aiChatWithInfo, type AiChatResult } from "./llm.server.ts";
 import { completeDraft, fallbackSeo, parsePageOutput } from "./pageContent.ts";
 import { getPageJobs, type PageJob } from "./pagePlans.ts";
 import {
@@ -46,6 +47,8 @@ export type BuilderDeps = {
   onProgress?: (stage: string) => void;
   /** Epoch ms. AI calls still running then are abandoned and the pages left are written from the brief. */
   deadline?: number;
+  /** Records timings, providers and fallbacks for this build (buildSite only). */
+  trace?: BuildTrace;
 };
 
 export type SitePlan = {
@@ -90,6 +93,8 @@ export type BuildResult = {
   pages: { home: PageData; about: PageData; contact: PageData };
   extraPages: Array<{ key: string; label: string; data: PageData }>;
   notes: string[];
+  /** What the quality gate changed: fixes of any kind, and sentences it removed. */
+  quality?: { fixes: number; removedSentences: number };
 };
 
 // Errors the pipeline must surface instead of papering over with fallback copy.
@@ -320,6 +325,7 @@ export function finishSite(plan: SitePlan, profile: SiteProfile, results: PageRe
     pages: { home: core("home"), about: core("about"), contact: core("contact") },
     extraPages: jobs.filter((j) => j.kind === "extra").map((j) => ({ key: j.key, label: j.label, data: withImages[j.key]! })),
     notes,
+    quality: { fixes: gated.fixes, removedSentences: gated.removedSentences },
   };
 }
 
@@ -350,12 +356,18 @@ const OUT_OF_TIME = "AI time budget used up";
  * Stops waiting on the AI at the deadline. The pipeline treats that like any upstream failure, so
  * pages already written keep the AI copy and the rest get plain copy from the owner's own brief.
  */
-export function withDeadline(chat: ChatFn, deadline: number): ChatFn {
+export function withDeadline(chat: ChatFn, deadline: number, onTimeout: () => void = () => {}): ChatFn {
   return (opts) => {
     const left = deadline - Date.now();
-    if (left <= 0) return Promise.reject(new Error(OUT_OF_TIME));
+    if (left <= 0) {
+      onTimeout();
+      return Promise.reject(new Error(OUT_OF_TIME));
+    }
     return new Promise((resolve, reject) => {
-      const t = setTimeout(() => reject(new Error(OUT_OF_TIME)), left);
+      const t = setTimeout(() => {
+        onTimeout();
+        reject(new Error(OUT_OF_TIME));
+      }, left);
       chat(opts).then(
         (v) => { clearTimeout(t); resolve(v); },
         (e) => { clearTimeout(t); reject(e); },
@@ -364,17 +376,66 @@ export function withDeadline(chat: ChatFn, deadline: number): ChatFn {
   };
 }
 
+type ChatInfoFn = (opts: GroqChatOptions) => Promise<AiChatResult | { text: string; provider: string; model: string; attempts?: AiChatResult["attempts"] }>;
+
+/** Times each call and records which provider answered (labels are stage names, never owner text). */
+function tracedChat(base: ChatInfoFn, label: string, trace: BuildTrace): ChatFn {
+  return async (opts) => {
+    const t0 = Date.now();
+    try {
+      const r = await base(opts);
+      trace.call({ label, provider: r.provider, model: r.model, ms: Date.now() - t0, ok: true, attempts: r.attempts });
+      return r.text;
+    } catch (e) {
+      const attempts = (e as { attempts?: AiChatResult["attempts"] } | null)?.attempts;
+      const last = attempts?.at(-1);
+      trace.call({
+        label,
+        provider: last?.provider ?? "none",
+        model: last?.model ?? "none",
+        ms: Date.now() - t0,
+        ok: false,
+        error: e instanceof GroqError ? e.code : "error",
+        attempts,
+      });
+      throw e;
+    }
+  };
+}
+
 export async function buildSite(
   input: { messages?: unknown; state?: unknown; templateOverride?: string | null },
   deps: BuilderDeps = {},
 ): Promise<BuildResult> {
   const progress = deps.onProgress ?? (() => {});
-  const patient = patientChat(deps.chat ?? aiChat);
-  deps = { ...deps, chat: deps.deadline ? withDeadline(patient, deps.deadline) : patient };
+  const trace = deps.trace;
+  const custom = deps.chat;
+  const base: ChatInfoFn = custom ? async (o) => ({ text: await custom(o), provider: "custom", model: "custom" }) : aiChatWithInfo;
+  const deadline = deps.deadline;
+  // One chat per stage, so the trace knows which page each call (and each deadline hit) belongs to.
+  const chatFor = (label: string): ChatFn => {
+    const inner: ChatFn = trace ? tracedChat(base, label, trace) : custom ?? aiChat;
+    const patient = patientChat(inner);
+    return deadline ? withDeadline(patient, deadline, () => trace?.deadline(label)) : patient;
+  };
+  const stage = async <T>(name: string, run: () => Promise<T>): Promise<T> => {
+    trace?.begin(name);
+    try {
+      return await run();
+    } finally {
+      trace?.end(name);
+    }
+  };
   progress("plan");
-  const plan = await planSite(input, deps);
+  const plan = await stage("plan", () => planSite(input, { ...deps, chat: chatFor("plan") }));
   progress("profile");
-  const profile = await writeProfile(plan, deps);
+  const profile = await stage("profile", () => writeProfile(plan, { ...deps, chat: chatFor("profile") }));
+  const timedPage = async (key: string, avoid: string[]) => {
+    const t0 = Date.now();
+    const r = await writePage(plan, key, { ...deps, chat: chatFor(`page:${key}`) }, avoid);
+    trace?.page({ key, ms: Date.now() - t0, repairRounds: r.repairRounds, aiFailed: r.aiFailed, fallbackSections: r.fallbackTypes });
+    return r;
+  };
 
   const results: PageResult[] = [];
   const avoid: string[] = [];
@@ -385,22 +446,30 @@ export async function buildSite(
       if (s.type === "richtext") avoid.push(s.title);
     }
   };
-  for (const p of plan.pages.filter((x) => x.kind === "core")) {
-    progress(`page:${p.key}`);
-    const r = await writePage(plan, p.key, deps, avoid);
-    results.push(r);
-    track(r.data);
-  }
+  await stage("core", async () => {
+    for (const p of plan.pages.filter((x) => x.kind === "core")) {
+      progress(`page:${p.key}`);
+      const r = await timedPage(p.key, avoid);
+      results.push(r);
+      track(r.data);
+    }
+  });
   const extras = plan.pages.filter((x) => x.kind === "extra");
-  for (let i = 0; i < extras.length; i += 3) {
-    const batch = extras.slice(i, i + 3);
-    batch.forEach((p) => progress(`page:${p.key}`));
-    const written = await Promise.all(batch.map((p) => writePage(plan, p.key, deps, avoid)));
-    results.push(...written);
-    for (const r of written) track(r.data);
-  }
+  await stage("extras", async () => {
+    for (let i = 0; i < extras.length; i += 3) {
+      const batch = extras.slice(i, i + 3);
+      batch.forEach((p) => progress(`page:${p.key}`));
+      const written = await Promise.all(batch.map((p) => timedPage(p.key, avoid)));
+      results.push(...written);
+      for (const r of written) track(r.data);
+    }
+  });
   progress("finish");
-  return finishSite(plan, profile, results);
+  trace?.begin("finish");
+  const result = finishSite(plan, profile, results);
+  trace?.end("finish");
+  if (trace && result.quality) trace.gate = { ...result.quality };
+  return result;
 }
 
 /**

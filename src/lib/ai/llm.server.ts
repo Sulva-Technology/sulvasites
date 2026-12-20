@@ -27,7 +27,8 @@ import {
 import { isCooling, noteFailure, noteSuccess } from "./providerHealth.ts";
 
 export type AiProvider = "gemini" | "openrouter" | "groq";
-export type AiChatResult = { text: string; provider: AiProvider; model: string };
+export type AiAttempt = { provider: AiProvider; model: string; ms: number; ok: boolean; error?: string };
+export type AiChatResult = { text: string; provider: AiProvider; model: string; attempts?: AiAttempt[] };
 export type AiTask = NonNullable<GroqChatOptions["task"]>;
 export type TaskModel = { provider: AiProvider; model: string };
 
@@ -153,6 +154,20 @@ export async function aiChatWithInfo(opts: GroqChatOptions, deps: GroqDeps = {})
   const budget = opts.timeoutMs && opts.timeoutMs > 0 ? opts.timeoutMs : Number(env.OPENROUTER_TIMEOUT_MS) > 0 ? Number(env.OPENROUTER_TIMEOUT_MS) : OPENROUTER_TIMEOUT_MS;
   const deadline = Date.now() + budget;
   let lastError: unknown = null;
+  // What each provider did, for build timing logs (codes only, never response bodies).
+  const attempts: AiAttempt[] = [];
+  const timed = async (provider: AiProvider, model: string, run: () => Promise<string>): Promise<string> => {
+    const t0 = Date.now();
+    try {
+      const text = await run();
+      attempts.push({ provider, model, ms: Date.now() - t0, ok: true });
+      return text;
+    } catch (e) {
+      attempts.push({ provider, model, ms: Date.now() - t0, ok: false, error: e instanceof GroqError ? e.code : "error" });
+      if (e && typeof e === "object") (e as { attempts?: AiAttempt[] }).attempts = attempts;
+      throw e;
+    }
+  };
 
   // The task's own model goes first; the free chain below is the fallback.
   const task = opts.task ? taskModel(opts.task, env) : null;
@@ -161,9 +176,9 @@ export async function aiChatWithInfo(opts: GroqChatOptions, deps: GroqDeps = {})
     // Leave the free chain a fair share of the budget when this one fails.
     const timeoutMs = nextUp ? Math.max(MIN_CALL_MS, Math.round(budget * 0.6)) : budget;
     try {
-      const text = await runTaskModel(task, { ...opts, timeoutMs }, deps, env);
+      const text = await timed(task.provider, task.model, () => runTaskModel(task, { ...opts, timeoutMs }, deps, env));
       noteSuccess(healthKey(task));
-      return { text, provider: task.provider, model: task.model };
+      return { text, provider: task.provider, model: task.model, attempts };
     } catch (e) {
       noteFailure(healthKey(task), e);
       if (!nextUp) throw e;
@@ -179,9 +194,9 @@ export async function aiChatWithInfo(opts: GroqChatOptions, deps: GroqDeps = {})
     if (i > 0 && left < MIN_CALL_MS && !isLast) continue;
     const timeoutMs = i === 0 ? step.cap(left) : Math.max(step.cap(left), MIN_CALL_MS);
     try {
-      const text = await step.run({ ...opts, timeoutMs }, deps);
+      const text = await timed(step.provider, step.model, () => step.run({ ...opts, timeoutMs }, deps));
       noteSuccess(step.provider);
-      return { text, provider: step.provider, model: step.model };
+      return { text, provider: step.provider, model: step.model, attempts };
     } catch (e) {
       noteFailure(step.provider, e);
       if (isLast) throw e;
@@ -191,9 +206,10 @@ export async function aiChatWithInfo(opts: GroqChatOptions, deps: GroqDeps = {})
   }
   if (!groq) throw lastError ?? new GroqError("upstream", "AI request failed.");
   try {
-    const text = await groqChat(opts, deps);
+    const model = env.GROQ_MODEL || "groq default";
+    const text = await timed("groq", model, () => groqChat(opts, deps));
     noteSuccess("groq");
-    return { text, provider: "groq", model: env.GROQ_MODEL || "groq default" };
+    return { text, provider: "groq", model, attempts };
   } catch (e) {
     noteFailure("groq", e);
     throw e;

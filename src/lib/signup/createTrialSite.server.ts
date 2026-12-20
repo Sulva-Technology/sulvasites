@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHmac } from "node:crypto";
 
+import { BuildTrace, traceLogLine } from "@/lib/ai/buildTrace";
 import type { ColorChoice } from "@/lib/ai/setupPalette";
 import { buildSite, buildSiteOffline, type BuildResult } from "@/lib/ai/siteBuilder";
 import { sendLifecycleEmail } from "@/lib/billing/email.server";
@@ -108,13 +109,23 @@ export async function createTrialSite(db: SupabaseClient, i: TrialSiteInput): Pr
   const input = { state: briefFromAnswers(i.answers, i.email, details), templateOverride: i.templateKey };
   let result: BuildResult;
   let usedAi = true;
+  const trace = new BuildTrace();
+  trace.extra.template = i.templateKey;
+  trace.extra.details = details.kind;
+  trace.extra.factsChars = input.state.facts.length;
+  trace.extra.budgetMs = i.aiBudgetMs;
   try {
-    result = await withTimeout(buildSite(input, { deadline: Date.now() + i.aiBudgetMs }), i.aiBudgetMs + 5_000);
+    result = await withTimeout(buildSite(input, { deadline: Date.now() + i.aiBudgetMs, trace }), i.aiBudgetMs + 5_000);
   } catch (err) {
     usedAi = false;
+    trace.path = "offline";
+    trace.extra.offlineReason = err instanceof Error && "code" in err ? String((err as { code: unknown }).code) : err instanceof Error && err.message === "timeout" ? "timeout" : "error";
     console.warn("[signup] AI build failed, writing the site from the owner's answers", err instanceof Error ? err.message : "error");
     result = await buildSiteOffline(input);
   }
+  if (result.quality) trace.gate = { ...result.quality };
+  // Numbers only (stages, providers, page keys, counts): no business details reach the logs.
+  console.info("[signup-build]", traceLogLine(trace.summary()));
   const build = { templateKey: i.templateKey, profile: result.profile, pages: result.pages, extraPages: result.extraPages };
   const finished = finishTrialBuild(build, details, i.color ?? null);
   if (Object.values(finished.pages).some((page) => !validatePageData(page).ok)) {

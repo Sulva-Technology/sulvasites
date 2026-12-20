@@ -54,7 +54,9 @@ test("body: a paid model routes to no-logging providers only; :free is not restr
 test("OpenRouter is used first when its key is set", async () => {
   const h = harness({ OPENROUTER_API_KEY: "or", GROQ_API_KEY: "g" }, ok("from openrouter"));
   const r = await aiChatWithInfo({ user: "hi" }, h.deps);
-  assert.deepEqual(r, { text: "from openrouter", provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL });
+  const { attempts, ...answer } = r;
+  assert.deepEqual(answer, { text: "from openrouter", provider: "openrouter", model: DEFAULT_OPENROUTER_MODEL });
+  assert.deepEqual(attempts.map((x) => [x.provider, x.ok]), [["openrouter", true]]);
   assert.match(h.calls[0].url, /openrouter\.ai/);
   assert.equal(h.calls[0].headers.Authorization, "Bearer or");
 });

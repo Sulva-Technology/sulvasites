@@ -49,7 +49,9 @@ test("body: system instruction, JSON mode, thinking level, token budget", () => 
 test("Gemini answers first when its key is set; the key goes in a header, thoughts are dropped", async () => {
   const h = harness({ GEMINI_API_KEY: "gk", OPENROUTER_API_KEY: "or", GROQ_API_KEY: "g" }, gemini("from gemini"));
   const r = await aiChatWithInfo({ user: "hi" }, h.deps);
-  assert.deepEqual(r, { text: "from gemini", provider: "gemini", model: DEFAULT_GEMINI_MODEL });
+  const { attempts, ...answer } = r;
+  assert.deepEqual(answer, { text: "from gemini", provider: "gemini", model: DEFAULT_GEMINI_MODEL });
+  assert.deepEqual(attempts.map((x) => [x.provider, x.ok]), [["gemini", true]]);
   assert.equal(h.calls.length, 1);
   assert.match(h.calls[0].url, /generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-3\.8-flash:generateContent$/);
   assert.equal(h.calls[0].headers["x-goog-api-key"], "gk");

@@ -142,7 +142,8 @@ function removePhrases(s: string): string {
   return out.replace(/\s{2,}/g, " ").replace(/^[\s,;:\-–—]+/, "").trim();
 }
 
-type CleanCtx = { facts: Set<string>; factText: string; stats: { fixes: number } };
+/** removed: sentences dropped (or, when every sentence in a field was bad, cut down) by the gate. */
+type CleanCtx = { facts: Set<string>; factText: string; stats: { fixes: number; removed?: number } };
 
 /** Drops sentences with banned phrases or invented facts; never returns an emptier field than it must. */
 function cleanText(text: string, ctx: CleanCtx): string {
@@ -152,6 +153,7 @@ function cleanText(text: string, ctx: CleanCtx): string {
   const kept = sentences.filter((s) => !bannedIn(s) && !inventedIn(s, ctx.facts, ctx.factText));
   if (kept.length === sentences.length) return replaced;
   ctx.stats.fixes++;
+  ctx.stats.removed = (ctx.stats.removed ?? 0) + (kept.length ? sentences.length - kept.length : sentences.length);
   if (kept.length) return kept.join(" ");
   // Every sentence was bad: strip the offending words instead of leaving the field empty.
   const stripped = removePhrases(replaced).replace(NUMBER_RE, (m) => (inventedIn(m, ctx.facts, ctx.factText) ? "" : m));
@@ -371,11 +373,11 @@ function fixSeo(key: string, page: PageData, ctx: QualityContext, ctxClean: Clea
   return { ...page, seo: { title, description } };
 }
 
-export type GateResult = { pages: Record<string, PageData>; fixes: number };
+export type GateResult = { pages: Record<string, PageData>; fixes: number; removedSentences: number };
 
 /** Deterministic clean-up applied to every generated page before it is returned. */
 export function applyQualityGate(pages: Record<string, PageData>, ctx: QualityContext): GateResult {
-  const clean: CleanCtx = { facts: factDigitSet(ctx.brief), factText: briefFactText(ctx.brief), stats: { fixes: 0 } };
+  const clean: CleanCtx = { facts: factDigitSet(ctx.brief), factText: briefFactText(ctx.brief), stats: { fixes: 0, removed: 0 } };
   const usedTitles = new Set<string>();
   const usedDescs = new Set<string>();
   const out: Record<string, PageData> = {};
@@ -386,5 +388,5 @@ export function applyQualityGate(pages: Record<string, PageData>, ctx: QualityCo
     next = fixSeo(key, next, ctx, clean, usedTitles, usedDescs);
     out[key] = next;
   }
-  return { pages: out, fixes: clean.stats.fixes };
+  return { pages: out, fixes: clean.stats.fixes, removedSentences: clean.stats.removed ?? 0 };
 }
