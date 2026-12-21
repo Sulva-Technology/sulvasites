@@ -21,14 +21,17 @@ const MAX_BACKOFF_MS = 8000;
  */
 export const DEFAULT_TIMEOUT_MS = 25000;
 
-type Completion = { choices?: Array<{ message?: { content?: string | null } }> };
+type Completion = { provider?: string; choices?: Array<{ message?: { content?: string | null } }> };
+
+/** Which upstream providers OpenRouter may use, in order, and whether they must honour every parameter sent. */
+export type Routing = { order?: string[]; requireParameters?: boolean };
 
 function defaultSleep(ms: number) {
   return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
 /** The request body. Exported for tests. */
-export function openRouterBody(model: string, opts: GroqChatOptions, fallback: string | null = null): Record<string, unknown> {
+export function openRouterBody(model: string, opts: GroqChatOptions, fallback: string | null = null, routing: Routing = {}): Record<string, unknown> {
   const messages: Array<{ role: string; content: unknown }> = [];
   if (opts.system) messages.push({ role: "system", content: opts.system });
   messages.push({
@@ -50,7 +53,13 @@ export function openRouterBody(model: string, opts: GroqChatOptions, fallback: s
   if (opts.json) body.response_format = { type: "json_object" };
   // Customer business details are in these prompts: only route to providers that don't store or
   // train on them. Free endpoints are logged by design, so this would leave them unroutable.
-  if (![model, fallback].some((m) => m?.endsWith(":free"))) body.provider = { data_collection: "deny" };
+  const provider: Record<string, unknown> = {};
+  if (![model, fallback].some((m) => m?.endsWith(":free"))) provider.data_collection = "deny";
+  // Fast providers first (e.g. Cerebras, Groq); OpenRouter still falls back to the model's other providers.
+  if (routing.order?.length) provider.order = routing.order;
+  // Only providers that honour response_format and reasoning_effort, so the JSON comes back whole.
+  if (routing.requireParameters) provider.require_parameters = true;
+  if (Object.keys(provider).length) body.provider = provider;
   return body;
 }
 
@@ -70,13 +79,14 @@ async function callOnce<T>(
   extract: Extract<T>,
   timeoutOpt: number | undefined,
   env: Record<string, string | undefined>,
+  onUpstream?: (provider: string) => void,
 ): Promise<Attempt<T>> {
   const timeoutMs =
     timeoutOpt && timeoutOpt > 0 ? timeoutOpt : Number(env.OPENROUTER_TIMEOUT_MS) > 0 ? Number(env.OPENROUTER_TIMEOUT_MS) : DEFAULT_TIMEOUT_MS;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await request(fetchImpl, apiKey, body, extract, env, controller.signal);
+    return await request(fetchImpl, apiKey, body, extract, env, controller.signal, onUpstream);
   } catch (e) {
     if (controller.signal.aborted) {
       // Not retried: a second slow attempt would use up the time the fallback needs.
@@ -95,6 +105,7 @@ async function request<T>(
   extract: Extract<T>,
   env: Record<string, string | undefined>,
   signal: AbortSignal,
+  onUpstream?: (provider: string) => void,
 ): Promise<Attempt<T>> {
   let res: Response;
   try {
@@ -134,6 +145,8 @@ async function request<T>(
 
   const data = (await res.json().catch(() => null)) as unknown;
   if (signal.aborted) throw new Error("aborted");
+  const upstream = (data as Completion | null)?.provider;
+  if (onUpstream && typeof upstream === "string") onUpstream(upstream.slice(0, 40));
   const value = extract(data);
   if (value === null) return { ok: false, retryable: true, error: new GroqError("empty", "Empty response from OpenRouter.", 200) };
   return { ok: true, value };
@@ -169,7 +182,7 @@ async function withRetries<T>(body: Record<string, unknown>, extract: Extract<T>
 
   let last: GroqError | null = null;
   for (let attempt = 0; attempt < ATTEMPTS; attempt++) {
-    const result = await callOnce(fetchImpl, apiKey, body, extract, timeoutMs, env);
+    const result = await callOnce(fetchImpl, apiKey, body, extract, timeoutMs, env, deps.onUpstream);
     if (result.ok) return result.value;
     last = result.error;
     if (!result.retryable) throw result.error;
@@ -179,8 +192,8 @@ async function withRetries<T>(body: Record<string, unknown>, extract: Extract<T>
 }
 
 /** One chat completion with a given model (llm.server.ts uses it for per-task models). */
-export async function openRouterChatWith(model: string, fallback: string | null, opts: GroqChatOptions, deps: GroqDeps = {}): Promise<string> {
-  return withRetries(openRouterBody(model, opts, fallback), textAnswer, opts.timeoutMs, deps);
+export async function openRouterChatWith(model: string, fallback: string | null, opts: GroqChatOptions, deps: GroqDeps = {}, routing: Routing = {}): Promise<string> {
+  return withRetries(openRouterBody(model, opts, fallback, routing), textAnswer, opts.timeoutMs, deps);
 }
 
 /** One chat completion via OpenRouter; retries once on rate limits, timeouts and server errors. */

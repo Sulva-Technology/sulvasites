@@ -7,12 +7,14 @@ export type TraceCall = {
   label: string;
   provider: string;
   model: string;
+  /** The OpenRouter upstream that served it (e.g. "Cerebras"), when known. */
+  upstream?: string;
   ms: number;
   ok: boolean;
   /** GroqError code, "deadline" or "error". Never the message or response body. */
   error?: string;
   /** Providers tried before the one that answered (or all of them, when none did). */
-  attempts?: Array<{ provider: string; model: string; ms: number; ok: boolean; error?: string }>;
+  attempts?: Array<{ provider: string; model: string; ms: number; ok: boolean; error?: string; upstream?: string }>;
 };
 
 export type TracePage = {
@@ -97,7 +99,11 @@ export class BuildTrace {
 /** One line of numbers for the server log; the full summary stays available to scripts. */
 export function traceLogLine(s: TraceSummary): string {
   const providers: Record<string, number> = {};
-  for (const c of s.calls) if (c.ok) providers[`${c.provider}:${c.model}`] = (providers[`${c.provider}:${c.model}`] ?? 0) + 1;
+  for (const c of s.calls) {
+    if (!c.ok) continue;
+    const k = `${c.provider}:${c.model}${c.upstream ? `@${c.upstream}` : ""}`;
+    providers[k] = (providers[k] ?? 0) + 1;
+  }
   const failed: Record<string, number> = {};
   for (const c of s.calls) if (!c.ok) failed[c.error ?? "error"] = (failed[c.error ?? "error"] ?? 0) + 1;
   return JSON.stringify({

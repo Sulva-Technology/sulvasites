@@ -9,6 +9,13 @@
 // per-task model fails or rests. An OpenRouter AI_MODEL_ASSISTANT also turns on native tool calling
 // for the assistant (AI_ASSISTANT_TOOLS=off keeps the JSON-in-text path) and lets it see attached
 // images (AI_ASSISTANT_VISION=off makes it rely on a vision model's notes instead).
+//
+// AI_MODEL_SITE is the site builder's model (plan, profile, page writing and repair). Speed matters most
+// there: a signup build has to finish inside one request. Recommended:
+//   AI_MODEL_SITE=openrouter:openai/gpt-oss-120b
+//   AI_MODEL_SITE_PROVIDERS=cerebras,groq   (OpenRouter tries these first; they serve it at very high speed)
+//   AI_MODEL_SITE_REASONING=low             (default; reasoning tokens slow the answer and eat its budget)
+// An OpenRouter site model only goes to providers that honour every parameter sent (require_parameters).
 // Relative imports only (Node test runner).
 import type { ToolChatRequest } from "./agent/openaiTools.ts";
 import type { ToolTurn } from "./agent/types.ts";
@@ -27,12 +34,15 @@ import {
 import { isCooling, noteFailure, noteSuccess } from "./providerHealth.ts";
 
 export type AiProvider = "gemini" | "openrouter" | "groq";
-export type AiAttempt = { provider: AiProvider; model: string; ms: number; ok: boolean; error?: string };
-export type AiChatResult = { text: string; provider: AiProvider; model: string; attempts?: AiAttempt[] };
+/** upstream: the OpenRouter provider that served the answer (e.g. "Cerebras"), when known. */
+export type AiAttempt = { provider: AiProvider; model: string; ms: number; ok: boolean; error?: string; upstream?: string };
+export type AiChatResult = { text: string; provider: AiProvider; model: string; attempts?: AiAttempt[]; upstream?: string };
 export type AiTask = NonNullable<GroqChatOptions["task"]>;
-export type TaskModel = { provider: AiProvider; model: string };
+/** order: OpenRouter upstream providers to try first, from <TASK_ENV>_PROVIDERS. */
+export type TaskModel = { provider: AiProvider; model: string; order?: string[] };
 
-const TASK_ENV: Record<AiTask, string> = { assistant: "AI_MODEL_ASSISTANT", small: "AI_MODEL_SMALL" };
+const TASK_ENV: Record<AiTask, string> = { assistant: "AI_MODEL_ASSISTANT", small: "AI_MODEL_SMALL", site: "AI_MODEL_SITE" };
+const EFFORTS = ["low", "medium", "high"] as const;
 
 /** The per-task model from env, or null when unset or its provider has no key. */
 export function taskModel(task: AiTask, env: Env = process.env): TaskModel | null {
@@ -43,14 +53,29 @@ export function taskModel(task: AiTask, env: Env = process.env): TaskModel | nul
   const model = (m ? m[2]! : raw).trim();
   if (!model) return null;
   const configured = provider === "gemini" ? geminiConfigured(env) : provider === "openrouter" ? openRouterConfigured(env) : Boolean(env.GROQ_API_KEY);
-  return configured ? { provider, model } : null;
+  if (!configured) return null;
+  const order = (env[`${TASK_ENV[task]}_PROVIDERS`] ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => /^[a-z0-9][a-z0-9/._-]{0,40}$/.test(s));
+  return provider === "openrouter" && order.length ? { provider, model, order } : { provider, model };
+}
+
+/** The site model thinks briefly by default (AI_MODEL_SITE_REASONING=low|medium|high); other tasks keep the caller's setting. */
+function taskEffort(task: AiTask | undefined, opts: GroqChatOptions, env: Env): GroqChatOptions["reasoningEffort"] {
+  if (task !== "site") return opts.reasoningEffort;
+  const set = (env.AI_MODEL_SITE_REASONING ?? "").trim().toLowerCase();
+  return (EFFORTS as readonly string[]).includes(set) ? (set as (typeof EFFORTS)[number]) : "low";
 }
 
 const healthKey = (t: TaskModel) => `${t.provider}:${t.model}`;
 
 /** Runs one text completion on a specific per-task model. */
 function runTaskModel(t: TaskModel, opts: GroqChatOptions, deps: GroqDeps, env: Env): Promise<string> {
-  if (t.provider === "openrouter") return openRouterChatWith(t.model, null, opts, deps);
+  opts = { ...opts, reasoningEffort: taskEffort(opts.task, opts, env) };
+  if (t.provider === "openrouter") {
+    return openRouterChatWith(t.model, null, opts, deps, { order: t.order, requireParameters: opts.task === "site" });
+  }
   if (t.provider === "gemini") return geminiChat(opts, { ...deps, env: { ...env, GEMINI_MODEL: t.model } });
   return groqChat(opts, { ...deps, env: { ...env, GROQ_MODEL: t.model, GROQ_FALLBACK_MODEL: t.model } });
 }
@@ -156,11 +181,14 @@ export async function aiChatWithInfo(opts: GroqChatOptions, deps: GroqDeps = {})
   let lastError: unknown = null;
   // What each provider did, for build timing logs (codes only, never response bodies).
   const attempts: AiAttempt[] = [];
+  let upstream: string | undefined;
+  const traced: GroqDeps = { ...deps, onUpstream: (p) => { upstream = p; deps.onUpstream?.(p); } };
   const timed = async (provider: AiProvider, model: string, run: () => Promise<string>): Promise<string> => {
     const t0 = Date.now();
+    upstream = undefined;
     try {
       const text = await run();
-      attempts.push({ provider, model, ms: Date.now() - t0, ok: true });
+      attempts.push({ provider, model, ms: Date.now() - t0, ok: true, ...(upstream ? { upstream } : {}) });
       return text;
     } catch (e) {
       attempts.push({ provider, model, ms: Date.now() - t0, ok: false, error: e instanceof GroqError ? e.code : "error" });
@@ -176,9 +204,9 @@ export async function aiChatWithInfo(opts: GroqChatOptions, deps: GroqDeps = {})
     // Leave the free chain a fair share of the budget when this one fails.
     const timeoutMs = nextUp ? Math.max(MIN_CALL_MS, Math.round(budget * 0.6)) : budget;
     try {
-      const text = await timed(task.provider, task.model, () => runTaskModel(task, { ...opts, timeoutMs }, deps, env));
+      const text = await timed(task.provider, task.model, () => runTaskModel(task, { ...opts, timeoutMs }, traced, env));
       noteSuccess(healthKey(task));
-      return { text, provider: task.provider, model: task.model, attempts };
+      return { text, provider: task.provider, model: task.model, attempts, ...(upstream ? { upstream } : {}) };
     } catch (e) {
       noteFailure(healthKey(task), e);
       if (!nextUp) throw e;
@@ -194,9 +222,9 @@ export async function aiChatWithInfo(opts: GroqChatOptions, deps: GroqDeps = {})
     if (i > 0 && left < MIN_CALL_MS && !isLast) continue;
     const timeoutMs = i === 0 ? step.cap(left) : Math.max(step.cap(left), MIN_CALL_MS);
     try {
-      const text = await timed(step.provider, step.model, () => step.run({ ...opts, timeoutMs }, deps));
+      const text = await timed(step.provider, step.model, () => step.run({ ...opts, timeoutMs }, traced));
       noteSuccess(step.provider);
-      return { text, provider: step.provider, model: step.model, attempts };
+      return { text, provider: step.provider, model: step.model, attempts, ...(upstream ? { upstream } : {}) };
     } catch (e) {
       noteFailure(step.provider, e);
       if (isLast) throw e;

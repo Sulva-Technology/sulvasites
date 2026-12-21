@@ -132,7 +132,7 @@ export async function planSite(
   {
     try {
       const { system, user } = buildPlanPrompt(brief);
-      raw = extractJson(await chat({ system, user, json: true, ...SAMPLING.plan }));
+      raw = extractJson(await chat({ system, user, json: true, task: "site", ...SAMPLING.plan }));
     } catch (e) {
       if (isHardError(e)) throw e;
       raw = null; // invalid JSON or transient upstream trouble: deterministic fallback below
@@ -192,7 +192,7 @@ export async function writeProfile(plan: SitePlan, deps: BuilderDeps = {}): Prom
   let description = "";
   try {
     const { system, user } = buildProfilePrompt(brief, plan.templateKey);
-    const parsed = extractJson(await chat({ system, user, json: true, ...SAMPLING.profile })) as Record<string, unknown>;
+    const parsed = extractJson(await chat({ system, user, json: true, task: "site", ...SAMPLING.profile })) as Record<string, unknown>;
     tagline = typeof parsed.tagline === "string" ? parsed.tagline.replace(/\.+$/, "") : "";
     description = typeof parsed.description === "string" ? parsed.description : "";
   } catch (e) {
@@ -225,7 +225,7 @@ async function generatePage(job: PageJob, plan: SitePlan, chat: ChatFn, avoid: s
   for (let round = 0; round <= MAX_REPAIR_ROUNDS; round++) {
     let text: string;
     try {
-      text = await chat({ ...prompt, json: true, ...(round === 0 ? SAMPLING.write : SAMPLING.repair) });
+      text = await chat({ ...prompt, json: true, task: "site", ...(round === 0 ? SAMPLING.write : SAMPLING.repair) });
     } catch (e) {
       if (isHardError(e)) throw e;
       break; // upstream trouble after the core's own retries: use what we have, then fallback
@@ -376,7 +376,7 @@ export function withDeadline(chat: ChatFn, deadline: number, onTimeout: () => vo
   };
 }
 
-type ChatInfoFn = (opts: GroqChatOptions) => Promise<AiChatResult | { text: string; provider: string; model: string; attempts?: AiChatResult["attempts"] }>;
+type ChatInfoFn = (opts: GroqChatOptions) => Promise<AiChatResult | { text: string; provider: string; model: string; attempts?: AiChatResult["attempts"]; upstream?: string }>;
 
 /** Times each call and records which provider answered (labels are stage names, never owner text). */
 function tracedChat(base: ChatInfoFn, label: string, trace: BuildTrace): ChatFn {
@@ -384,7 +384,7 @@ function tracedChat(base: ChatInfoFn, label: string, trace: BuildTrace): ChatFn 
     const t0 = Date.now();
     try {
       const r = await base(opts);
-      trace.call({ label, provider: r.provider, model: r.model, ms: Date.now() - t0, ok: true, attempts: r.attempts });
+      trace.call({ label, provider: r.provider, model: r.model, ms: Date.now() - t0, ok: true, attempts: r.attempts, ...(r.upstream ? { upstream: r.upstream } : {}) });
       return r.text;
     } catch (e) {
       const attempts = (e as { attempts?: AiChatResult["attempts"] } | null)?.attempts;

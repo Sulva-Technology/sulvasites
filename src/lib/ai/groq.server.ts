@@ -32,11 +32,13 @@ export type GroqChatOptions = {
   timeoutMs?: number;
   /** OpenRouter vision calls only: image URLs or data URLs shown to the model with the user text. */
   images?: string[];
-  /** Which per-task model to try first (llm.server.ts): AI_MODEL_ASSISTANT or AI_MODEL_SMALL. */
-  task?: "assistant" | "small";
+  /** Which per-task model to try first (llm.server.ts): AI_MODEL_ASSISTANT, AI_MODEL_SMALL or AI_MODEL_SITE. */
+  task?: "assistant" | "small" | "site";
 };
 
 export type GroqDeps = {
+  /** OpenRouter only: told which upstream provider (Cerebras, Groq…) served the answer, for build logs. */
+  onUpstream?: (provider: string) => void;
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   env?: Record<string, string | undefined>;

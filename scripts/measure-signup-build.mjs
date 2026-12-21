@@ -76,7 +76,7 @@ for (const b of cases) {
     stages: summary.stages,
     calls: summary.calls.length,
     failedCalls: summary.calls.filter((c) => !c.ok).length,
-    providers: [...new Set(summary.calls.filter((c) => c.ok).map((c) => `${c.provider}:${c.model}`))],
+    providers: [...new Set(summary.calls.filter((c) => c.ok).map((c) => `${c.provider}:${c.model}${c.upstream ? `@${c.upstream}` : ""}`))],
     repairs: summary.pages.reduce((n, p) => n + p.repairRounds, 0),
     pages: content.pages,
     fallbackPages,
