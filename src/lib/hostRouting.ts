@@ -95,3 +95,27 @@ export function siteScopedRedirect(pathname: string, siteId: string): string | n
   }
   return null;
 }
+
+/** Comma-separated LEGACY_PLATFORM_DOMAINS ("sulvasites.sulvatech.com, old.example") as normalized hosts. */
+export function parseLegacyDomains(raw: string | undefined): string[] {
+  return (raw ?? "").split(",").map((d) => normalizeHost(d)).filter(Boolean);
+}
+
+/**
+ * The host an old platform address moves to, or null to serve it as is. Keeps the subdomain:
+ *   sulvasites.sulvatech.com       -> sulvasites.com
+ *   bakery.sulvasites.sulvatech.com -> bakery.sulvasites.com
+ * /api is never redirected, so webhooks still pointed at the old domain keep working.
+ */
+export function legacyPlatformHost(rawHost: string, pathname: string, platformDomain: string, legacy: string[]): string | null {
+  if (pathname.startsWith("/api") || pathname.startsWith("/_next")) return null;
+  const platform = normalizeHost(platformDomain);
+  const host = normalizeHost(rawHost);
+  if (!host || !platform) return null;
+  for (const old of legacy) {
+    if (old === platform) continue;
+    if (host === old) return platform;
+    if (host.endsWith(`.${old}`)) return `${host.slice(0, -old.length - 1)}.${platform}`;
+  }
+  return null;
+}

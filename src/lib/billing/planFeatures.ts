@@ -51,7 +51,7 @@ export type CompareRow = { label: string; value: (f: PlanFeatures) => string | b
 export const COMPARE_ROWS: CompareRow[] = [
   { label: "All 17 templates, pages and a blog", value: () => true },
   { label: "Contact form inbox with email alerts", value: () => true },
-  { label: "Free yourname.sulvasites.sulvatech.com address", value: () => true },
+  { label: `Free yourname.${(process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com").trim().toLowerCase()} address`, value: () => true },
   { label: "Connect a domain you own", value: (f) => f.customDomain },
   { label: "No “Built with Sulva Sites” badge", value: (f) => !f.badge },
   { label: "Owner dashboard: business data and insights", value: (f) => f.businessData },

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { normalizeHost, primaryHost, rewritePathForHost, siteRefForHost, siteScopedRedirect } from "../src/lib/hostRouting.ts";
+import { legacyPlatformHost, normalizeHost, parseLegacyDomains, primaryHost, rewritePathForHost, siteRefForHost, siteScopedRedirect } from "../src/lib/hostRouting.ts";
 
 const P = "soothecontrols.site";
 
@@ -106,4 +106,21 @@ test("primaryHost: oldest active custom domain, else the subdomain", () => {
 test("forgot-password is served by the app on every host, like login", () => {
   assert.equal(rewritePathForHost("bakery.soothecontrols.site", "/forgot-password", "soothecontrols.site"), null);
   assert.equal(rewritePathForHost("client.com", "/forgot-password", "soothecontrols.site"), null);
+});
+
+test("old platform domain moves to the new one, keeping the subdomain", () => {
+  const legacy = parseLegacyDomains(" Sulvasites.Sulvatech.com , ");
+  assert.deepEqual(legacy, ["sulvasites.sulvatech.com"]);
+  const move = (host, path = "/") => legacyPlatformHost(host, path, "sulvasites.com", legacy);
+  assert.equal(move("sulvasites.sulvatech.com", "/pricing"), "sulvasites.com");
+  assert.equal(move("www.sulvasites.sulvatech.com"), "sulvasites.com");
+  assert.equal(move("bakery.sulvasites.sulvatech.com", "/shop"), "bakery.sulvasites.com");
+  assert.equal(move("bakery.sulvasites.sulvatech.com", "/dashboard"), "bakery.sulvasites.com");
+  // Webhooks still pointed at the old domain keep working.
+  assert.equal(move("sulvasites.sulvatech.com", "/api/paystack/webhook"), null);
+  // The new domain, custom domains and look-alikes are left alone.
+  assert.equal(move("bakery.sulvasites.com"), null);
+  assert.equal(move("client.com"), null);
+  assert.equal(move("notsulvasites.sulvatech.com"), null);
+  assert.equal(legacyPlatformHost("x.sulvasites.com", "/", "sulvasites.com", ["sulvasites.com"]), null);
 });
