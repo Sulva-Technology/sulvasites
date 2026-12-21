@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 
 import { isTemplateKey } from "@/lib/ai/templateChoice";
 import { normalizeEmail } from "@/lib/billing/identity";
@@ -9,6 +9,7 @@ import { hashSignal } from "@/lib/billing/signupSignals.server";
 import { shopRateLimit } from "@/lib/shop/rateLimit";
 import { canonicalSiteId } from "@/lib/shop/paymentInput";
 import { signupBuildBudgets, signupNetworkIp } from "@/lib/signup/buildLimits";
+import { submitNewSite } from "@/lib/search/submitNewSite.server";
 import { createTrialSite } from "@/lib/signup/createTrialSite.server";
 import { parseSignupBody } from "@/lib/signup/fallbackSite";
 import { supabaseService } from "@/lib/supabase/admin.server";
@@ -70,6 +71,8 @@ export async function POST(req: Request) {
   });
   if (!created.ok) return json({ error: created.error }, created.status);
   const { siteId, slug, usedAi, warnings } = created;
+  // Tell Google and IndexNow about the new site now, after the response, instead of at tomorrow's cron.
+  if (!created.reused) after(() => submitNewSite(siteId));
   const res = json({ siteId, slug, usedAi, warnings, reused: created.reused });
   res.cookies.set(DEVICE_COOKIE, deviceId, { httpOnly: true, sameSite: "lax", secure: true, path: "/", maxAge: 60 * 60 * 24 * 365 });
   return res;

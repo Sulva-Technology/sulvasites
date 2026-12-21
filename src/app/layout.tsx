@@ -20,9 +20,10 @@ const serif = Instrument_Serif({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(`https://${process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.sulvatech.com"}`),
+  metadataBase: new URL(`https://${process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com"}`),
   title: "Sulva Sites",
   description: "Websites for Nigerian businesses, by Sulvatech.",
+  applicationName: "Sulva Sites",
   // Config icons, not app/icon.svg: file-based icons would override every customer site's own favicon.
   icons: {
     icon: [
@@ -35,7 +36,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${serif.variable}`}>
+    <html lang="en-NG" className={`${sans.variable} ${serif.variable}`}>
       <body className="min-h-screen bg-gray-50 text-gray-900">
         {children}
       </body>

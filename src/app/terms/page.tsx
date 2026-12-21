@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import LegalPage from "@/components/marketing/LegalPage";
+import { pageMetadata } from "@/lib/marketing/seo";
 import { TRIAL_DAYS } from "@/lib/marketing/pricing";
 
-export const metadata: Metadata = {
-  title: "Terms and refund policy — Sulva Sites",
+export const metadata: Metadata = pageMetadata({
+  path: "/terms",
+  title: "Terms and Refund Policy | Sulva Sites",
   description: "The terms for using Sulva Sites, including billing, cancellation and our refund policy.",
-};
+});
 
 export default function TermsPage() {
   return (

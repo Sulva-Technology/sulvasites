@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 
 import LegalPage from "@/components/marketing/LegalPage";
+import { pageMetadata } from "@/lib/marketing/seo";
 
-export const metadata: Metadata = {
-  title: "Privacy policy — Sulva Sites",
+export const metadata: Metadata = pageMetadata({
+  path: "/privacy",
+  title: "Privacy Policy | Sulva Sites",
   description: "What personal data Sulva Sites collects, why, who we share it with and your choices.",
-};
+});
 
 export default function PrivacyPage() {
   return (

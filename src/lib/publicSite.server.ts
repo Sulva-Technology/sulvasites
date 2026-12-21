@@ -15,6 +15,7 @@ import {
   type SiteData,
 } from "@/lib/siteResolver.server";
 import { supabaseServer } from "@/lib/supabase/server";
+import { businessJsonLd, fallbackDescription, fallbackTitle } from "@/lib/seo/businessSchema";
 import { labelForPageKey, sortPageKeys } from "@/templates/pagePresets";
 import type { NavPage } from "@/templates/registry";
 
@@ -164,20 +165,10 @@ function pageSeo(ctx: PublicSiteContext, page: PublicPage) {
     };
   }
 
-  const fallbackTitle = {
-    home: `${name} | Professional Services`,
-    about: `${name} | About Us`,
-    contact: `${name} | Contact Us`,
-  }[page.key];
-  const fallbackDescription = {
-    home: `Learn about ${name} and our professional services.`,
-    about: `Learn about ${name} and our story.`,
-    contact: `Learn about ${name} and get in touch.`,
-  }[page.key];
-
+  const { profile, site } = ctx.siteData;
   return {
-    title: title || fallbackTitle,
-    description: description || fallbackDescription,
+    title: title || fallbackTitle(name, site.template_key, page.key, profile.tagline),
+    description: description || fallbackDescription(name, page.key, profile),
   };
 }
 
@@ -200,7 +191,6 @@ export function buildSiteMetadata(ctx: PublicSiteContext, page: PublicPage): Met
     metadataBase: origin ? new URL(origin) : undefined,
     title,
     description,
-    keywords: `${name}, ${page.key}, services, business`,
     authors: [{ name }],
     openGraph: {
       title,
@@ -222,7 +212,7 @@ export function buildSiteMetadata(ctx: PublicSiteContext, page: PublicPage): Met
           : []),
         ...(logoUrl ? [{ url: logoUrl, secureUrl: logoUrl, alt: name }] : []),
       ],
-      locale: "en_US",
+      locale: "en_NG",
       type: "website",
     },
     twitter: {
@@ -252,56 +242,34 @@ export function buildSiteMetadata(ctx: PublicSiteContext, page: PublicPage): Met
   };
 }
 
+/** schema.org data for a page: the business on the home page, a ContactPage or WebPage elsewhere. */
 export function buildStructuredData(ctx: PublicSiteContext, page: PublicPage) {
-  const { profile } = ctx.siteData;
-  const url = ctx.canonicalHost
-    ? `https://${ctx.canonicalHost}${pagePath(page)}`
-    : undefined;
-  const contactPoint = profile.phone
-    ? {
-        contactPoint: {
-          "@type": "ContactPoint",
-          telephone: profile.phone,
-          contactType: "customer service",
-          ...(profile.email && { email: profile.email }),
-        },
-      }
-    : {};
+  const { profile, site } = ctx.siteData;
+  const root = ctx.canonicalHost ? `https://${ctx.canonicalHost}/` : undefined;
+  const url = ctx.canonicalHost ? `https://${ctx.canonicalHost}${pagePath(page)}` : undefined;
+  const business = root ? { "@id": `${root}#business` } : undefined;
+  const website = root ? { "@id": `${root}#website` } : undefined;
 
   if (page.kind === "core" && page.key === "home") {
-    return {
-      "@context": "https://schema.org",
-      "@type": "Organization",
-      name: profile.business_name,
-      ...(url && { url }),
-      ...(ctx.logoUrl && { logo: ctx.logoUrl }),
-      ...(profile.description && { description: profile.description }),
-      ...(profile.address && {
-        address: { "@type": "PostalAddress", streetAddress: profile.address },
-      }),
-      ...contactPoint,
-    };
+    const origin = ctx.canonicalHost ? `${ctx.proto}://${ctx.canonicalHost}` : undefined;
+    return businessJsonLd({
+      templateKey: site.template_key,
+      profile,
+      url: root,
+      logoUrl: ctx.logoUrl,
+      imageUrl: origin ? `${origin}/api/og/site?${ctx.siteQuery}&page=home` : undefined,
+    });
   }
 
-  if (page.kind === "core" && page.key === "contact") {
-    return {
-      "@context": "https://schema.org",
-      "@type": "ContactPage",
-      ...(url && { url }),
-      mainEntity: {
-        "@type": "Organization",
-        name: profile.business_name,
-        ...contactPoint,
-      },
-    };
-  }
-
+  const { title, description } = pageSeo(ctx, page);
   return {
     "@context": "https://schema.org",
-    "@type": "WebPage",
-    name: page.data.seo.title || `${profile.business_name} - ${page.key}`,
-    description: page.data.seo.description,
+    "@type": page.kind === "core" && page.key === "contact" ? "ContactPage" : page.kind === "core" && page.key === "about" ? "AboutPage" : "WebPage",
+    name: title,
+    ...(description && { description }),
     ...(url && { url }),
-    ...(ctx.logoUrl && { image: ctx.logoUrl }),
+    inLanguage: "en-NG",
+    ...(website && { isPartOf: website }),
+    ...(business && { about: business }),
   };
 }

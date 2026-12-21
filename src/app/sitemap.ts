@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { normalizeHost } from "@/lib/hostRouting";
 import { platformEntries } from "@/lib/search/platformEntries";
 
-const PLATFORM = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.sulvatech.com").toLowerCase();
+const PLATFORM = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com").toLowerCase();
 
 // Platform domain only. Site hosts rewrite /sitemap.xml to their own route (src/app/[slug]/sitemap.xml).
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

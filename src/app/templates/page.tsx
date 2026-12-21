@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
 
 import MarketingShell from "@/components/marketing/MarketingShell";
+import JsonLd from "@/components/seo/JsonLd";
+import { breadcrumbJsonLd, pageMetadata } from "@/lib/marketing/seo";
 import TemplateGallery from "@/components/marketing/TemplateGallery";
 
-export const metadata: Metadata = {
-  title: "Templates — Sulva Sites",
-  description: "Seventeen website designs for restaurants, shops, clinics, salons, schools, churches and more.",
-};
+export const metadata: Metadata = pageMetadata({
+  path: "/templates",
+  title: "17 Website Templates for Nigerian Businesses | Sulva Sites",
+  shareTitle: "17 website designs for Nigerian businesses",
+  description: "Website designs for restaurants, fashion and online shops, salons, clinics, schools, churches, real estate, car dealers and more. Preview each one, then make it yours.",
+});
 
 export default function TemplatesPage() {
   return (
     <MarketingShell>
+      <JsonLd data={breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Templates", path: "/templates" }])} />
       <section className="mx-auto max-w-6xl px-4 pt-14">
         <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
           Find your <span className="font-serif font-normal italic text-koi-deep">look</span>

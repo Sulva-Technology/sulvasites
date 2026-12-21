@@ -2,13 +2,16 @@ import type { Metadata } from "next";
 
 import LeadForm from "@/components/marketing/LeadForm";
 import MarketingShell from "@/components/marketing/MarketingShell";
+import { pageMetadata } from "@/lib/marketing/seo";
 import { HOW_IT_WORKS } from "@/lib/marketing/content";
 import { OFFERED_TIERS, formatNaira, isOfferedTier, isPromoActive, setupFee } from "@/lib/marketing/pricing";
 
-export const metadata: Metadata = {
-  title: "Have us build it — Sulva Sites",
-  description: "Tell us about your business and our team designs, writes and launches your website.",
-};
+export const metadata: Metadata = pageMetadata({
+  path: "/start",
+  title: "Done-for-You Business Website Design in Nigeria | Sulva Sites",
+  shareTitle: "We'll build your website for you",
+  description: "Tell us about your business and our team designs, writes and launches your website, then you run it from your phone. Optional one-time setup fee.",
+});
 
 export default async function StartPage({ searchParams }: { searchParams: Promise<{ template?: string; plan?: string }> }) {
   const { template, plan } = await searchParams;

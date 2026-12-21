@@ -1,12 +1,11 @@
 import { createElement } from "react";
 import { notFound } from "next/navigation";
-import Script from "next/script";
+import JsonLd from "@/components/seo/JsonLd";
 
 import InsightsBeacon from "@/components/site/InsightsBeacon";
 import { BLOG_NAV_KEY } from "@/lib/blog/blogPath";
 import { blogRelated, buildBlogJsonLd, canonicalBlogUrl, type BlogPageContext } from "@/lib/blog/blogPage.server";
 import { blogHeroPage } from "@/lib/blog/hero";
-import { serializeJsonLd } from "@/lib/jsonLd";
 import { loadNavPages } from "@/lib/publicSite.server";
 import { loadPublicShop } from "@/lib/shop/loadPublicShop.server";
 import { templateSupportsShop } from "@/templates/meta";
@@ -26,11 +25,7 @@ export default async function PublicBlogPage(page: BlogPageContext) {
 
   return (
     <>
-      <Script
-        id="blog-schema"
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: serializeJsonLd(buildBlogJsonLd(page)) }}
-      />
+      <JsonLd data={buildBlogJsonLd(page)} />
       <InsightsBeacon siteId={siteData.site.id} />
       <InboxSiteProvider siteId={siteData.site.id}>
         {createElement(Template, {

@@ -1,9 +1,8 @@
 import { createElement } from "react";
 import { notFound } from "next/navigation";
-import Script from "next/script";
+import JsonLd from "@/components/seo/JsonLd";
 
 import InsightsBeacon from "@/components/site/InsightsBeacon";
-import { serializeJsonLd } from "@/lib/jsonLd";
 import { loadNavPages } from "@/lib/publicSite.server";
 import { buildProductJsonLd, type ShopPageContext } from "@/lib/shop/shopPage.server";
 import { getTemplate } from "@/templates/registry";
@@ -20,11 +19,7 @@ export default async function PublicShopPage(page: ShopPageContext) {
   return (
     <>
       {jsonLd ? (
-        <Script
-          id="product-schema"
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: serializeJsonLd(jsonLd) }}
-        />
+        <JsonLd data={jsonLd} />
       ) : null}
       <InsightsBeacon siteId={siteData.site.id} />
       {createElement(Template, {

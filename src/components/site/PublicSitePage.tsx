@@ -1,11 +1,10 @@
 import { createElement } from "react";
 import { notFound } from "next/navigation";
-import Script from "next/script";
+import JsonLd from "@/components/seo/JsonLd";
 
 import InsightsBeacon from "@/components/site/InsightsBeacon";
 import { loadBusinessItems, loadHiddenBusinessSections } from "@/lib/businessData/load.server";
 import { mergeBusinessData } from "@/lib/businessData/merge";
-import { serializeJsonLd } from "@/lib/jsonLd";
 import {
   buildStructuredData,
   loadNavPages,
@@ -45,22 +44,9 @@ export default async function PublicSitePage({
   };
   const pageOverride = page.kind === "extra" ? mergeBusinessData(page.data, items, { ...mergeOpts, pageKey: null }) : undefined;
 
-  const schemaId =
-    page.kind === "extra"
-      ? `p-${page.key}-schema`
-      : page.key === "home"
-        ? "organization-schema"
-        : `${page.key}-schema`;
-
   return (
     <>
-      <Script
-        id={schemaId}
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: serializeJsonLd(buildStructuredData(ctx, page)),
-        }}
-      />
+      <JsonLd data={buildStructuredData(ctx, page)} />
       <InsightsBeacon siteId={siteData.site.id} />
       {/* createElement: the template is picked from a static registry, not created per render. */}
       <InboxSiteProvider siteId={siteData.site.id}>

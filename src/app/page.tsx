@@ -2,25 +2,32 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import Faq from "@/components/marketing/Faq";
+import JsonLd from "@/components/seo/JsonLd";
 import MarketingShell from "@/components/marketing/MarketingShell";
 import TemplateThumb from "@/components/marketing/TemplateThumb";
 import { WaterBackdrop } from "@/components/ui/WaterBackdrop";
 import { FEATURES, HOME_FAQ, HOW_IT_WORKS, SHOWCASE_KEYS } from "@/lib/marketing/content";
-import { OFFERED_TIERS, PLAN_INFO, TRIAL_DAYS, formatNaira, offeredPlans } from "@/lib/marketing/pricing";
+import { OFFERED_TIERS, PLAN_INFO, TRIAL_DAYS, formatNaira, isPromoActive, monthlyPrice, offeredPlans } from "@/lib/marketing/pricing";
+import { brandJsonLd, faqJsonLd, pageMetadata, productJsonLd } from "@/lib/marketing/seo";
 import { TEMPLATE_META } from "@/templates/meta";
 
 export const revalidate = 3600;
 
-export const metadata: Metadata = {
-  title: "Sulva Sites — your business website, live today",
-  description: `Beautiful websites for Nigerian businesses with a dashboard, inbox, online shop and blog. ${TRIAL_DAYS} days free.`,
-};
+export const metadata: Metadata = pageMetadata({
+  path: "/",
+  title: "Website Builder for Nigerian Businesses | Sulva Sites",
+  shareTitle: "Your business website, live today",
+  description: `A professional website for your business, written for you and live in minutes. Dashboard, enquiry inbox, online shop with Paystack and a blog, from ${formatNaira(monthlyPrice("starter", isPromoActive()))} a month. ${TRIAL_DAYS} days free, no card.`,
+});
 
 export default function HomePage() {
   const plans = offeredPlans().filter((p) => p.interval === "monthly");
   const showcase = SHOWCASE_KEYS.map((k) => TEMPLATE_META.find((t) => t.key === k)!);
   return (
     <MarketingShell>
+      <JsonLd data={brandJsonLd()} />
+      <JsonLd data={productJsonLd(isPromoActive())} />
+      <JsonLd data={faqJsonLd(HOME_FAQ)} />
       <section className="relative isolate overflow-hidden">
         {/* WaterBackdrop positions itself (absolute inset-0); -z-10 keeps it behind the isolated content. */}
         <WaterBackdrop className="-z-10 opacity-90" />
