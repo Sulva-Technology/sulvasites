@@ -2385,12 +2385,66 @@ function restaurantShop(): ShopData {
   };
 }
 
+/** t11 Soirée: event tickets. Products are events, variants are ticket tiers, stock is capacity. */
+function eventsShop(): ShopData {
+  const cats = [
+    { id: "c-nights", slug: "nights-out", name: "Nights out", position: 0 },
+    { id: "c-talks", slug: "talks-and-brunch", name: "Talks & brunch", position: 1 },
+  ];
+  const event = (
+    n: number,
+    slug: string,
+    name: string,
+    category: string,
+    description: string,
+    photoId: string,
+    tiers: Array<[string, number, number | null]>,
+  ): SampleProduct => ({
+    id: `e-${slug}`,
+    slug,
+    name,
+    description,
+    images: [{ url: photoUrl(photoId, 1200), alt: name }],
+    priceKobo: Math.min(...tiers.map(([, naira]) => naira)) * 100,
+    compareAtKobo: null,
+    categoryId: category,
+    featured: n === 0,
+    position: n,
+    variants: tiers.map(([tier, naira, stock], i) => ({
+      id: `e-${slug}-t${i + 1}`,
+      options: { Ticket: tier },
+      priceKobo: naira * 100,
+      stock,
+      sku: null,
+      position: i,
+    })),
+  });
+  return {
+    siteId: "sample",
+    currency: "NGN",
+    settings: { deliveryFeeKobo: 0, pickupEnabled: true, pickupNote: null, checkoutMode: "card_and_whatsapp", whatsappNumber: null },
+    categories: cats,
+    products: [
+      event(0, "all-white-rooftop-party", "All-White Rooftop Party", "c-nights",
+        "Date: Saturday 13 March 2027\nTime: 7pm till late\nVenue: Sky Lounge, Eko Hotel, Victoria Island, Lagos\nDress code: All white\n\nA live band, a DJ until late and the best view of the Lagos skyline. Your ticket includes a welcome cocktail.",
+        "photo-1492684223066-81342ee5ff30", [["Regular", 15000, null], ["VIP (table access)", 45000, 4], ["Table for 6", 250000, 0]]),
+      event(1, "lagos-jazz-and-wine", "Jazz & Wine Evening", "c-nights",
+        "Date: Friday 9 April 2027\nTime: 6:30pm\nVenue: The Garden, Ikoyi, Lagos\n\nAn intimate evening of live jazz, small plates and a curated wine list.",
+        "photo-1510076857177-7470076d4098", [["Early bird", 20000, null], ["Standard", 25000, null]]),
+      event(2, "women-in-business-brunch", "Women in Business Brunch", "c-talks",
+        "Date: Sunday 2 May 2027\nTime: 11am to 3pm\nVenue: Oriental Hotel, Lekki, Lagos\n\nThree founders on growing a business in Nigeria, followed by brunch and networking.",
+        "photo-1540575467063-178a50c2df87", [["Brunch ticket", 35000, null]]),
+    ],
+  };
+}
+
 /**
  * Per-template sample catalogues for `/dev/templates/<key>/shop/...` previews. Shop templates
- * (t7 Tavola, t13 Mode, t14 Cartly) register a builder here; anything else gets the empty default.
+ * (t7 Tavola, t11 Soirée, t13 Mode, t14 Cartly) register a builder here; anything else gets the empty default.
  */
 export const SHOP_SAMPLES: Record<string, (() => ShopData) | undefined> = {
   t7: restaurantShop,
+  t11: eventsShop,
   t13: fashionShop,
   t14: storeShop,
 };

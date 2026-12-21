@@ -33,6 +33,8 @@ export type WhatsAppOrderInput = {
   customer?: WhatsAppOrderDetails | null;
   /** Order reference when the bag was registered, so the seller can find it under Orders. */
   reference?: string | null;
+  /** Event tickets: collected at the door, so the message says so instead of "Pickup". */
+  tickets?: boolean;
 };
 
 /** Long bags are summarised so the wa.me link stays well inside browser/WhatsApp URL limits. */
@@ -65,7 +67,7 @@ export function buildWhatsAppOrderMessage(input: WhatsAppOrderInput): string {
 
   lines.push("", `Subtotal: ${formatNaira(input.subtotalKobo)}`);
   if (input.deliveryMethod === "pickup") {
-    lines.push("Pickup: Free");
+    lines.push(input.tickets ? "Entry: show the reference at the door" : "Pickup: Free");
     lines.push(`Total: ${formatNaira(input.subtotalKobo)}`);
   } else if (input.deliveryMethod === "agree") {
     lines.push("Delivery or pickup: to be agreed");

@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PricedProduct, PricedVariant } from "./pricing";
 import { parseCheckoutMode, type CheckoutMode } from "./checkoutMode";
 import { configuredDeliveryZones, type DeliveryZone } from "./deliveryZones";
+import { ticketCheckoutSettings } from "./tickets";
 
 export type CheckoutSite = { id: string; slug: string };
 export type CheckoutSettings = {
@@ -26,7 +27,7 @@ export async function loadCheckoutContext(
 ): Promise<{ site: CheckoutSite; settings: CheckoutSettings } | null> {
   const { data: site, error } = await db
     .from("sites")
-    .select("id, slug, status")
+    .select("id, slug, status, template_key")
     .eq("id", siteId)
     .maybeSingle();
   if (error) throw new Error("Could not load site");
@@ -51,13 +52,14 @@ export async function loadCheckoutContext(
 
   return {
     site: { id: site.id as string, slug: site.slug as string },
-    settings: {
+    // Ticket templates: every order is collected at the door, so pickup is always on and delivery is free.
+    settings: ticketCheckoutSettings(site.template_key as string | null, {
       delivery_fee_kobo: num(s.delivery_fee_kobo) ?? 0,
       delivery_zones: configuredDeliveryZones(s.delivery_zones),
       pickup_enabled: s.pickup_enabled === true,
       platform_fee_bps: num(s.platform_fee_bps) ?? 0,
       checkout_mode: parseCheckoutMode(s.checkout_mode),
-    },
+    }),
   };
 }
 

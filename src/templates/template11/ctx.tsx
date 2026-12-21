@@ -3,6 +3,8 @@
 import { createContext, useContext } from "react";
 
 import type { PageData } from "@/lib/pageSchema";
+import type { useCart } from "@/lib/shop/useCart";
+import type { ShopData, ShopView } from "@/lib/shop/types";
 import type { NavPage, TemplateProps } from "@/templates/registry";
 import type { ColorMode } from "@/templates/shared/colorMode";
 
@@ -20,11 +22,28 @@ export type T11Ctx = {
   /** Whether the current page has its own enquiry form to jump to. */
   pageHasForm: boolean;
   profile: TemplateProps["profile"];
-  pageKind: "home" | "about" | "contact" | "extra";
+  pageKind: "home" | "about" | "contact" | "extra" | "tickets";
   pageLabel: string;
   mode: ColorMode;
   toggleMode: () => void;
+  /** Ticket sales data when the shop is live. Without it (or without tickets) the ticket UI is hidden. */
+  shop: ShopData | null;
+  siteId: string;
+  cart: ReturnType<typeof useCart>;
+  cartOpen: boolean;
+  openCart: () => void;
+  closeCart: () => void;
+  /** Politely announces a message to screen readers (e.g. "Added to your tickets"). */
+  announce: (message: string) => void;
+  /** Which ticket view is showing, or null on ordinary pages. */
+  shopViewKind: ShopView["kind"] | null;
 };
+
+/** The tickets page (the shop route). */
+export const ticketsHref = (baseUrl: string) => `${baseUrl}/shop`;
+
+/** Whether there is anything on sale to show ticket links for. */
+export const hasTickets = (ctx: Pick<T11Ctx, "shop">) => (ctx.shop?.products.length ?? 0) > 0;
 
 const Ctx = createContext<T11Ctx | null>(null);
 

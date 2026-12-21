@@ -8,13 +8,16 @@ import { useInlineEditor } from "@/components/inline-editor/InlineEditorContext"
 import type { PageKey } from "@/lib/pageSchema";
 import { ModeToggle } from "@/templates/shared/colorMode";
 import { buildTelLink, navPageHref } from "@/templates/shared/links";
-import { planHref, useT11 } from "../ctx";
-import { Confetti, IconArrow, IconClose, IconMenu, IconPhone, IconSparkle, Mesh } from "../icons";
+import { hasTickets, planHref, ticketsHref, useT11 } from "../ctx";
+import { Confetti, IconArrow, IconClose, IconMenu, IconPhone, IconSparkle, IconTicket, Mesh } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
 
 type NavItem = { id: string; href: string; label: string; active: boolean; coreKey?: PageKey };
 
-/** Floating pill header: gradient sparkle mark, pill nav, mode toggle and a "Plan your event" button. */
+/**
+ * Floating pill header: gradient sparkle mark, pill nav, mode toggle and a "Plan your event" button.
+ * When tickets are on sale it adds a "Tickets" link, and a ticket bag button once the bag has tickets.
+ */
 export default function T11Header({
   logoUrl,
   currentPage,
@@ -26,7 +29,9 @@ export default function T11Header({
 }) {
   const fit = useFitsIndustry();
   const ctx = useT11();
-  const { baseUrl, navPages, profile, hours, mode, toggleMode } = ctx;
+  const { baseUrl, navPages, profile, hours, mode, toggleMode, pageKind, cart, openCart } = ctx;
+  const selling = hasTickets(ctx);
+  const bagCount = selling && cart.ready ? cart.count : 0;
   const editor = useInlineEditor();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -59,6 +64,7 @@ export default function T11Header({
 
   const items: NavItem[] = [
     { id: "home", coreKey: "home", href: `${baseUrl}/`, label: navLabels.home || "Home", active: currentPage === "home" },
+    ...(selling ? [{ id: "tickets", href: ticketsHref(baseUrl), label: "Tickets", active: pageKind === "tickets" }] : []),
     ...navPages.map((p) => ({ id: `p-${p.key}`, href: navPageHref(baseUrl, p), label: p.label, active: currentExtraKey === p.key })),
     { id: "about", coreKey: "about", href: `${baseUrl}/about`, label: navLabels.about || "About", active: currentPage === "about" },
     { id: "contact", coreKey: "contact", href: `${baseUrl}/contact`, label: navLabels.contact || "Contact", active: currentPage === "contact" },
@@ -110,6 +116,14 @@ export default function T11Header({
 
             <div className="t11-header-end">
               <ModeToggle mode={mode} onToggle={toggleMode} className="t11-icon-btn" />
+              {bagCount > 0 ? (
+                <button type="button" className="t11-icon-btn t11-tk-bagbtn" onClick={openCart} aria-haspopup="dialog" aria-label={`Your tickets (${bagCount})`}>
+                  <IconTicket size={19} />
+                  <span className="t11-tk-badge" aria-hidden="true">
+                    {bagCount > 99 ? "99+" : bagCount}
+                  </span>
+                </button>
+              ) : null}
               <a href={planHref(ctx)} className="t11-btn t11-btn-sm t11-hide-sm">
                 {fit ? "Plan your event" : "Get in touch"}
               </a>

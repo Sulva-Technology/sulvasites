@@ -11,6 +11,11 @@ export type TemplateMeta = {
    * available, but the AI still treats the business as a regular one when picking a template.
    */
   ordering?: boolean;
+  /**
+   * Sells event tickets through the shop engine: products are events, variants are ticket tiers and
+   * stock is capacity. Every order is "collect at the door": no delivery address or delivery fee.
+   */
+  tickets?: boolean;
   /** A blog-first template: its home page leads with the latest posts (every template can have a blog). */
   blogFirst?: boolean;
 };
@@ -26,7 +31,7 @@ export const TEMPLATE_META: TemplateMeta[] = [
   { key: "t8", name: "Vital", category: "Clinic & health", description: "Clinics, dentists, pharmacies and wellness practices." },
   { key: "t9", name: "Pulse", category: "Fitness", description: "Gyms, personal trainers, yoga and dance studios." },
   { key: "t10", name: "Campus", category: "Education", description: "Schools, tutors, academies and training centres." },
-  { key: "t11", name: "Soirée", category: "Events", description: "Event planners, venues, caterers and celebrations." },
+  { key: "t11", name: "Soirée", category: "Events", description: "Event planners, venues, caterers and celebrations, with ticket sales: ticket tiers, capacity, Paystack checkout and a reference to show at the door.", ordering: true, tickets: true },
   { key: "t12", name: "Forge", category: "Trades & construction", description: "Builders, renovators, electricians, plumbers and home services." },
   { key: "t13", name: "Mode", category: "Fashion shop", description: "Fashion and clothing brands: a cinematic dark storefront with serif headlines, a lookbook feed, cart and Paystack checkout. Dark + light modes.", shop: true },
   { key: "t14", name: "Cartly", category: "General store", description: "Online stores and retailers: a quiet, product-first storefront with rounded cards, a product configurator, search, cart and Paystack checkout. Light + dark modes.", shop: true },
@@ -43,6 +48,11 @@ export function templateLabel(key: string) {
 /** True for templates that can run the shop engine: e-commerce (`shop: true`) or online ordering (`ordering: true`). */
 export function templateSupportsShop(key: string) {
   return TEMPLATE_META.some((t) => t.key === key && (t.shop === true || t.ordering === true));
+}
+
+/** True for templates that sell event tickets (orders are collected at the door, never delivered). */
+export function templateSellsTickets(key: string) {
+  return TEMPLATE_META.some((t) => t.key === key && t.tickets === true);
 }
 
 /** True for templates whose home page shows the latest blog posts. */
