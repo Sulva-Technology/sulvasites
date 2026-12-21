@@ -8,7 +8,7 @@ import { daysLeft, isLive } from "@/lib/billing/subscriptionState";
 import { billingContactFor, loadSubscription } from "@/lib/billing/subscriptions.server";
 import { settleFirstCharge } from "@/lib/billing/webhook.server";
 import { parseBillingEvent } from "@/lib/billing/webhookEvents";
-import { intervalPrice, isPromoActive, offeredPlans, parsePlanId, planId, type OfferedPlan } from "@/lib/marketing/pricing";
+import { offeredPlans, priceBookFor, type OfferedPlan } from "@/lib/marketing/pricing";
 import { supabaseService } from "@/lib/supabase/admin.server";
 import { rateLimit } from "@/lib/supabase/requireAdmin.server";
 import { requireSiteRole } from "@/lib/supabase/requireSiteRole.server";
@@ -24,18 +24,11 @@ const HISTORY_PAGE_SIZE = 20;
 const DOMAIN_RE = /^[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
 /**
- * The prices checkout will charge: launch pricing while the promo runs, and for sites already on a
- * launch plan even after it ends (their launch price is kept).
+ * The prices checkout will charge (the same rule as startPlanCheckout): founding prices while the promo
+ * runs, and for sites already on a founding or launch plan, their own prices for life.
  */
 function plansFor(now: Date, currentPlanId: string | null | undefined, currentTier: string | null | undefined): OfferedPlan[] {
-  const plans = offeredPlans(now, currentTier);
-  if (isPromoActive(now) || !parsePlanId(currentPlanId)?.launch) return plans;
-  return plans.map((p) => ({
-    ...p,
-    id: planId(p.tier, p.interval, true),
-    launch: true,
-    price: intervalPrice(p.tier, p.interval, true),
-  }));
+  return offeredPlans(now, currentTier, priceBookFor(currentPlanId, now));
 }
 
 export async function GET(req: Request, ctx: Ctx) {

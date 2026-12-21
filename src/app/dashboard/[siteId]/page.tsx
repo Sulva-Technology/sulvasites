@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 
 import { useSite } from "@/components/dashboard/SiteShell";
+import UpgradeNudge from "@/components/dashboard/UpgradeNudge";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
 
 type PageStatus = { key: string; status: string; extra: boolean };
 
 export default function DashboardOverviewPage() {
-  const { siteId, site } = useSite();
+  const { siteId, site, role } = useSite();
   const platformDomain = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site")
     .trim()
     .toLowerCase();
@@ -58,6 +59,7 @@ export default function DashboardOverviewPage() {
         >
           {liveUrl}
         </a>
+        {role !== "staff" ? <div className="mt-3"><UpgradeNudge siteId={siteId} reason="domain" /></div> : null}
       </section>
 
       <section className="rounded-3xl bg-white p-5 shadow-[0_1px_0_rgba(10,15,31,.04),0_12px_40px_-20px_rgba(10,63,196,.25)] ring-1 ring-koi-ink/5">

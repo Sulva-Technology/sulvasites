@@ -4,41 +4,66 @@ export type Tier = "starter" | "business" | "commerce";
 export type Interval = "monthly" | "annually";
 
 export const TIERS: readonly Tier[] = ["starter", "business", "commerce"];
-/**
- * Plans new customers can pick. Starter is paused for now: it stays a valid tier so existing Starter
- * sites keep their plan and can still renew on it.
- */
-export const OFFERED_TIERS: readonly Tier[] = ["business", "commerce"];
+/** Plans new customers can pick. */
+export const OFFERED_TIERS: readonly Tier[] = ["starter", "business", "commerce"];
 export const INTERVALS: readonly Interval[] = ["monthly", "annually"];
 export const TRIAL_DAYS = 7;
 
-/** Launch pricing ends at the end of this day, Lagos time (launch date + 6 months). */
+/** Founding pricing ends at the end of this day, Lagos time (launch date + 6 months). */
 export const PROMO_ENDS_AT = "2027-04-08T23:59:59+01:00";
 
-export type PlanInfo = { name: string; blurb: string; standardMonthly: number; standardSetup: number };
+/**
+ * Price books. Version 2 (December 2026) is what new customers get. Version 1 is the launch pricing
+ * before it: everyone who subscribed on a v1 launch plan keeps it for life, so its prices never change.
+ * Each version has its own plan ids and Paystack plans; existing billing_plans rows are never edited.
+ */
+export type PriceVersion = 1 | 2;
+export const PRICE_VERSION: PriceVersion = 2;
+
+export type PlanInfo = {
+  name: string;
+  blurb: string;
+  /** Who the plan is for, in the owner's words. */
+  forWho: string;
+  /** Founding price: paid while the promo runs, kept for life. */
+  foundingMonthly: number;
+  /** The real price after the promo. */
+  standardMonthly: number;
+  /** Done-for-you setup at founding price; double after the promo. */
+  foundingSetup: number;
+};
 
 export const PLAN_INFO: Record<Tier, PlanInfo> = {
   starter: {
     name: "Starter",
     blurb: "A beautiful site with pages, a blog and a contact inbox.",
-    standardMonthly: 10_000,
-    standardSetup: 150_000,
+    forWho: "For a business that just needs to be found online.",
+    foundingMonthly: 3_500,
+    standardMonthly: 5_000,
+    foundingSetup: 25_000,
   },
   business: {
     name: "Business",
     blurb: "Your own domain, the owner dashboard and Ask AI.",
-    standardMonthly: 20_000,
-    standardSetup: 300_000,
+    forWho: "For a business that wants to look established.",
+    foundingMonthly: 7_500,
+    standardMonthly: 10_000,
+    foundingSetup: 50_000,
   },
   commerce: {
     name: "Commerce",
     blurb: "Sell online with Paystack card and WhatsApp checkout.",
-    standardMonthly: 35_000,
-    standardSetup: 450_000,
+    forWho: "For a business that sells online.",
+    foundingMonthly: 12_500,
+    standardMonthly: 18_000,
+    foundingSetup: 75_000,
   },
 };
 
-/** We buy and manage the domain. Cost-based, never discounted. */
+/** Version 1 standard prices; its launch price was a third of these, rounded up to ₦500. */
+const V1_STANDARD: Record<Tier, number> = { starter: 10_000, business: 20_000, commerce: 35_000 };
+
+/** We buy and manage the domain. Cost-based, never discounted (see docs/pricing-economics.md). */
 export const DOMAIN_ADDONS = [
   { tld: ".com", yearly: 25_000 },
   { tld: ".com.ng", yearly: 15_000 },
@@ -60,59 +85,84 @@ export function isPromoActive(now: Date = new Date()): boolean {
   return now.getTime() <= Date.parse(PROMO_ENDS_AT);
 }
 
-/** A third of the standard price, rounded up to the nearest ₦500. */
+/** Version 1 launch price: a third of its standard price, rounded up to the nearest ₦500. */
 export function launchMonthly(standardMonthly: number): number {
   return Math.ceil(standardMonthly / 3 / 500) * 500;
 }
 
-export function monthlyPrice(tier: Tier, launch: boolean): number {
-  const std = PLAN_INFO[tier].standardMonthly;
-  return launch ? launchMonthly(std) : std;
+/** Monthly price. `launch` means the founding price (v2) or the launch price (v1). */
+export function monthlyPrice(tier: Tier, launch: boolean, version: PriceVersion = PRICE_VERSION): number {
+  if (version === 1) return launch ? launchMonthly(V1_STANDARD[tier]) : V1_STANDARD[tier];
+  return launch ? PLAN_INFO[tier].foundingMonthly : PLAN_INFO[tier].standardMonthly;
 }
 
 /** Annual = 10 × monthly (two months free). */
-export function intervalPrice(tier: Tier, interval: Interval, launch: boolean): number {
-  const m = monthlyPrice(tier, launch);
+export function intervalPrice(tier: Tier, interval: Interval, launch: boolean, version: PriceVersion = PRICE_VERSION): number {
+  const m = monthlyPrice(tier, launch, version);
   return interval === "annually" ? m * 10 : m;
 }
 
-/** One-time setup fee, done-for-you only. */
+/** One-time setup fee, done-for-you only: founding price during the promo, double after. */
 export function setupFee(tier: Tier, launch: boolean): number {
-  const std = PLAN_INFO[tier].standardSetup;
-  return launch ? Math.round(std / 3) : std;
+  const founding = PLAN_INFO[tier].foundingSetup;
+  return launch ? founding : founding * 2;
 }
 
-export function planId(tier: Tier, interval: Interval, launch: boolean): string {
-  return `${tier}-${interval}-${launch ? "launch" : "standard"}`;
+/** v1: "business-monthly-launch" / "business-monthly-standard". v2: "business-monthly-founding-v2" / "business-monthly-standard-v2". */
+export function planId(tier: Tier, interval: Interval, launch: boolean, version: PriceVersion = PRICE_VERSION): string {
+  if (version === 1) return `${tier}-${interval}-${launch ? "launch" : "standard"}`;
+  return `${tier}-${interval}-${launch ? "founding" : "standard"}-v${version}`;
 }
 
-export function parsePlanId(id: unknown): { tier: Tier; interval: Interval; launch: boolean } | null {
+export type ParsedPlanId = { tier: Tier; interval: Interval; launch: boolean; version: PriceVersion };
+
+export function parsePlanId(id: unknown): ParsedPlanId | null {
   if (typeof id !== "string") return null;
   const parts = id.split("-");
-  if (parts.length !== 3) return null;
-  const [tier, interval, kind] = parts;
-  if (!isTier(tier) || !isInterval(interval) || (kind !== "launch" && kind !== "standard")) return null;
-  return { tier, interval, launch: kind === "launch" };
+  if (parts.length === 3) {
+    const [tier, interval, kind] = parts;
+    if (!isTier(tier) || !isInterval(interval) || (kind !== "launch" && kind !== "standard")) return null;
+    return { tier, interval, launch: kind === "launch", version: 1 };
+  }
+  if (parts.length === 4) {
+    const [tier, interval, kind, v] = parts;
+    if (!isTier(tier) || !isInterval(interval) || (kind !== "founding" && kind !== "standard") || v !== "v2") return null;
+    return { tier, interval, launch: kind === "founding", version: 2 };
+  }
+  return null;
+}
+
+export type PriceBook = { launch: boolean; version: PriceVersion };
+
+/**
+ * Which prices a site's checkout uses. Founding (v2) and launch (v1) subscribers keep their prices for
+ * life, on any tier they move to; everyone else gets today's offer.
+ */
+export function priceBookFor(currentPlanId: string | null | undefined, now: Date = new Date()): PriceBook {
+  const current = parsePlanId(currentPlanId);
+  if (current?.launch) return { launch: true, version: current.version };
+  return { launch: isPromoActive(now), version: PRICE_VERSION };
 }
 
 export type OfferedPlan = { id: string; tier: Tier; interval: Interval; launch: boolean; price: number; standardPrice: number };
 
 /**
- * The plans a new subscription can pick right now (launch prices while the promo runs). `keep` adds a
- * site's current tier when it is no longer offered, so a Starter site can still renew on Starter.
+ * The plans a subscription can pick (founding prices while the promo runs). `book` gives a site its
+ * kept prices (see priceBookFor). The struck-through `standardPrice` is always today's real price.
+ * `keep` adds a site's current tier if it is ever no longer offered.
  */
-export function offeredPlans(now: Date = new Date(), keep?: string | null): OfferedPlan[] {
-  const launch = isPromoActive(now);
+export function offeredPlans(now: Date = new Date(), keep?: string | null, book?: PriceBook): OfferedPlan[] {
+  const b = book ?? { launch: isPromoActive(now), version: PRICE_VERSION };
   const out: OfferedPlan[] = [];
   const tiers = TIERS.filter((t) => isOfferedTier(t) || t === keep);
   for (const tier of tiers) {
     for (const interval of INTERVALS) {
       out.push({
-        id: planId(tier, interval, launch),
+        id: planId(tier, interval, b.launch, b.version),
         tier,
         interval,
-        launch,
-        price: intervalPrice(tier, interval, launch),
+        launch: b.launch,
+        price: intervalPrice(tier, interval, b.launch, b.version),
         standardPrice: intervalPrice(tier, interval, false),
       });
     }

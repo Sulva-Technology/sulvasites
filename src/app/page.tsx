@@ -87,7 +87,7 @@ export default function HomePage() {
 
       <section className="mx-auto max-w-6xl px-4 pt-24">
         <h2 className="text-2xl font-semibold sm:text-3xl">Simple monthly pricing</h2>
-        <div className="mt-8 grid gap-4 sm:grid-cols-2">
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
           {OFFERED_TIERS.map((tier) => {
             const p = plans.find((x) => x.tier === tier)!;
             return (
@@ -96,7 +96,7 @@ export default function HomePage() {
                 <p className="mt-3 text-3xl font-semibold">
                   {formatNaira(p.price)}<span className="text-base font-normal text-koi-ink/60">/mo</span>
                 </p>
-                {p.launch ? <p className="text-sm text-koi-ink/50 line-through">{formatNaira(p.standardPrice)}/mo</p> : null}
+                {p.launch ? <p className="text-sm text-koi-ink/50"><s>{formatNaira(p.standardPrice)}/mo</s> · Founding price, yours for life</p> : null}
                 <p className="mt-3 text-sm text-koi-ink/70">{PLAN_INFO[tier].blurb}</p>
               </div>
             );

@@ -40,10 +40,10 @@ export default function PricingTable({ plans, launch, endLabel }: { plans: Offer
       <p className="mt-4 text-center text-sm text-koi-ink/70">
         {path === "diy"
           ? `${TRIAL_DAYS} days free, no card. No setup fee.`
-          : "We design, write and launch it for you. One-time setup fee, then the same plan price."}
+          : "Optional: we design, write and launch it for you for a one-time setup fee, then the same plan price."}
       </p>
 
-      <div className="mt-10 grid gap-4 md:grid-cols-2">
+      <div className="mt-10 grid gap-4 md:grid-cols-3">
         {OFFERED_TIERS.map((tier) => {
           const p = plans.find((x) => x.tier === tier && x.interval === period)!;
           const featured = tier === "business";
@@ -59,15 +59,16 @@ export default function PricingTable({ plans, launch, endLabel }: { plans: Offer
                 <span className="absolute -top-3 left-6 rounded-full bg-koi-deep px-3 py-1 text-xs font-medium text-white">Most popular</span>
               ) : null}
               <p className="text-lg font-semibold">{PLAN_INFO[tier].name}</p>
+              <p className="mt-1 text-sm text-koi-ink/70">{PLAN_INFO[tier].forWho}</p>
               <p className="mt-1 text-sm text-koi-ink/70">{PLAN_INFO[tier].blurb}</p>
               <p className="mt-5 text-4xl font-semibold">
                 {formatNaira(p.price)}<span className="text-base font-normal text-koi-ink/60">{per}</span>
               </p>
-              {launch ? <p className="text-sm text-koi-ink/50"><s>{formatNaira(p.standardPrice)}{per}</s> · launch price for life</p> : null}
+              {launch ? <p className="text-sm text-koi-ink/50"><s>{formatNaira(p.standardPrice)}{per}</s> · Founding price, yours for life</p> : null}
               {path === "dfy" ? (
                 <p className="mt-2 text-sm">
-                  + {formatNaira(setupFee(tier, launch))} one-time setup
-                  {launch ? <span className="text-koi-ink/50"> (<s>{formatNaira(setupFee(tier, false))}</s>)</span> : null}
+                  + {formatNaira(setupFee(tier, launch))} one-time setup (optional)
+                  {launch ? <span className="text-koi-ink/50"> <s>{formatNaira(setupFee(tier, false))}</s></span> : null}
                 </p>
               ) : null}
               <Link
@@ -80,7 +81,7 @@ export default function PricingTable({ plans, launch, endLabel }: { plans: Offer
           );
         })}
       </div>
-      {launch ? <p className="mt-4 text-center text-sm text-koi-ink/60">Launch pricing ends {endLabel}. Subscribe before then and keep your price.</p> : null}
+      {launch ? <p className="mt-4 text-center text-sm text-koi-ink/60">Founding prices end {endLabel}. Subscribe before then and your price is yours for life.</p> : null}
 
       <div className="mt-16 overflow-x-auto rounded-3xl bg-white ring-1 ring-koi-ink/5">
         <table className="w-full min-w-[560px] text-sm">

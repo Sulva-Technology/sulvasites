@@ -15,6 +15,7 @@ import { MAX_MESSAGE_CHARS, profileFieldLabel, type AssistantAction } from "@/li
 import { sanitizePostHtml } from "@/lib/blog/sanitize";
 import { defaultSection } from "@/lib/pageSchema";
 import { ensureSession } from "@/lib/supabase/browser";
+import UpgradeNudge from "@/components/dashboard/UpgradeNudge";
 import { SECTION_LABELS, describeSections } from "@/templates/pagePresets";
 
 type ApplyState =
@@ -826,9 +827,12 @@ export default function SiteAssistantPanel({
 
       <form onSubmit={onSubmit} className="border-t border-koi-ink/5 p-3">
         {outOfRequests ? (
-          <p className="mb-2 text-xs text-amber-700">
-            You&apos;ve used this month&apos;s AI requests. They reset on the 1st.
-          </p>
+          <>
+            <p className="mb-2 text-xs text-amber-700">
+              You&apos;ve used this month&apos;s AI requests. They reset on the 1st.
+            </p>
+            {editorBase.startsWith("/dashboard/") ? <div className="mb-2"><UpgradeNudge siteId={siteId} reason="ai" /></div> : null}
+          </>
         ) : null}
         {attached.length > 0 ? (
           <div className="mb-2 flex flex-wrap gap-3">

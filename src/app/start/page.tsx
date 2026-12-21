@@ -23,7 +23,7 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
           {HOW_IT_WORKS.dfy.map((s, i) => <li key={s}><span className="font-medium text-koi-deep">{i + 1}.</span> {s}</li>)}
         </ol>
         <p className="mt-4 text-sm text-koi-ink/60">
-          One-time setup from {formatNaira(setupFee(OFFERED_TIERS[0]!, launch))}, then your monthly plan.
+          Optional one-time setup from {formatNaira(setupFee(OFFERED_TIERS[0]!, launch))}{launch ? " at founding price" : ""}, then your monthly plan. Prefer to do it yourself? That has no setup fee.
         </p>
         <div className="mt-10">
           <LeadForm template={template} plan={isOfferedTier(plan) ? plan : undefined} />

@@ -10,6 +10,7 @@ import { loadBlog, loadShop, loadSnapshot } from "@/lib/ai/assistantContext.serv
 import { finishAssistantTurn, releaseAssistantTurn, reserveAssistantTurn } from "@/lib/ai/assistantQuota.server";
 import { monthlyLimitFor, usageFeatureFor } from "@/lib/ai/siteAssistant";
 import { effectiveAiLimit } from "@/lib/billing/planFeatures";
+import { upgradeNudge } from "@/lib/billing/upgradeNudge";
 import { loadSubscription } from "@/lib/billing/subscriptions.server";
 import { checkWindow, type Bucket } from "@/lib/shop/rateWindow";
 
@@ -46,10 +47,14 @@ export function editDeps(db: SupabaseClient, cfg: WaConfig): EditDeps {
 
     async quota(siteId, userId) {
       try {
-        const limit = effectiveAiLimit("owner", await loadSubscription(db, siteId, { requireReadable: true }), monthlyLimitFor("owner", process.env));
+        const sub = await loadSubscription(db, siteId, { requireReadable: true });
+        const limit = effectiveAiLimit("owner", sub, monthlyLimitFor("owner", process.env));
         const reserved = await reserveAssistantTurn(db, siteId, userId, limit);
         if (reserved.id !== null) return { ok: true, reservation: reserved.id };
-        if (reserved.reason === "edits") return { ok: false, message: `You've used all your AI edits this month. Upgrade at ${platformOrigin()}/dashboard/${siteId}/billing or wait for the reset on the 1st.` };
+        if (reserved.reason === "edits") {
+          const nudge = upgradeNudge(sub, "ai");
+          return { ok: false, message: `You've used all your AI edits this month. ${nudge ? `${nudge} Upgrade at ${platformOrigin()}/dashboard/${siteId}/billing or wait` : "Wait"} for the reset on the 1st.` };
+        }
         if (reserved.reason === "chat") return { ok: false, message: "You've reached this month's limit for AI chat. It resets on the 1st." };
         return { ok: false, message: "Another AI request is using the remaining allowance. Try again shortly." };
       } catch {

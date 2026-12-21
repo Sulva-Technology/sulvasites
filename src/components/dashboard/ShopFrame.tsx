@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
 import { useSite } from "@/components/dashboard/SiteShell";
+import UpgradeNudge from "@/components/dashboard/UpgradeNudge";
 import type { ShopAdminProps } from "@/components/shop-admin/common";
 import { templateSupportsShop } from "@/templates/meta";
 
@@ -35,5 +36,10 @@ export default function ShopFrame({
     );
   }
   if (redirect) return <div className="text-sm text-koi-ink/60">Loading…</div>;
-  return <>{render({ siteId, basePath: base, role })}</>;
+  return (
+    <>
+      {role !== "staff" ? <div className="mb-4"><UpgradeNudge siteId={siteId} reason="shop" /></div> : null}
+      {render({ siteId, basePath: base, role })}
+    </>
+  );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { apiFetch, cardCls, Notice } from "@/components/shop-admin/common";
+import { upgradeNudge } from "@/lib/billing/upgradeNudge";
 import { DOMAIN_ADDONS, PLAN_INFO, TIERS, formatNaira, type Interval, type OfferedPlan, type Tier } from "@/lib/marketing/pricing";
 
 /** Fired after every successful billing load so the trial banner can refetch. */
@@ -185,6 +186,9 @@ export default function BillingPanel({ siteId }: { siteId: string }) {
           <p className="mt-1 text-sm text-koi-ink/70">
             We buy and manage a domain for you: {DOMAIN_ADDONS.map((d) => `${d.tld} ${formatNaira(d.yearly)}/yr`).join(" · ")}. We&apos;ll confirm availability and send a payment link.
           </p>
+          {upgradeNudge(view.subscription, "domain") ? (
+            <p className="mt-2 rounded-2xl bg-koi-deep/5 px-4 py-2 text-sm">{upgradeNudge(view.subscription, "domain")} Pick it above to connect a domain to your site.</p>
+          ) : null}
           <div className="mt-3 flex flex-wrap gap-2">
             <input value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="yourbusiness.com.ng" aria-label="Domain name" className="min-w-0 flex-1 rounded-full px-4 py-2 text-sm ring-1 ring-koi-ink/15" />
             <button type="button" disabled={busy || !domain} onClick={() => action("domain")} className="rounded-full bg-koi-ink px-4 py-2 text-sm text-white disabled:opacity-50">Request</button>

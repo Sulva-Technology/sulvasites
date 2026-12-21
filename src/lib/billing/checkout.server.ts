@@ -6,7 +6,7 @@ import { platformOrigin } from "@/lib/billing/email.server";
 import { initializeCheckout } from "@/lib/billing/paystackBilling.server";
 import { newBillingReference } from "@/lib/billing/reference";
 import { loadSubscription } from "@/lib/billing/subscriptions.server";
-import { isOfferedTier, isPromoActive, parsePlanId, planId, type Interval, type Tier } from "@/lib/marketing/pricing";
+import { isOfferedTier, planId, priceBookFor, type Interval, type Tier } from "@/lib/marketing/pricing";
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; status: number; error: string };
 
@@ -17,12 +17,12 @@ export async function startPlanCheckout(
   const sub = await loadSubscription(db, i.siteId);
   if (!sub || sub.status === "manual") return { ok: false, status: 409, error: "This site is billed by Sulvatech directly." };
   if (sub.blocked) return { ok: false, status: 403, error: "This site is on hold. Please contact Sulvatech." };
-  // Paused plans (Starter) stay available only to sites already on them.
-  if (!isOfferedTier(i.tier) && i.tier !== sub.tier) return { ok: false, status: 400, error: "That plan isn't available. Pick Business or Commerce." };
+  // A plan no longer offered stays available only to sites already on it.
+  if (!isOfferedTier(i.tier) && i.tier !== sub.tier) return { ok: false, status: 400, error: "That plan isn't available. Please pick another plan." };
 
-  // Launch subscribers keep launch pricing for life, even after the promo ends.
-  const launch = isPromoActive() || (sub.plan_id ? parsePlanId(sub.plan_id)?.launch === true : false);
-  const id = planId(i.tier, i.interval, launch);
+  // Founding (and earlier launch) subscribers keep their prices for life, even after the promo ends.
+  const book = priceBookFor(sub.plan_id);
+  const id = planId(i.tier, i.interval, book.launch, book.version);
   const { data: plan } = await db.from("billing_plans").select("id, price_kobo, paystack_plan_code").eq("id", id).maybeSingle();
   if (!plan?.paystack_plan_code) return { ok: false, status: 503, error: "Plans are not set up yet. Please try again later." };
 

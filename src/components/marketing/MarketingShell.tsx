@@ -16,7 +16,7 @@ export default function MarketingShell({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-koi-paper font-sans text-koi-ink">
       {promo ? (
         <div className="bg-koi-ink px-4 py-2 text-center text-xs font-medium text-white sm:text-sm">
-          Launch pricing: every plan at a third of the price, kept for life. Ends {promoEndLabel()}.{" "}
+          Founding price, yours for life: subscribe before {promoEndLabel()} and your price never goes up.{" "}
           <Link href="/pricing" className="underline underline-offset-2">See prices</Link>
         </div>
       ) : null}

@@ -13,10 +13,14 @@ export type PlanFeatures = {
   waAlertsMonthly: number;
 };
 
+// aiMonthly and waAlertsMonthly are set so every tier keeps a 70% gross margin at its founding price,
+// billed monthly or yearly, when both are used in full (src/lib/billing/unitEconomics.ts,
+// docs/pricing-economics.md; tests/unitEconomics.test.mjs fails otherwise). WhatsApp messages cost about
+// ₦11 each and Ask AI edits about ₦27-35 (tokens plus WhatsApp replies), so raise them only with the economics.
 const FEATURES: Record<Tier, PlanFeatures> = {
-  starter: { badge: true, customDomain: false, businessData: false, insights: false, aiMonthly: 20, staffSeats: 0, shop: false, waAlertsMonthly: 50 },
-  business: { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 100, staffSeats: 2, shop: false, waAlertsMonthly: 300 },
-  commerce: { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 200, staffSeats: 5, shop: true, waAlertsMonthly: 1000 },
+  starter: { badge: true, customDomain: false, businessData: false, insights: false, aiMonthly: 15, staffSeats: 0, shop: false, waAlertsMonthly: 15 },
+  business: { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 25, staffSeats: 2, shop: false, waAlertsMonthly: 40 },
+  commerce: { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 40, staffSeats: 5, shop: true, waAlertsMonthly: 50 },
 };
 
 export function planFeatures(tier: Tier): PlanFeatures {

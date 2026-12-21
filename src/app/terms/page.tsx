@@ -33,7 +33,7 @@ export default function TermsPage() {
 
       <h2>3. Plans, prices and payment</h2>
       <ul>
-        <li>Plans and prices are shown on our <Link className="underline" href="/pricing">pricing page</Link> in naira. Launch pricing, where offered, is kept for as long as your subscription stays active.</li>
+        <li>Plans and prices are shown on our <Link className="underline" href="/pricing">pricing page</Link> in naira. Founding (and earlier launch) prices, where offered, are kept for as long as your subscription stays active.</li>
         <li>Payments are processed by Paystack. We do not store your card details.</li>
         <li>Plans renew automatically each period until you cancel. If a renewal fails, we will tell you and may pause the site until payment succeeds.</li>
         <li>Optional extras (such as a domain we buy and manage for you, or a done-for-you build) are priced separately and shown before you pay.</li>

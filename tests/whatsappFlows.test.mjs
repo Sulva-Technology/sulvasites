@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
+import { planFeatures } from "../src/lib/billing/planFeatures.ts";
+
 import { COPY, handleEvents, linkedReply, nextStatus } from "../src/lib/whatsapp/inbound.ts";
 import { hashCode } from "../src/lib/whatsapp/linkCodes.ts";
 import { CAP_NOTICE, sendInboxAlerts } from "../src/lib/whatsapp/sendAlerts.ts";
@@ -303,7 +305,7 @@ test("cap: at the limit nothing is sent, one notice only inside the 24h window",
   const { db, alertDeps } = world();
   db.members.push({ siteId: SITE, userId: "o1", role: "owner" });
   db.contacts.set("o1", { phone: "2341", optedOut: false });
-  for (let i = 0; i < 50; i++) db.out.push({ siteId: SITE, kind: "alert" });
+  for (let i = 0; i < planFeatures("starter").waAlertsMonthly; i++) db.out.push({ siteId: SITE, kind: "alert" });
   db.conversations.set("2341", new Date(NOW - 60_000).toISOString());
   let r = await sendInboxAlerts(inboxAlert(), alertDeps);
   assert.equal(r.capped, true);

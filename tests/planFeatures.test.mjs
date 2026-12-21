@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { COMPARE_ROWS, effectiveAiLimit, featuresForSite, planFeatures } from "../src/lib/billing/planFeatures.ts";
 
 test("tier features match the spec table", () => {
-  assert.deepEqual(planFeatures("starter"), { badge: true, customDomain: false, businessData: false, insights: false, aiMonthly: 20, staffSeats: 0, shop: false, waAlertsMonthly: 50 });
-  assert.deepEqual(planFeatures("business"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 100, staffSeats: 2, shop: false, waAlertsMonthly: 300 });
-  assert.deepEqual(planFeatures("commerce"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 200, staffSeats: 5, shop: true, waAlertsMonthly: 1000 });
+  assert.deepEqual(planFeatures("starter"), { badge: true, customDomain: false, businessData: false, insights: false, aiMonthly: 15, staffSeats: 0, shop: false, waAlertsMonthly: 15 });
+  assert.deepEqual(planFeatures("business"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 25, staffSeats: 2, shop: false, waAlertsMonthly: 40 });
+  assert.deepEqual(planFeatures("commerce"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 40, staffSeats: 5, shop: true, waAlertsMonthly: 50 });
 });
 
 test("manual, missing or unknown subscriptions have no plan limits", () => {
@@ -22,7 +22,7 @@ test("trial sites always show the badge", () => {
 
 test("AI limit: admins unlimited, plans use their allowance, otherwise the fallback", () => {
   assert.equal(effectiveAiLimit("admin", { status: "active", tier: "starter" }, null), null);
-  assert.equal(effectiveAiLimit("owner", { status: "active", tier: "business" }, 50), 100);
+  assert.equal(effectiveAiLimit("owner", { status: "active", tier: "business" }, 50), 25);
   assert.equal(effectiveAiLimit("owner", { status: "manual", tier: "starter" }, 50), 50);
   assert.equal(effectiveAiLimit("staff", null, 50), 50);
 });

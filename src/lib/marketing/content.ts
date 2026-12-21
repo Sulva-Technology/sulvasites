@@ -44,14 +44,14 @@ export const HOME_FAQ: Faq[] = [
   { q: "Do I need a card for the free trial?", a: `No. You get ${TRIAL_DAYS} days free with no card. Add one only when you decide to keep your site.` },
   { q: "Can I use my own domain?", a: `Yes, on Business and Commerce. Don't have one? We can buy and manage it for you: ${formatNaira(com.yearly)}/yr for .com, ${formatNaira(ng.yearly)}/yr for .com.ng.` },
   { q: "Can you build it for me?", a: "Yes. Choose “Have us build it”, send a short brief, and our team sets everything up." },
-  { q: "What happens to launch pricing?", a: `Subscribe before ${promoEndLabel()} and you keep the launch price for as long as you stay subscribed.` },
+  { q: "What is founding pricing?", a: `Founding price, yours for life: subscribe before ${promoEndLabel()} and you keep that price for as long as you stay subscribed, even when you change plans.` },
 ];
 
 export const PRICING_FAQ: Faq[] = [
   { q: "What happens when my trial ends?", a: `After ${TRIAL_DAYS} days your site pauses until you pick a plan. Nothing is deleted, and paying brings it back instantly.` },
   { q: "If I pay early, do I lose trial days?", a: "No. Unused trial days are added before your first paid month starts." },
   { q: "Can I cancel?", a: "Yes, any time from your dashboard. Your site stays live until the end of the period you paid for." },
-  { q: "Is the launch price really for life?", a: `Yes. Subscribe before ${promoEndLabel()} and your price doesn't go up while your subscription stays active.` },
-  { q: "Why is there a setup fee for done-for-you?", a: "It covers our team writing your content, preparing photos and setting everything up. Doing it yourself has no setup fee." },
+  { q: "Is the founding price really for life?", a: `Yes. Subscribe before ${promoEndLabel()} and your price doesn't go up while your subscription stays active. After that date new customers pay the standard price shown crossed out.` },
+  { q: "Do I have to pay a setup fee?", a: "No. The setup fee is optional and only for done-for-you, where our team writes your content, prepares photos and sets everything up. Doing it yourself has no setup fee." },
   { q: "How does the domain add-on work?", a: `We buy the domain in your business name, connect it and renew it every year: ${formatNaira(com.yearly)}/yr for .com, ${formatNaira(ng.yearly)}/yr for .com.ng.` },
 ];

@@ -108,9 +108,9 @@ test("link codes: six digits, peppered hash, deep link, command parse", () => {
 });
 
 test("alert cap follows the plan; unlimited sites have none", () => {
-  assert.equal(alertCapFor({ status: "active", tier: "starter" }), 50);
-  assert.equal(alertCapFor({ status: "trialing", tier: "business" }), 300);
-  assert.equal(alertCapFor({ status: "active", tier: "commerce" }), 1000);
+  assert.equal(alertCapFor({ status: "active", tier: "starter" }), 15);
+  assert.equal(alertCapFor({ status: "trialing", tier: "business" }), 40);
+  assert.equal(alertCapFor({ status: "active", tier: "commerce" }), 50);
   assert.equal(alertCapFor({ status: "manual", tier: "starter" }), null);
   assert.equal(alertCapFor(null), null);
 });

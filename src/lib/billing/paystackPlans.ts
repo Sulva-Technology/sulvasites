@@ -1,6 +1,7 @@
-// The 12 Paystack plans (3 tiers × 2 intervals × launch/standard) from the pricing config.
+// The 12 Paystack plans of the current price book (3 tiers × 2 intervals × founding/standard).
+// Earlier price books keep their own Paystack plans and billing_plans rows, which this never touches.
 // Shared by the admin "Set up plans" button and scripts/paystack-plans.mjs. Relative imports only.
-import { INTERVALS, PLAN_INFO, TIERS, intervalPrice, planId, type Interval, type Tier } from "../marketing/pricing.ts";
+import { INTERVALS, PLAN_INFO, PRICE_VERSION, TIERS, intervalPrice, planId, type Interval, type Tier } from "../marketing/pricing.ts";
 
 export type PlanRow = { id: string; tier: Tier; interval: Interval; price_kobo: number; launch: boolean; paystack_plan_code: string; active: boolean };
 export type ExpectedPlan = Omit<PlanRow, "paystack_plan_code" | "active"> & { name: string };
@@ -11,12 +12,13 @@ export function expectedPlans(): ExpectedPlan[] {
     for (const interval of INTERVALS) {
       for (const launch of [true, false]) {
         out.push({
-          id: planId(tier, interval, launch),
+          id: planId(tier, interval, launch, PRICE_VERSION),
           tier,
           interval,
           launch,
-          price_kobo: intervalPrice(tier, interval, launch) * 100,
-          name: `Sulva Sites ${PLAN_INFO[tier].name} ${interval}${launch ? " (launch)" : ""}`,
+          price_kobo: intervalPrice(tier, interval, launch, PRICE_VERSION) * 100,
+          // New names: Paystack plans are matched by name, and v1 plans keep theirs and their amounts.
+          name: `Sulva Sites ${PLAN_INFO[tier].name} ${interval} v${PRICE_VERSION}${launch ? " (founding)" : ""}`,
         });
       }
     }
