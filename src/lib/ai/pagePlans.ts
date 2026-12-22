@@ -32,7 +32,7 @@ const CORE: Array<Omit<PageJob, "kind" | "heroHref">> = [
     key: "about",
     label: "About",
     sections: ["hero", "richtext", "values", "gallery", "contact_card"],
-    purpose: "The about page: who the business is, what it does for customers and how it works. Use only the stated facts; no history or numbers that were not given.",
+    purpose: "The about page: who the business is, what it does for customers and how it works. Use only the stated facts; no history or numbers that were not given. When the facts include the owner's Story, the text section tells that story first, in clear simple English.",
   },
   {
     key: "contact",

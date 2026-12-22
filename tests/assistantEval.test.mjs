@@ -11,6 +11,12 @@ const faq = (items) => ({ type: "faq", title: "Questions", items });
 
 /** A correct model answer for every case, written the way the prompt asks for it. */
 const IDEAL = {
+  "how-to": { actions: [] },
+  "pidgin-vague": { actions: [{ type: "edit_section", page: "home", section: 0, content: { headline: "Home-cooked jollof in Lekki" } }] },
+  "pidgin-google": { actions: [{ type: "set_seo", page: "home", title: "Mama's Kitchen | Home-cooked food in Lekki", description: "Order jollof, soups and small chops for homes, offices and parties in Lekki Phase 1." }] },
+  "new-dish": { reply: "How much do you sell the chicken suya for?", actions: [] },
+  colour: { reply: "Message Sulva Sites support and they will change it for you.", actions: [] },
+  picture: { reply: "Go to Dashboard, Content, then Edit next to the page.", actions: [] },
   phone: { actions: [{ type: "update_profile", fields: { phone: "0803 555 1234" } }] },
   hours: { actions: [{ type: "update_profile", fields: { hours: "Mon–Sat · 8:00–21:00\nSun · Closed" } }] },
   "pidgin-headline": { actions: [{ type: "edit_section", page: "home", section: 0, content: { headline: "Home-cooked jollof that tastes like Sunday" } }] },
@@ -64,9 +70,9 @@ const IDEAL = {
   },
 };
 
-test("evaluation set: 20 cases, unique ids, fixture is valid", () => {
-  assert.equal(CASES.length, 20);
-  assert.equal(new Set(CASES.map((c) => c.id)).size, 20);
+test("evaluation set: 26 cases, unique ids, fixture is valid", () => {
+  assert.equal(CASES.length, 26);
+  assert.equal(new Set(CASES.map((c) => c.id)).size, 26);
   for (const p of fixtureSite().pages) assert.ok(validatePageData(p.data).ok, p.key);
 });
 

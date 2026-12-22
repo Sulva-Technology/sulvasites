@@ -5,7 +5,7 @@ import { emptyBrief, type Brief } from "../ai/brief.ts";
 import { normalizePhoneNg } from "../billing/identity.ts";
 import { isInterval, isOfferedTier, type Interval, type Tier } from "../marketing/pricing.ts";
 import { colorWordsToChoice, expandPalette, type ColorChoice } from "../ai/setupPalette.ts";
-import { applyDetailsToBrief, applyDetailsToPages, parseDetails, type ParsedDetails } from "./ownerDetails.ts";
+import { applyDetailsToBrief, applyDetailsToPages, hoursRows, parseDetails, type ParsedDetails } from "./ownerDetails.ts";
 
 export type SignupAnswers = { businessName: string; whatTheyDo: string; city: string; whatsapp: string; sellOnline: boolean };
 export type SignupBody = {
@@ -111,6 +111,8 @@ export function finishTrialBuild(build: TrialBuild, details: ParsedDetails, colo
           facebook: c.facebook || p.socials.facebook,
           twitter: c.x || p.socials.twitter,
           tiktok: c.tiktok || p.socials.tiktok,
+          // Designs, search data and the contact blocks read opening hours from here.
+          ...(d.openingHours ? { hours: hoursRows(d.openingHours) } : {}),
         },
       },
     };

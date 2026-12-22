@@ -10,6 +10,7 @@ import type { AttachmentKind } from "@/lib/ai/agent/types";
 import { applyAssistantAction, undoAssistantAction, type UndoRecord } from "@/lib/ai/assistantApply";
 import { uploadAssistantAttachment } from "@/lib/assets";
 import { formatNaira } from "@/lib/shop/money";
+import { plainField } from "@/lib/ai/plainWords";
 import { diffText, type TextChange } from "@/lib/ai/rewrite";
 import { MAX_MESSAGE_CHARS, profileFieldLabel, type AssistantAction } from "@/lib/ai/siteAssistant";
 import { sanitizePostHtml } from "@/lib/blog/sanitize";
@@ -51,15 +52,14 @@ type Stored = { messages: ChatEntry[]; applied: Record<string, ApplyState>; open
 const MAX_STORED = 30;
 
 const GENERAL_IDEAS = [
-  "Which page is visited the most?",
-  "Add a new product",
-  "Write a blog post",
-  "What's selling best, and what needs restocking?",
-  "What should I improve on my site?",
-  "Make my homepage headline stronger",
-  "Update my opening hours",
+  "Make my site better",
+  "I want to sell something new",
+  "Change my opening hours",
+  "Change my phone number",
+  "Help people find me on Google",
+  "How many people visited my site?",
 ];
-const PAGE_IDEAS = ["Make this page more persuasive", "Write SEO for this page", "Shorten the text on this page"];
+const PAGE_IDEAS = ["Make this page better", "Make the writing shorter", "Help people find this page on Google"];
 
 function newId() {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
@@ -120,14 +120,6 @@ function focusFromPath(pathname: string): string | undefined {
 
 function plain(text: string) {
   return text.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-}
-
-function fieldName(path: string) {
-  return path
-    .replace(/\[(\d+)\]/g, " $1")
-    .replace(/\./g, " › ")
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .toLowerCase();
 }
 
 function changesFor(action: AssistantAction): TextChange[] {
@@ -508,7 +500,7 @@ export default function SiteAssistantPanel({
             <span aria-hidden="true" className="text-koi-sea">✦</span> Ask AI
           </div>
           <div className="truncate text-xs text-koi-ink/50">
-            {usage?.limit != null ? `${usage.used} of ${usage.limit} requests used this month` : "Edits your site — you approve every change"}
+            {usage?.limit != null ? `${Math.max(0, usage.limit - usage.used)} of ${usage.limit} messages left this month` : "You approve every change"}
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -537,8 +529,8 @@ export default function SiteAssistantPanel({
         {messages.length === 0 ? (
           <div className="space-y-3">
             <p className="text-sm text-koi-ink/70">
-              Tell me what you want to change and I&apos;ll draft it. Nothing changes on your site until you tap{" "}
-              <strong>Apply</strong>.
+              Tell me what you want, the way you would tell a friend. Pidgin is fine, and spelling does not matter. I&apos;ll show you
+              the change first, and nothing happens on your site until you tap <strong>Apply</strong>.
             </p>
             <div className="flex flex-wrap gap-2">
               {ideas.map((idea) => (
@@ -585,20 +577,25 @@ export default function SiteAssistantPanel({
                 <button type="button" disabled={busy || outOfRequests} onClick={retryTurn}
                   className="rounded-full px-3 py-1.5 text-xs font-medium text-koi-deep ring-1 ring-koi-ink/15">Retry last message</button>
               ) : null}
-              {(m.actions ?? []).length > 1
+              {(m.actions ?? []).length > 0
                 ? (() => {
                     const list = m.actions!;
                     const open = list.filter((a) => {
                       const s = applied[actionKey(m.id, a)];
                       return !(s && typeof s === "object" && ("done" in s || "skipped" in s || "undone" in s));
                     });
+                    if (list.length === 1 && !open.length) return null;
                     const working = list.some((a) => applied[actionKey(m.id, a)] === "applying");
                     return (
                       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-koi-paper/60 px-3 py-2 text-xs text-koi-ink/70">
                         <span>
-                          {list.length} changes · tap Skip on any you don&apos;t want
+                          {open.length === 0
+                            ? "All done."
+                            : list.length === 1
+                              ? "Not on your site yet. Tap Apply to use it."
+                              : `${list.length} changes, not on your site yet. Skip any you don't want.`}
                         </span>
-                        {open.length > 0 ? (
+                        {list.length > 1 && open.length > 0 ? (
                           <button
                             type="button"
                             onClick={() => void applyAll(m.id, list)}
@@ -745,7 +742,7 @@ export default function SiteAssistantPanel({
                           <ul className="mt-2 max-h-64 space-y-2 overflow-y-auto">
                             {changes.map((c, ci) => (
                               <li key={ci} className="rounded-xl bg-koi-paper p-2 text-xs">
-                                <div className="font-medium text-koi-ink/60">{fieldName(c.path)}</div>
+                                <div className="font-medium text-koi-ink/60">{plainField(c.path)}</div>
                                 {plain(c.before) ? (
                                   <div className="mt-1 text-koi-ink/45 line-through">{plain(c.before)}</div>
                                 ) : null}
@@ -829,7 +826,7 @@ export default function SiteAssistantPanel({
         {outOfRequests ? (
           <>
             <p className="mb-2 text-xs text-amber-700">
-              You&apos;ve used this month&apos;s AI requests. They reset on the 1st.
+              You&apos;ve used all your messages for this month. You get new ones on the 1st.
             </p>
             {editorBase.startsWith("/dashboard/") ? <div className="mb-2"><UpgradeNudge siteId={siteId} reason="ai" /></div> : null}
           </>
@@ -901,7 +898,7 @@ export default function SiteAssistantPanel({
             }}
             rows={2}
             maxLength={MAX_MESSAGE_CHARS}
-            placeholder={focusPage ? "e.g. Make this page sound more premium" : "e.g. Add Ankara dress, ₦18,500, sizes M and L, 5 each"}
+            placeholder={focusPage ? "What should I change on this page?" : "What do you want to do?"}
             disabled={outOfRequests}
             className="min-h-[44px] flex-1 resize-none rounded-2xl border border-koi-ink/10 bg-white px-3.5 py-2.5 text-sm text-koi-ink outline-none focus:border-koi-sea focus:ring-4 focus:ring-koi-sea/15 disabled:opacity-60"
           />

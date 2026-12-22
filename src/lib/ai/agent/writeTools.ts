@@ -8,6 +8,7 @@
 import { defaultSection, type PageData, type Section } from "../../pageSchema.ts";
 import { slugify } from "../../slugify.ts";
 import { buildPresetPageData, uniquePageKey } from "../../../templates/pagePresets.ts";
+import { plainReply, plainWords } from "../plainWords.ts";
 import { BUDGETS } from "../prompts/rules.ts";
 import { cleanCopyField, fitSentence, type CopyFacts } from "../quality.ts";
 import {
@@ -98,7 +99,7 @@ const editSection: WriteTool = {
     const after = polishSection(shapeEditedSection(before, a.content), before, st.facts);
     if (sameJson(before, after)) return null;
     st.editedSections.add(slot);
-    return { type: "edit_section", ...pageRef(st.snapshot, page), sectionIndex: index, before, after, summary: summary || `Update a ${before.type} section` };
+    return { type: "edit_section", ...pageRef(st.snapshot, page), sectionIndex: index, before, after, summary: summary || `Update the ${SECTION_LABEL_FOR[before.type]} section` };
   },
 };
 
@@ -120,7 +121,7 @@ const addSection: WriteTool = {
     const len = page.data.sections?.length ?? 0;
     const pos = Number(a.position);
     const position = Number.isInteger(pos) && pos >= 0 && pos <= len ? pos : len;
-    return { type: "add_section", ...pageRef(st.snapshot, page), position, section, summary: summary || `Add a ${content.type} section` };
+    return { type: "add_section", ...pageRef(st.snapshot, page), position, section, summary: summary || `Add a ${SECTION_LABEL_FOR[content.type]} section` };
   },
 };
 
@@ -177,7 +178,7 @@ const setSeo: WriteTool = {
     const description = fitSentence(cleanCopyField(clip(a.description, 400), "description", st.facts), BUDGETS.seoDescription);
     const after = { title: title || before.title, description: description || before.description };
     if (sameJson(before, after)) return null;
-    return { type: "set_seo", ...pageRef(st.snapshot, page), before, after, summary: summary || "Improve search title and description" };
+    return { type: "set_seo", ...pageRef(st.snapshot, page), before, after, summary: `How your ${page.key} page shows up on Google` };
   },
 };
 
@@ -419,8 +420,11 @@ export class ProposalCollector {
   private readonly st: ProposalState;
   private siteCount = 0;
   private shopCount = 0;
+  /** The owner's own words, which are never swapped for plainer ones. */
+  private readonly own: string;
 
   constructor(snapshot: SiteSnapshot, ownerText: string) {
+    this.own = [ownerText, snapshot.businessName, snapshot.profile.tagline, snapshot.profile.description].filter(Boolean).join("\n");
     this.st = {
       snapshot,
       ownerText,
@@ -444,7 +448,7 @@ export class ProposalCollector {
     if (tool.group === "shop" ? this.shopCount >= MAX_PRODUCT_ACTIONS : this.siteCount >= MAX_ACTIONS) {
       return { ok: false, reason: "That is as many changes as one answer can hold. Tell the owner to apply these first, then ask for the rest." };
     }
-    const draft = tool.propose(a, this.st, clip(a.summary, 160));
+    const draft = tool.propose(a, this.st, plainWords(clip(a.summary, 160), this.own));
     if (!draft) {
       return {
         ok: false,
@@ -460,10 +464,10 @@ export class ProposalCollector {
   }
 
   result(reply: unknown): AssistantResult {
-    const text = typeof reply === "string" ? reply.replace(/[*_`#]+/g, "").trim().slice(0, MAX_REPLY_CHARS) : "";
+    const text = typeof reply === "string" ? plainReply(reply, this.own).slice(0, MAX_REPLY_CHARS) : "";
     const fallback = this.actions.length
       ? "Here is what I suggest. Review each change and tap Apply on the ones you like."
-      : "I could not work out a change to make. Could you tell me a bit more about what you want?";
+      : "I did not get that one. Try saying it another way, like you would to a friend: \"change my phone number\" or \"make the first page shorter\".";
     return { reply: text || fallback, actions: [...this.actions] };
   }
 }

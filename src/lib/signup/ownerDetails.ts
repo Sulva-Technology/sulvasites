@@ -1,5 +1,6 @@
-// "Use your own AI" content step: the prompt owners copy into ChatGPT/Gemini/Claude, the parser for
-// the answer they paste back, and how those facts reach the brief and the built pages.
+// What the owner tells us about the business at signup: the shape their answers (interview.ts) and
+// pasted text end up in, the optional prompt for owners who use their own AI, the parser, and how
+// those facts reach the brief and the built pages.
 // Pure: relative imports only (Node test runner).
 import type { PageData, Section } from "../pageSchema.ts";
 import { normalizeBrief, type Brief } from "../ai/brief.ts";
@@ -40,12 +41,16 @@ export type OwnerDetails = {
   brandColors: string;
   languages: string[];
   sellOnline: boolean | null;
+  /** Anything else in the owner's own words. */
+  notes: string;
 };
 
 /** The longest paste we accept (a long AI answer is ~6-10k characters). */
 export const MAX_DETAILS_CHARS = 20000;
+/** The longest details string the build reads: a full paste plus every signup answer. */
+const MAX_COMPOSED_CHARS = 60000;
 /** Free text that is not our JSON still helps the writer, capped. */
-const MAX_FREE_TEXT = 6000;
+export const MAX_FREE_TEXT = 6000;
 
 // ---------- the prompt ----------
 
@@ -186,7 +191,7 @@ export function emptyDetails(): OwnerDetails {
     businessName: "", tagline: "", whatWeDo: "", story: "", customers: "", tone: "", address: "", city: "", areasServed: "", openingHours: "",
     contact: { phone: "", whatsapp: "", email: "", instagram: "", facebook: "", tiktok: "", x: "" },
     services: [], whyChooseUs: [], projects: [], highlights: [], testimonials: [], team: [], faqs: [], goodToKnow: [], partners: [],
-    brandColors: "", languages: [], sellOnline: null,
+    brandColors: "", languages: [], sellOnline: null, notes: "",
   };
 }
 
@@ -245,6 +250,7 @@ export function normalizeDetails(raw: unknown): OwnerDetails {
   d.brandColors = str(r.brandColors ?? r.colors, 80);
   d.languages = strList(r.languages, 4, 30);
   d.sellOnline = typeof r.sellOnline === "boolean" ? r.sellOnline : null;
+  d.notes = str(r.notes, MAX_FREE_TEXT);
   return d;
 }
 
@@ -261,18 +267,22 @@ export type ParsedDetails =
 
 /** Reads what the owner pasted: our JSON (with or without code fences / chatter around it), else free text. */
 export function parseDetails(input: unknown): ParsedDetails {
-  const text = typeof input === "string" ? input.slice(0, MAX_DETAILS_CHARS).trim() : "";
+  const text = typeof input === "string" ? input.slice(0, MAX_COMPOSED_CHARS).trim() : "";
   if (!text) return { kind: "empty" };
   const start = text.indexOf("{");
   const end = text.lastIndexOf("}");
   if (start !== -1 && end > start) {
-    try {
-      // Smart quotes from chat apps break JSON; they never appear as JSON syntax otherwise.
-      const raw = text.slice(start, end + 1).replace(/[“”]/g, '"');
-      const details = normalizeDetails(JSON.parse(raw));
-      if (!isEmptyDetails(details)) return { kind: "json", details };
-    } catch {
-      /* fall through to free text */
+    const block = text.slice(start, end + 1);
+    // As it is first: phones type “ and ” inside answers. Chat apps also swap JSON's own quotes for
+    // them, so a block that does not parse is tried again with straight quotes.
+    for (const raw of [block, block.replace(/[“”]/g, '"')]) {
+      try {
+        const details = normalizeDetails(JSON.parse(raw));
+        if (!isEmptyDetails(details)) return { kind: "json", details };
+        break;
+      } catch {
+        /* try the next reading, then free text */
+      }
     }
   }
   return { kind: "text", text: text.replace(CONTROL, " ").slice(0, MAX_FREE_TEXT) };
@@ -313,6 +323,7 @@ export function detailsFactsText(d: OwnerDetails): string {
   if (d.team.length) lines.push("Team:", ...d.team.map((t) => `- ${t.name}${t.role ? `, ${t.role}` : ""}${t.bio ? `: ${t.bio}` : ""}`));
   if (d.faqs.length) lines.push("Customer questions:", ...d.faqs.map((f) => `- Q: ${f.question} A: ${f.answer}`));
   if (d.goodToKnow.length) lines.push("How we work (answered by the owner):", ...d.goodToKnow.map((f) => `- ${f.question} ${f.answer}`));
+  add("Notes from the owner", d.notes);
   if (d.partners.length) lines.push(`Clients/partners we may name: ${d.partners.join(", ")}`);
   return lines.join("\n");
 }
@@ -346,6 +357,15 @@ export function applyDetailsToBrief(brief: Brief, parsed: ParsedDetails): Brief 
   };
 }
 
+const DAY_START = "(?:mon|tue|wed|thu|fri|sat|sun|every|daily|week)";
+
+/** "Mon to Fri 9am to 6pm, Sat 10am to 4pm" → one row per line, days and times apart, as the designs read them. */
+export function hoursRows(text: string): string {
+  return text
+    .replace(new RegExp(`(\\d|am|pm|noon|midnight|closed)\\s*[,;]\\s*(?=${DAY_START})`, "gi"), "$1\n")
+    .replace(/,\s*(?=\d)/g, " · ");
+}
+
 // ---------- into the pages ----------
 
 type Pages = Record<string, PageData>;
@@ -354,6 +374,20 @@ function insertBefore(sections: Section[], section: Section, before: Section["ty
   const i = sections.findIndex((s) => before.includes(s.type));
   const at = i === -1 ? sections.length : i;
   return [...sections.slice(0, at), section, ...sections.slice(at)];
+}
+
+const nameKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+/** Puts the owner's prices next to the services they belong to: the writer often leaves them out. */
+function withPrices(items: Array<{ title: string; desc: string }>, services: Service[], templateKey: string) {
+  const prices = new Map(services.filter((s) => s.price).map((s) => [nameKey(s.name), /^\d[\d,.]*$/.test(s.price) ? `₦${s.price}` : s.price]));
+  return items.map((item) => {
+    const price = prices.get(nameKey(item.title));
+    if (!price || `${item.title} ${item.desc}`.includes(price)) return item;
+    // The food design prints menu prices from "Name · ₦3,500".
+    if (templateKey === "t7") return { ...item, title: `${item.title} · ${price}` };
+    return { ...item, desc: `${item.desc.trim()} ${price.charAt(0).toUpperCase()}${price.slice(1)}.`.trim() };
+  });
 }
 
 const clip = (s: string, max: number) => (s.length <= max ? s : s.slice(0, max - 1).replace(/\s+\S*$/, "") + "…");
@@ -376,6 +410,7 @@ export function applyDetailsToPages<T extends Pages>(pages: T, d: OwnerDetails, 
     let sections = page.sections.map((s): Section => {
       if (s.type === "team" && members.length) return { ...s, members };
       if (s.type === "testimonials" && reviews) return { ...reviews, title: s.title || "What customers say" };
+      if (s.type === "services") return { ...s, items: withPrices(s.items, d.services, templateKey) };
       if (s.type === "backed_by" && partners) return { ...partners, title: s.title || "Trusted by" };
       return s;
     });

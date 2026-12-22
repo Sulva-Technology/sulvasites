@@ -281,7 +281,8 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
         </div>
       </div>
 
-      <div className="flex gap-2">
+      {/* Owners only ever need the form */}
+      <div className={mode === "admin" ? "flex gap-2" : "hidden"}>
         <button
           type="button"
           onClick={() => {

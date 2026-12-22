@@ -6,6 +6,7 @@ import {
   applyDetailsToPages,
   buildDetailsPrompt,
   detailsSummary,
+  hoursRows,
   parseDetails,
 } from "../src/lib/signup/ownerDetails.ts";
 import { briefFromAnswers, finishTrialBuild, parseSignupBody } from "../src/lib/signup/fallbackSite.ts";
@@ -124,6 +125,7 @@ test("signup body carries details and a valid colour; build gets theme colours",
   const done = finishTrialBuild(build, r.value.details, r.value.color);
   assert.equal(done.profile.tagline, "Cakes that make the day");
   assert.equal(done.profile.socials.twitter, "bolasbakes");
+  assert.equal(done.profile.socials.hours, "Mon-Sat 9am-6pm");
   assert.equal(done.themeColors.accent2, "#111111");
   const fromWords = finishTrialBuild(build, r.value.details, null);
   assert.ok(fromWords.themeColors, "brand colour words used when there is no logo");
@@ -170,4 +172,24 @@ test("trade fields and answers reach the writer's facts; unanswered questions do
   assert.match(b.facts, /Price: N9,500,000/);
   assert.match(b.facts, /home service\? Yes, Wuse and Garki/);
   assert.doesNotMatch(b.facts, /deposit/);
+});
+
+test("opening hours typed in one line become rows the designs can show", () => {
+  assert.equal(hoursRows("Mon to Sat, 9am to 6pm"), "Mon to Sat · 9am to 6pm");
+  assert.equal(hoursRows("Mon to Fri 9am to 6pm, Sat 10am to 4pm"), "Mon to Fri 9am to 6pm\nSat 10am to 4pm");
+  assert.equal(hoursRows("Mon, Tue and Wed 9am to 5pm"), "Mon, Tue and Wed 9am to 5pm");
+  assert.equal(hoursRows("Open 24 hours"), "Open 24 hours");
+});
+
+test("the owner's prices are shown next to the services they belong to", () => {
+  const d = parseDetails(JSON.stringify({ services: [{ name: "Knotless braids", price: "₦25,000" }, { name: "Wigs", price: "from ₦10,000" }, { name: "Makeup", price: "8,000" }, { name: "Bridal hair" }] })).details;
+  const home = { seo: {}, sections: [{ type: "services", items: [
+    { title: "Knotless Braids", desc: "Neat and light." },
+    { title: "Wigs", desc: "Refreshed, from ₦10,000." },
+    { title: "Makeup", desc: "For any event." },
+    { title: "Bridal hair", desc: "For the day." },
+  ] }] };
+  const items = (key) => applyDetailsToPages({ home }, d, key).home.sections.find((s) => s.type === "services").items;
+  assert.deepEqual(items("t5").map((i) => i.desc), ["Neat and light. ₦25,000.", "Refreshed, from ₦10,000.", "For any event. ₦8,000.", "For the day."]);
+  assert.equal(items("t7")[0].title, "Knotless Braids · ₦25,000");
 });

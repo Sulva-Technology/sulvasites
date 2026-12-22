@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import type { Section } from "@/lib/pageSchema";
+import { plainField } from "@/lib/ai/plainWords";
 import { diffText, type RewriteAction } from "@/lib/ai/rewrite";
 import { ensureSession } from "@/lib/supabase/browser";
 
@@ -149,7 +150,7 @@ export default function AiRewriteMenu({
           <div className="mt-2 max-h-72 space-y-3 overflow-auto">
             {proposal.changes.map((c) => (
               <div key={c.path} className="text-xs">
-                <div className="font-mono text-gray-500">{c.path}</div>
+                <div className="text-gray-500">{plainField(c.path)}</div>
                 <div className="mt-0.5 whitespace-pre-wrap break-words text-gray-500 line-through">{c.before}</div>
                 <div className="mt-0.5 whitespace-pre-wrap break-words text-gray-900">{c.after}</div>
               </div>

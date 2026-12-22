@@ -443,8 +443,8 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
         </div>
       ) : null}
 
-      {/* Tabs */}
-      <div className="flex items-center gap-2">
+      {/* Tabs: owners only ever need the form */}
+      <div className={mode === "admin" ? "flex items-center gap-2" : "hidden"}>
         <button
           type="button"
           onClick={() => setTab("form")}
@@ -477,7 +477,7 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
               {/* SEO */}
               <div>
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <h2 className="text-lg font-semibold tracking-tight text-koi-ink">SEO</h2>
+                  <h2 className="text-lg font-semibold tracking-tight text-koi-ink">How this page looks on Google</h2>
                   {pageKey && showAi ? (
                     <AiSeoButton
                       label="AI: improve SEO & alt text"
