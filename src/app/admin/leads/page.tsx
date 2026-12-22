@@ -1,5 +1,6 @@
 "use client";
 
+import { buildWhatsAppLink } from "@/templates/shared/links";
 import { useEffect, useState } from "react";
 
 import { apiFetch, btnGhostCls, cardCls, Notice } from "@/components/shop-admin/common";
@@ -69,7 +70,7 @@ export default function AdminLeadsPage() {
             <div>
               <p className="font-medium">{l.business} <span className="text-sm text-koi-ink/60">· {l.name}</span></p>
               <p className="text-sm text-koi-ink/70">
-                <a href={`mailto:${l.email}`}>{l.email}</a> · <a href={`https://wa.me/${l.phone.replace(/\D/g, "")}`}>{l.phone}</a>
+                <a href={`mailto:${l.email}`}>{l.email}</a> · <a href={buildWhatsAppLink(l.phone)}>{l.phone}</a>
               </p>
               <p className="text-xs text-koi-ink/60">
                 {new Date(l.created_at).toLocaleString()} · plan {l.tier ?? "-"} · template {l.template_key ?? "-"} · domain {l.domain ?? "-"}
