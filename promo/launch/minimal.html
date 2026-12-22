@@ -1,0 +1,94 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/300.css"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/400.css"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/500.css"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/600.css"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/700.css"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/800.css"><link rel="stylesheet" href="/nm/@fontsource/instrument-serif/400.css"><link rel="stylesheet" href="/nm/@fontsource/instrument-serif/400-italic.css"><link rel="stylesheet" href="/base.css"><script type="importmap">{"imports":{"three":"/nm/three/build/three.module.js","three/addons/":"/nm/three/examples/jsm/"}}</script>
+<title>Sulva Sites launch: minimal</title>
+<style>
+#root{background:linear-gradient(180deg,#fbfbfc,#eef0f4);color:#14161d}
+.ln{left:0;right:0;text-align:center;font-weight:500;white-space:nowrap;line-height:1;letter-spacing:-.035em}
+.ln span{display:inline-block;white-space:pre;position:relative}
+.ph{overflow:hidden;border-radius:22px;box-shadow:0 40px 80px -30px rgba(15,20,40,.35)}.ph img{width:100%;height:100%;object-fit:cover}
+</style></head><body><div id="root"></div>
+<script type="module">
+import { W,H,V,el,img,css,show,seg,out,inn,io,expo,lerp,clamp,rnd,mark,finish,THREE,Stage3D,tex,makeDevice } from "/lib.js";
+const CY=H/2, FS=V?62:46;
+el(root,"fill","",{background:"radial-gradient(60% 50% at 50% 100%,rgba(127,208,255,.14),transparent 70%)"});
+const back=el(root,"fill"), front=el(root,"fill");
+
+// words that rise into place, one at a time, then leave to the left with a soft wipe
+const lines=[];
+const rise=(a,b,words,o={})=>{const e=el(front,"ln","",{fontSize:(o.s||FS)+"px",top:(o.y??CY)-(o.s||FS)/2+"px"});const ws=words.map(([t,w],i)=>{const s=document.createElement("span");s.textContent=w;e.appendChild(s);return{t,s,i}});lines.push({a,b,e,ws,o});return e};
+rise(.25,1.75,[[.3,"Before "],[.45,"you "],[.6,"scroll,"]]);
+rise(1.75,3.0,[[1.8,"one "],[1.92,"small "],[2.1,"thing."]]);
+// typed line, then its words scatter and come back as the next sentence
+const typed="if someone searched for you", next="what would they find";
+const ty=el(front,"ln","",{fontSize:FS+"px",top:CY-FS/2+"px",textAlign:"left"});
+const meas=(txt)=>{const m=el(front,"","",{fontSize:FS+"px",fontWeight:500,whiteSpace:"pre",visibility:"hidden",letterSpacing:"-.035em"});m.textContent=txt;const w=m.offsetWidth;m.remove();return w};
+let A=[],B=[];
+const layout=(s)=>{const tot=meas(s);let x=(W-tot)/2;const sp=meas("a a")-meas("aa");return s.split(" ").map(w=>{const e=el(front,"","",{fontSize:FS+"px",fontWeight:500,whiteSpace:"nowrap",letterSpacing:"-.035em",lineHeight:1,top:CY-FS/2+"px"});e.textContent=w;const r={e,x};x+=meas(w)+sp;return r})};
+
+rise(9.05,11.25,[[9.1,"your "],[9.2,"photos?"]],{y:V?CY-560:CY-330});
+const big=el(back,"ph","",{width:(V?820:760)+"px",height:(V?1000:520)+"px",left:(W-(V?820:760))/2+"px",top:(V?CY-460:CY-230)+"px"});
+const bigs=[144,199,30,52].map(n=>img(big,`photos/${n}.jpg`,"",{inset:0,objectPosition:n===144?"60% 30%":"50% 40%"}));
+
+// two words with something between them
+const pair=(a,b,l,r,gap,o={})=>{const f=(t,s)=>{const e=el(front,"","",{fontSize:FS*(V?1.05:1.1)+"px",fontWeight:500,whiteSpace:"nowrap",lineHeight:1});e.textContent=t;return e};return{a,b,l:f(l),r:f(r),gap,o}};
+const GX=V?300:560;
+const pairs=[pair(11.25,13.5,"just","this?",V?300:330),pair(18.6,21.0,"get","found.",GX),pair(21.0,24.0,"get","booked.",GX),pair(24.0,26.4,"get","paid.",GX)];
+const pile=[153,198,205,60,92].map((n,i)=>{const s=V?360:330;const c=el(back,"ph","",{width:s+"px",height:s*1.22+"px",left:(W-s)/2+"px",top:CY-s*.61+"px"});img(c,`photos/${n}.jpg`,"",{inset:0});return c});
+// a plain contact card tops the pile: the way most shops look online today
+const cc=el(back,"ph","",{width:(V?360:330)+"px",height:(V?440:402)+"px",left:(W-(V?360:330))/2+"px",top:CY-(V?220:201)+"px",background:"#fff"});
+el(cc,"","",{width:"96px",height:"96px",borderRadius:"50%",background:"#d9dde6",left:"50%",marginLeft:"-48px",top:"64px"});
+el(cc,"","0803 555 0184",{left:0,right:0,textAlign:"center",top:"190px",fontSize:"32px",fontWeight:600});
+el(cc,"","Last seen yesterday",{left:0,right:0,textAlign:"center",top:"238px",fontSize:"21px",color:"#8a90a0",letterSpacing:"-.01em"});
+
+rise(13.5,16.9,[[13.6,"if "],[13.7,"you "],[13.8,"had "],[13.95,"to "],[14.05,"think"]],{dots:1});
+rise(16.9,18.6,[[17.0,"it's "],[17.35,"time "],[17.55,"to"]]);
+
+// real 3D phones and tablets
+const st=new Stage3D(back,W,H,V?34:26);
+const ph=(s)=>makeDevice(tex(s),1.5,3.12,{r:.24,bezel:.05,d:.15});
+const tb=(s)=>Object.assign(makeDevice(tex(s),4.0,2.6,{r:.13,bezel:.07,d:.11}),{tab:1});
+const add=(g,a,b,o={})=>{st.s.add(g);return{g,a,b,o}};
+const dev=[
+ add(tb("sites/t7-desk.jpg"),18.6,19.2),add(ph("sites/t8-mob.jpg"),19.2,19.8),add(tb("sites/t12-desk.jpg"),19.8,20.4),add(ph("sites/t13-mob.jpg"),20.4,21.0),
+ add(ph("sites/t5-mob.jpg"),21.0,21.6),add(ph("sites/book-3.jpg"),21.6,22.8,{sc:[.42,.55]}),add(ph("sites/book-ok.jpg"),22.8,24.0,{done:1}),
+ add(ph("sites/t7-shop.jpg"),24.0,25.2,{sc:[.0,.5]}),add(ph("sites/t13-shop.jpg"),25.2,25.8),add(ph("sites/t14-shop.jpg"),25.8,26.4),
+];
+const hero=[add(tb("sites/t15-desk.jpg"),26.4,33),add(ph("sites/t16-mob.jpg"),26.4,33),add(ph("sites/t18-mob.jpg"),26.4,33)];
+
+// close
+const L=el(front,"ln","",{fontSize:(V?240:260)+"px",fontWeight:800,letterSpacing:"-.055em",top:(V?250:130)+"px",lineHeight:.95,color:"#0a0f1f"});L.innerHTML=V?"Sulva<br>Sites":"Sulva Sites";
+const U=el(front,"ln","sulvasites.com",{fontSize:(V?64:52)+"px",top:(V?770:412)+"px",fontWeight:600,color:"#0a4fe0"});
+const F=el(front,"ln","7 days free. No card.",{fontSize:(V?42:34)+"px",top:(V?856:482)+"px",color:"#5d6474"});
+const veil=el(root,"fill","",{background:"#fbfbfc"});
+
+finish((t)=>{
+ if(!A.length){A=layout(typed);B=layout(next);const tot=meas(typed);ty.style.left=(W-tot)/2+"px";}
+ for(const l of lines){const on=t>=l.a&&t<l.b;show(l.e,on);if(!on)continue;const n=l.ws.length;
+  for(const w of l.ws){const k=expo(seg(t,w.t,w.t+.5)),x=inn(seg(t,l.b-.38+w.i*.03,l.b-.02),2);css(w.s,{opacity:clamp((t-w.t)/.12)*(1-x),transform:`translate(${-x*46}px,${(1-k)*(w.i%2?-1:1)*FS*.75}px)`,filter:x>.02?`blur(${x*7}px)`:(1-k)>.05?`blur(${(1-k)*3}px)`:"none"});}
+  if(l.o.dots){const s=l.ws[n-1].s,d=t<14.7?0:t<15.1?1:t<15.5?2:3;s.textContent="think"+".".repeat(d);}}
+ // typing
+ const n=Math.floor(clamp((t-3.05)/1.25)*typed.length);show(ty,t>=3.0&&t<4.75);ty.textContent=typed.slice(0,n)+(Math.floor(t*2.5)%2&&n<typed.length?"":"");
+ // scatter: words fly out, orbit, and settle as the next sentence
+ const s1=t>=4.75&&t<7.35;
+ A.forEach((w,i)=>{show(w.e,s1&&t<6.2);if(!s1)return;const k=io(seg(t,4.75+i*.03,5.55)),a=rnd(i+3)*6.28+t*.55,R=(V?300:360)*(.55+rnd(i+20)*.75);css(w.e,{left:lerp(w.x,W/2+Math.cos(a)*R,k)+"px",transform:`translateY(${k*Math.sin(a)*R*(V?1.3:.62)}px) scale(${1-.28*k})`,opacity:(1-.35*k)*(1-seg(t,5.6+i*.05,5.95+i*.05)),filter:`blur(${Math.sin(k*Math.PI)*4}px)`});});
+ const s2=t>=5.4&&t<9.05;
+ B.forEach((w,i)=>{show(w.e,s2);if(!s2)return;const k=io(seg(t,6.0+i*.07,6.85+i*.05)),a=rnd(i+40)*6.28+t*.55,R=(V?300:360)*(.5+rnd(i+60)*.8),x=inn(seg(t,8.6+i*.04,9.0),2);css(w.e,{left:lerp(W/2+Math.cos(a)*R,w.x,k)-x*50+"px",transform:`translateY(${(1-k)*Math.sin(a)*R*(V?1.3:.62)}px) scale(${.72+.28*k})`,opacity:seg(t,5.4+i*.06,5.75+i*.06)*(.6+.4*k)*(1-x),filter:`blur(${Math.sin(k*Math.PI)*4+x*7}px)`});});
+ // photos
+ const bo=t>=9.05&&t<11.25;show(big,bo);if(bo){const k=expo(seg(t,9.15,9.95)),x=inn(seg(t,10.95,11.25),2);css(big,{transform:`translateY(${(1-k)*300}px) scale(${lerp(.86,1,k)+x*.02}) rotate(${(1-k)*-3}deg)`,opacity:clamp((t-9.15)/.2)*(1-x)});const j=t<9.95?0:t<10.35?1:t<10.7?2:3;bigs.forEach((e,i)=>{show(e,i===j);e.style.transform=`scale(${1.1-.05*seg(t,9.05,11.25)})`});}
+ // pile
+ const po=t>=11.25&&t<13.5;pile.forEach((c,i)=>{const a=11.55+i*.2,k=expo(seg(t,a,a+.45)),x=inn(seg(t,13.15,13.45),2);show(c,po&&t>=a);css(c,{transform:`translate(${(rnd(i+7)-.5)*50*k}px,${-x*120}px) rotate(${lerp(40,(rnd(i+2)-.5)*34,k)}deg) scale(${lerp(.4,.86,k)*(1-.2*x)})`,opacity:clamp((t-a)/.08)*(1-x)})});
+ {const a=12.55,k=expo(seg(t,a,a+.5)),x=inn(seg(t,13.15,13.45),2);show(cc,po&&t>=a);css(cc,{transform:`translateY(${-x*120}px) rotate(${lerp(-30,-3,k)}deg) scale(${lerp(.5,1,k)*(1-.2*x)})`,opacity:clamp((t-a)/.08)*(1-x)});}
+ // pairs
+ pairs.forEach((p,i)=>{const on=t>=p.a&&t<p.b;show(p.l,on);show(p.r,on);if(!on)return;const k=io(seg(t,p.a+.05,p.a+(i===1?.36:.7))),x=i===0?inn(seg(t,p.b-.35,p.b-.05),2):0;const keepL=i>1;const gl=(keepL?1:k)*p.gap,gr=k*p.gap,wl=p.l.offsetWidth,wr=p.r.offsetWidth;
+  const st0=keepL?p.gap*.86:26;css(p.l,{left:W/2-wl-lerp(st0+(keepL?p.gap*.14:0),p.gap,keepL?1:k)+"px",top:CY-FS/2+"px",opacity:(keepL?1:clamp((t-p.a)/.15))*(1-x)});css(p.r,{left:W/2+lerp(26,p.gap,k)+"px",top:CY-FS/2+"px",opacity:clamp((t-p.a)/.15)*(1-x),filter:`blur(${(1-k)*4*(k>0?1:0)}px)`});});
+ // devices
+ const any=t>=18.6;show(st.c,any);
+ if(any){for(const d of dev){const on=t>=d.a+(d===dev[0]?.3:0)&&t<d.b;d.g.visible=on;if(!on)continue;const u=(t-d.a)/(d.b-d.a),e=expo(clamp((t-d.a)/.45));
+   const long=d.b-d.a>1.2;const ry=long?lerp(-1.1,.18,e)+.16*u:d.o.done?lerp(-.5,-.12,e)+.1*u:lerp(-1.25,.55,io(u)*.72+u*.28);
+   d.g.rotation.set(.12-.06*u,ry,-.03+.03*u);d.g.scale.setScalar((V?(d.g.tab?.46:.8):1)*lerp(.78,1,e));d.g.position.set(0,lerp(-.25,0,e),0);if(d.o.sc)d.g.setScroll(lerp(d.o.sc[0],d.o.sc[1],io(u)));else d.g.setScroll(0);}
+  const h=t>=26.4;hero.forEach((d,i)=>{d.g.visible=h;if(!h)return;const k=out(seg(t,26.5+i*.14,28.2+i*.14),4),dr=seg(t,26.4,32);d.g.setScroll(i===1?.0:0);
+   const y0=V?-1.35:-1.35;const T=[[0,y0-(V?-.2:.1),0,.05],[V?-.8:-2.35,y0-(V?1.0:.55),.9,.42],[V?.8:2.35,y0-(V?1.2:.62),.9,-.42]][i];d.g.position.set(T[0],lerp(-6,T[1],k),T[2]);d.g.rotation.set(-.1,lerp(T[3]*3,T[3],k)+(.12-.24*dr)*(i?1:.7),0);d.g.scale.setScalar((i?.72:1)*(V?.86:1.12));});
+  st.draw();}
+ const lo=t>=26.4;show(L,lo);show(U,lo);show(F,lo);if(lo){const k=expo(seg(t,26.45,27.1));css(L,{opacity:clamp((t-26.45)/.12),transform:`scale(${lerp(1.12,1,k)})`,filter:`blur(${(1-k)*10}px)`});css(U,{opacity:seg(t,27.6,28.0),transform:`translateY(${(1-expo(seg(t,27.6,28.3)))*24}px)`});css(F,{opacity:seg(t,28.0,28.4),transform:`translateY(${(1-expo(seg(t,28.0,28.7)))*24}px)`});}
+ veil.style.opacity=t<.2?1-t/.2:t>31.6?seg(t,31.6,32):0;show(veil,t<.2||t>31.6);
+});
+</script></body></html>

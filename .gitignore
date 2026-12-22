@@ -23,3 +23,6 @@ promo/audio/*.wav
 promo/package-lock.json
 test-results/
 playwright-report/
+
+promo/launch/assets/
+promo/launch/package-lock.json

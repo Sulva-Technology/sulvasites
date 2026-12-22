@@ -1,0 +1,11 @@
+import BookingWidget from "@/templates/shared/booking/BookingWidget";
+import { blogThemeVars } from "@/templates/shared/blog/theme";
+import { DEFAULT_SETTINGS } from "@/lib/booking/core";
+const u = (id: string) => `https://images.unsplash.com/${id}?w=700&q=80&fm=jpg`;
+const base = { kind: "service" as const, capacity: 1, max_guests: 1 };
+export default function P() {
+  return <BookingWidget siteId="demo" style={blogThemeVars("t5")} settings={{ ...DEFAULT_SETTINGS, enabled: true, deposit_percent: 30, auto_confirm: true }} resources={[
+    { ...base, id: "a", name: "Bridal glam", description: "Trial and wedding-day makeup.", price_kobo: 8500000, duration_minutes: 120, photo: u("photo-1487412947147-5cebf100ffc2") },
+    { ...base, id: "b", name: "Soft glam", description: "A natural look that lasts.", price_kobo: 3500000, duration_minutes: 60, photo: u("photo-1522335789203-aabd1fc54bc9") },
+  ]} />;
+}

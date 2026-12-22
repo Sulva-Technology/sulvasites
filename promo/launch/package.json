@@ -1,0 +1,10 @@
+{
+  "name": "sulva-launch-films",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@fontsource/instrument-serif": "^5.0.0",
+    "@fontsource/inter-tight": "^5.0.0",
+    "three": "^0.188.0"
+  }
+}

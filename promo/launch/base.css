@@ -1,0 +1,8 @@
+:root{--ink:#0a0f1f;--deep:#0a4fe0;--sea:#1b8cff;--foam:#7fd0ff;--orange:#ff5a2c;--paper:#f4f7fc}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000;overflow:hidden}
+#root{position:relative;width:var(--w);height:var(--h);overflow:hidden;font-family:"Inter Tight",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.03em}
+#root div,#root img,#root svg.abs{position:absolute}
+#root .flow,#root .flow div,#root .flow img{position:relative}
+.serif{font-family:"Instrument Serif",serif}
+.fill{inset:0;width:100%;height:100%}
