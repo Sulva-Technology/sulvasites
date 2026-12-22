@@ -1,5 +1,6 @@
 "use client";
 
+import ChangeTemplateCard from "@/components/admin/site/ChangeTemplateCard";
 import Link from "next/link";
 import { templateLabel } from "@/templates/meta";
 import { useEffect, useMemo, useState } from "react";
@@ -343,6 +344,7 @@ export default function SiteOverviewPage({
     return (
       <div className="space-y-6">
         {publishCard}
+      <ChangeTemplateCard siteId={siteId} templateKey={site.template_key} />
 
         {/* A3) Logo + B) Business Profile Editor */}
         <ProfileEditor siteId={siteId} mode="admin" basePath={`/admin/sites/${siteId}`} />
@@ -362,6 +364,7 @@ export default function SiteOverviewPage({
   return (
     <div className="space-y-6">
       {publishCard}
+      <ChangeTemplateCard siteId={siteId} templateKey={site.template_key} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         {/* C) Pages quick links */}

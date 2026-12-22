@@ -386,5 +386,6 @@ export function clearThemeColors(root: HTMLElement, templateKey: string) {
   const cfg = getTemplateThemeConfig(templateKey);
   if (!cfg) return;
   for (const cssVar of Object.values(cfg.variables)) root.style.removeProperty(cssVar);
+  for (const cssVar of [`--${templateKey}-stage`, `--${templateKey}-stage-mid`]) root.style.removeProperty(cssVar);
   for (const cssVar of Object.values(cfg.dark?.variables ?? {})) root.style.removeProperty(cssVar);
 }

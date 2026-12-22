@@ -16,7 +16,7 @@ import { getAuthenticatedClient } from "@/lib/supabase/browser";
 import { getPublicAssetUrl } from "@/lib/assets";
 import { extractLogoColors, type ExtractedLogoColors } from "@/lib/logoColors";
 import { applyThemeColors, clearThemeColors, getTemplateThemeConfig, type ThemeSemanticColors } from "@/lib/templateTheme";
-import { brandColorVars } from "@/lib/themeVars";
+import { brandColorVars, paletteOverBrand } from "@/lib/themeVars";
 
 /** Root element of the rendered template inside the preview wrapper (every template uses .templateN). */
 function previewRootFor(wrap: HTMLElement | null, templateKey: string): HTMLElement | null {
@@ -43,6 +43,8 @@ export default function SitePreviewPage() {
   const [currentPage, setCurrentPage] = useState<PageKey>("home");
   const [colorPaletteOpen, setColorPaletteOpen] = useState(false);
   const [editMode, setEditMode] = useState(false);
+  // ?template=tX shows the site in another design. Nothing can be edited or saved while trying one on.
+  const [tryOn, setTryOn] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
@@ -158,7 +160,7 @@ export default function SitePreviewPage() {
     if (!root) return;
 
     if (brandColors) applyBrandColors(root, tk, brandColors);
-    if (initialPaletteColors) applyThemeColors(root, tk, initialPaletteColors);
+    if (initialPaletteColors) applyThemeColors(root, tk, brandColors ? paletteOverBrand(tk, initialPaletteColors) : initialPaletteColors);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [siteData, brandColors, initialPaletteColors]);
 
@@ -179,7 +181,10 @@ export default function SitePreviewPage() {
           setError("Site not found");
           return;
         }
-        setSiteData(data);
+        const wanted = new URLSearchParams(window.location.search).get("template");
+        const trying = wanted !== null && TEMPLATE_KEYS.includes(wanted) && wanted !== data.site.template_key;
+        setTryOn(trying);
+        setSiteData(trying ? { ...data, site: { ...data.site, template_key: wanted } } : data);
       } catch (err) {
         setError(formatSupabaseError(err));
       } finally {
@@ -278,6 +283,11 @@ export default function SitePreviewPage() {
 
         <div aria-hidden="true" className="mx-1 h-6 w-px bg-white/20" />
 
+        {tryOn ? (
+          <span className="px-2 text-xs text-white/80">Preview only. Nothing has changed.</span>
+        ) : (
+          <>
+
         <button
           onClick={() => {
             setSaveError(null);
@@ -299,10 +309,13 @@ export default function SitePreviewPage() {
               return;
             }
 
+            const tk = siteData.site.template_key;
+            if (initialPaletteColors && Object.keys(paletteOverBrand(tk, initialPaletteColors)).length > 0
+              && !window.confirm("Replace the colours saved for this design with the logo colours?")) return;
+
             setIsApplyingBrand(true);
             try {
               const colors = await extractLogoColors(logoUrl);
-              setBrandColors(colors);
 
               // Save to database
               const supabase = await getAuthenticatedClient();
@@ -315,12 +328,27 @@ export default function SitePreviewPage() {
                 throw dbError;
               }
 
+              // A saved palette would sit on top of the logo colours, so drop this design's one.
+              const { data: row, error: readError } = await supabase
+                .from("business_profiles").select("theme_colors").eq("site_id", siteId).single();
+              if (readError) throw readError;
+              const saved = { ...((row?.theme_colors as Record<string, unknown> | null) ?? {}) };
+              if (tk in saved) {
+                delete saved[tk];
+                const { error: clearError } = await supabase
+                  .from("business_profiles").update({ theme_colors: saved }).eq("site_id", siteId);
+                if (clearError) throw clearError;
+              }
+              localStorage.removeItem(`template-${tk}-colors`);
+              setInitialPaletteColors(null);
+              setBrandColors(colors);
+
               const wrap = previewWrapRef.current;
-              const tk = siteData.site.template_key;
               const root = previewRootFor(wrap ?? null, tk);
 
               if (!root) throw new Error("Preview not ready.");
 
+              clearThemeColors(root, tk);
               applyBrandColors(root, tk, colors);
             } catch (err) {
               setBrandError(formatSupabaseError(err));
@@ -410,6 +438,8 @@ export default function SitePreviewPage() {
             <div className="px-2 text-xs text-white/70">
               Click text to edit
             </div>
+          </>
+        )}
           </>
         )}
       </div>
@@ -551,7 +581,7 @@ export default function SitePreviewPage() {
               currentPage,
               baseUrl: "",
             })}
-          {Template && (
+          {Template && !tryOn && (
             <ColorPaletteSidebar
               isOpen={colorPaletteOpen}
               onClose={() => setColorPaletteOpen(!colorPaletteOpen)}

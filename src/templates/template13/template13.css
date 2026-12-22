@@ -284,12 +284,13 @@ button:hover > .t13-roll .t13-roll-row > span { transform: translateY(-100%); }
 .t13-hero-media { position: absolute; inset: 0; z-index: -1; overflow: hidden; }
 .t13-hero-media img { width: 100%; height: 100%; object-fit: cover; filter: saturate(.78) contrast(1.06) brightness(.82); transform: scale(1.06);
   animation: t13-drift 24s var(--t13-ease) infinite alternate; }
-/* Blue cinematic grade + bottom fade into the page */
+/* Cinematic grade (blue, or the logo's hue when logo colours are applied) + bottom fade into the page */
 .t13-hero-media::before { content: ""; position: absolute; inset: 0; z-index: 1; mix-blend-mode: multiply;
-  background: linear-gradient(180deg, rgb(20 52 110 / .55) 0%, rgb(14 34 78 / .55) 45%, rgb(6 12 28 / .9) 100%); }
+  background: linear-gradient(180deg, color-mix(in srgb, var(--t13-stage, rgb(20 52 110)) 55%, transparent) 0%,
+    color-mix(in srgb, var(--t13-stage-mid, rgb(14 34 78)) 55%, transparent) 45%, rgb(6 12 28 / .9) 100%); }
 .t13-hero-media::after { content: ""; position: absolute; inset: auto 0 0; height: 38%; z-index: 2;
   background: linear-gradient(180deg, transparent, var(--t13-bg)); }
-.t13-hero-home:not([data-photo="true"]) .t13-hero-media { background: radial-gradient(120% 80% at 30% 0%, #23477e 0%, #0b1a33 45%, #05080f 100%); }
+.t13-hero-home:not([data-photo="true"]) .t13-hero-media { background: radial-gradient(120% 80% at 30% 0%, var(--t13-stage, #23477e) 0%, var(--t13-stage-mid, #0b1a33) 45%, #05080f 100%); }
 /* Volumetric beams from the top-left */
 .t13-beams { position: absolute; inset: -20% -10% 0 -10%; z-index: 1; mix-blend-mode: screen; pointer-events: none; }
 .t13-beams i { position: absolute; top: -10%; width: 22vw; height: 120%; transform-origin: top center;
