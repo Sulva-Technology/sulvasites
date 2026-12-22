@@ -50,7 +50,7 @@ if (mode === "stills") {
   const list = join(OUT, `.${film}_${shape}.txt`); writeFileSync(list, parts.map((p) => `file '${p}'`).join("\n"));
   const r = spawnSync(FFMPEG, ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list, "-i", join(HERE, "../audio", `launch_${film}.wav`),
     "-vf", "scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv",
-    "-c:v", "libx264", "-preset", "medium", "-crf", film === "trailer" ? "20" : "17", "-maxrate", "14M", "-bufsize", "28M", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-shortest", "-movflags", "+faststart", join(OUT, `sulva-${film}-${shape}.mp4`)], { stdio: "inherit" });
+    "-c:v", "libx264", "-preset", "medium", "-crf", film === "trailer" ? "20" : "17", "-maxrate", "6M", "-bufsize", "12M", "-c:a", "aac", "-b:a", "256k", "-ar", "48000", "-shortest", "-movflags", "+faststart", join(OUT, `sulva-${film}-${shape}.mp4`)], { stdio: "inherit" });
   if (r.status === 0) for (const p of [...parts, list]) rmSync(p);
   console.log("done", film, shape, r.status);
 }
