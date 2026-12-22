@@ -28,7 +28,7 @@ import {
 } from "./prompts/builders.ts";
 import { getIndustry } from "./prompts/industries.ts";
 import { BUDGETS as B, SAMPLING } from "./prompts/rules.ts";
-import { applyQualityGate, fitSentence, lintPage } from "./quality.ts";
+import { applyQualityGate, cleanPromises, fitSentence, lintPage } from "./quality.ts";
 import {
   MAX_SETUP_UPLOADS,
   MAX_STOCK_PICKS,
@@ -321,7 +321,11 @@ export function finishSite(plan: SitePlan, profile: SiteProfile, results: PageRe
     alternatives: plan.alternatives,
     photoCategory: plan.photoCategory,
     slugSuggestion: slugify(plan.brief.businessName) || "my-site",
-    profile,
+    profile: {
+      ...profile,
+      tagline: profile.tagline && cleanPromises(profile.tagline, plan.brief),
+      description: (profile.description && cleanPromises(profile.description, plan.brief)) || plan.brief.whatTheyDo,
+    },
     pages: { home: core("home"), about: core("about"), contact: core("contact") },
     extraPages: jobs.filter((j) => j.kind === "extra").map((j) => ({ key: j.key, label: j.label, data: withImages[j.key]! })),
     notes,

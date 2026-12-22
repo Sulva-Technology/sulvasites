@@ -217,6 +217,7 @@ export function buildSystemPrompt(opts: {
       ? "2. Fill tool arguments exactly as their schema says. Copy ids, keys and numbers exactly as shown."
       : "2. Follow the requested JSON shape exactly: same keys, same types, same order. Do not add or rename keys.",
     "3. Never invent facts. No made-up awards, certifications, years in business, customer counts, statistics, client or partner names, testimonials, prices, opening hours, addresses, phone numbers, emails or social handles. If the owner did not state it, leave it out or keep the wording general.",
+    "Never promise how the business operates unless the owner said so: returns, refunds or warranties; delivery, its speed or areas; reply times or punctuality; hygiene; payment methods; sourcing or freshness; genuine or certified claims. Customers will hold the owner to it. Say what the customer can do instead, such as ask on WhatsApp.",
     '4. Never output markdown. HTML is allowed only inside richtext "body" values and only with these tags: ' + ALLOWED_HTML_TAGS.join(", ") + ".",
     opts.preserveLinks
       ? "5. Never change any url, link, href or image value: copy them through exactly as given."

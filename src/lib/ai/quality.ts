@@ -1,6 +1,7 @@
 // Post-generation quality gate: lint (for the repair loop) and deterministic clean-up. Pure.
 import type { PageData, Section } from "../pageSchema.ts";
 import { briefFactText, type Brief } from "./brief.ts";
+import { unsupportedPromise, withoutSpeedWords } from "./promises.ts";
 import { ALLOWED_HTML_TAGS, BANNED_PHRASES, BUDGETS as B, ITEM_COUNTS, WORD_REPLACEMENTS } from "./prompts/rules.ts";
 
 export type QualityContext = {
@@ -12,7 +13,7 @@ export type QualityContext = {
   labels?: Record<string, string>;
 };
 
-export type LintIssue = { path: string; code: "banned" | "invented-number" | "invented-contact"; message: string };
+export type LintIssue = { path: string; code: "banned" | "invented-number" | "invented-contact" | "promise"; message: string };
 
 const SKIP_KEYS = new Set(["type", "url", "photoUrl", "linkedinUrl", "linkHref", "ctaHref", "mapLink", "showForm", "alt"]);
 
@@ -143,21 +144,25 @@ function removePhrases(s: string): string {
 }
 
 /** removed: sentences dropped (or, when every sentence in a field was bad, cut down) by the gate. */
-type CleanCtx = { facts: Set<string>; factText: string; stats: { fixes: number; removed?: number } };
+type CleanCtx = { facts: Set<string>; factText: string; stats: { fixes: number; removed?: number }; promises?: boolean };
 
 /** Drops sentences with banned phrases or invented facts; never returns an emptier field than it must. */
 function cleanText(text: string, ctx: CleanCtx): string {
   const replaced = applyReplacements(text);
   if (replaced !== text) ctx.stats.fixes++;
   const sentences = splitSentences(replaced);
-  const kept = sentences.filter((s) => !bannedIn(s) && !inventedIn(s, ctx.facts, ctx.factText));
+  const promised = (s: string) => !!ctx.promises && !!unsupportedPromise(s, ctx.factText);
+  const kept = sentences.filter((s) => !bannedIn(s) && !inventedIn(s, ctx.facts, ctx.factText) && !promised(s));
   if (kept.length === sentences.length) return replaced;
   ctx.stats.fixes++;
   ctx.stats.removed = (ctx.stats.removed ?? 0) + (kept.length ? sentences.length - kept.length : sentences.length);
   if (kept.length) return kept.join(" ");
   // Every sentence was bad: strip the offending words instead of leaving the field empty.
-  const stripped = removePhrases(replaced).replace(NUMBER_RE, (m) => (inventedIn(m, ctx.facts, ctx.factText) ? "" : m));
-  return stripped.replace(/\s{2,}/g, " ").trim();
+  const stripped = removePhrases(replaced).replace(NUMBER_RE, (m) => (inventedIn(m, ctx.facts, ctx.factText) ? "" : m)).replace(/\s{2,}/g, " ").trim();
+  if (!promised(stripped)) return stripped;
+  // A promise cannot be trimmed word by word, except hurry words. Otherwise the field goes.
+  const slower = withoutSpeedWords(stripped);
+  return promised(slower) ? "" : slower.charAt(0).toUpperCase() + slower.slice(1);
 }
 
 function cleanField(value: unknown, key: string, ctx: CleanCtx): unknown {
@@ -179,6 +184,12 @@ function walk(v: unknown, ctx: CleanCtx, key = ""): unknown {
 
 function cleanSeoText(s: string, ctx: CleanCtx) {
   return cleanText(s, ctx);
+}
+
+/** Drops promises the owner never made from a single plain field (used for the site profile). */
+export function cleanPromises(text: string, brief: Brief): string {
+  const facts = briefFactText(brief);
+  return splitSentences(text).filter((s) => !unsupportedPromise(s, facts)).join(" ");
 }
 
 /** Fact set for cleaning one-off edits (the site assistant) outside the full gate. */
@@ -217,6 +228,14 @@ export function lintPage(page: PageData, brief: Brief): LintIssue[] {
     const num = inventedNumber(f.text, facts, factText);
     if (num) {
       issues.push({ path: f.path, code: "invented-number", message: `${f.path} contains "${num}" which the owner never stated. Remove it; do not invent numbers, prices or stats.` });
+    }
+    const promise = splitSentences(stripTags(f.text)).map((s) => unsupportedPromise(s, factText)).find(Boolean);
+    if (promise) {
+      issues.push({
+        path: f.path,
+        code: "promise",
+        message: `${f.path} promises ${promise.label} ("${promise.match}"), which the owner never mentioned. Rewrite it without that promise: say what the customer can do, such as ask on WhatsApp.`,
+      });
     }
     const mail = inventedEmail(f.text, factText);
     if (mail) {
@@ -305,6 +324,29 @@ export function dedupeSection(s: Section): Section {
   }
 }
 
+/** Removes list items left without a title or text, and sections left with nothing to show. */
+function dropEmptied(s: Section): Section | null {
+  switch (s.type) {
+    case "services":
+    case "values": {
+      const items = s.items.filter((i) => i.title && i.desc);
+      return items.length ? { ...s, items } : null;
+    }
+    case "use_cases": {
+      const items = s.items.filter((i) => i.title && i.description);
+      return items.length ? { ...s, items } : null;
+    }
+    case "faq": {
+      const items = s.items.filter((i) => i.question && i.answer);
+      return items.length ? { ...s, items } : null;
+    }
+    case "richtext":
+      return stripTags(s.body) ? s : null;
+    default:
+      return s;
+  }
+}
+
 function hrefOk(href: string, page: PageData, ctx: QualityContext, factText: string): boolean {
   if (!href) return true;
   if (href === "#contact") return page.sections.some((s) => s.type === "contact_card");
@@ -377,12 +419,18 @@ export type GateResult = { pages: Record<string, PageData>; fixes: number; remov
 
 /** Deterministic clean-up applied to every generated page before it is returned. */
 export function applyQualityGate(pages: Record<string, PageData>, ctx: QualityContext): GateResult {
-  const clean: CleanCtx = { facts: factDigitSet(ctx.brief), factText: briefFactText(ctx.brief), stats: { fixes: 0, removed: 0 } };
+  const clean: CleanCtx = { facts: factDigitSet(ctx.brief), factText: briefFactText(ctx.brief), stats: { fixes: 0, removed: 0 }, promises: true };
   const usedTitles = new Set<string>();
   const usedDescs = new Set<string>();
   const out: Record<string, PageData> = {};
   for (const [key, page] of Object.entries(pages)) {
-    const sections = (walk(page.sections, clean) as Section[]).map((s) => dedupeSection(clampSection(s)));
+    const sections = (walk(page.sections, clean) as Section[])
+      .map((s) => dedupeSection(clampSection(s)))
+      .map(dropEmptied)
+      .filter((s): s is Section => !!s)
+      .map((s) =>
+        s.type === "hero" ? { ...s, headline: s.headline || ctx.brief.businessName, subtext: s.subtext || fitSentence(ctx.brief.whatTheyDo, B.heroSubtext) } : s,
+      );
     let next: PageData = { seo: page.seo, sections };
     next = fixLinks(next, ctx);
     next = fixSeo(key, next, ctx, clean, usedTitles, usedDescs);
