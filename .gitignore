@@ -27,3 +27,4 @@ playwright-report/
 promo/launch/assets/
 promo/launch/package-lock.json
 promo/tutorial/assets/
+__pycache__/
