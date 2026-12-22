@@ -50,7 +50,7 @@ export default function T11UseCases({ section, sectionIndex }: { section: UseCas
             const cover = itemPhoto(it, photos.length ? photos[(idx + 3) % photos.length] : null);
             return (
               <li key={idx} className="t11-venue t11-reveal">
-                <div className="t11-venue-cover" data-photo={!!cover}>
+                <div className="t11-venue-cover" data-item-photo={idx} data-photo={!!cover}>
                   {cover ? (
                     // The title below names the card; the borrowed cover is decorative.
                     // eslint-disable-next-line @next/next/no-img-element

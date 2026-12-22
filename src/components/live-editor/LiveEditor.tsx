@@ -21,7 +21,7 @@ import { formatSupabaseError } from "@/lib/supabase/formatError";
 import { templateIsBlogFirst, templateSupportsShop } from "@/templates/meta";
 import { labelForPageKey } from "@/templates/pagePresets";
 import { getTemplate } from "@/templates/registry";
-import { hasSectionPicture, sectionPlace } from "@/templates/shared/photos";
+import { hasItemPictures, hasSectionPicture, sectionPlace } from "@/templates/shared/photos";
 import Sheet from "./Sheet";
 import { useLiveSite, type EditorPage, type SaveState } from "./useLiveSite";
 
@@ -160,6 +160,10 @@ export default function LiveEditor({
     else say(/^(https?:|mailto:|tel:)/.test(href) ? "This link works on your live website." : "Your shop, blog and booking pages open on your live website.");
   }
 
+  const pictureContext = (index: number | null) => ({
+    templateKey, place: sectionPlace(page!.key, page!.table === "extra_pages", index ?? 0), logoUrl, pages, shown: shown.page, index: shown.index, items, hidden,
+  });
+
   function onTap(e: MouseEvent<HTMLDivElement>) {
     const el = e.target as HTMLElement;
     const link = el.closest<HTMLAnchorElement>("a[href]");
@@ -174,16 +178,25 @@ export default function LiveEditor({
     }
     if (el.closest("button, input, select, textarea, label, summary")) return;
 
-    const picture = pictureAt(e, el, box ?? e.currentTarget);
-    if (link && !(picture && link.contains(picture))) return onLink(e, link);
+    const cover = index === null ? null : el.closest<HTMLElement>("[data-item-photo]");
+    const picture = cover ? cover.querySelector("img, video") : pictureAt(e, el, box ?? e.currentTarget);
+    const hit = cover ?? picture;
+    if (link && !(hit && link.contains(hit))) return onLink(e, link);
     if (link) e.preventDefault();
+    if (cover) {
+      const url = picture?.getAttribute("src") ?? "";
+      const target = pictureTarget({ url, shownIndex: index, nth: 0, count: 1, item: Number(cover.dataset.itemPhoto) }, pictureContext(index));
+      // Sample cards stand in for an empty list: the form is where the first one is added.
+      setPanel(target ? { kind: "picture", target, url, alt: "" } : { kind: "details" });
+      return;
+    }
     if (!picture) return;
     const all = [...(box ?? e.currentTarget).querySelectorAll("img, video")];
     const url = picture.getAttribute("src") ?? "";
     if (!url || url.startsWith("data:")) return;
     const target = pictureTarget(
       { url, shownIndex: index, nth: all.indexOf(picture), count: all.length },
-      { templateKey, place: sectionPlace(page!.key, page!.table === "extra_pages", index ?? 0), logoUrl, pages, shown: shown.page, index: shown.index, items, hidden },
+      pictureContext(index),
     );
     if (!target) return say("This picture is part of the design.");
     setPanel({ kind: "picture", target, url, alt: picture.getAttribute("alt") ?? "" });
@@ -290,6 +303,7 @@ export default function LiveEditor({
         <div className="relative min-h-0 flex-1 overflow-hidden bg-white" style={{ transform: "translateZ(0)" }}>
           <div
             ref={scroller}
+            data-page-scroller
             data-live-edit={editing || undefined}
             className="h-full overflow-y-auto"
             onClickCapture={onTap}
@@ -334,12 +348,13 @@ export default function LiveEditor({
 
         {editing && !panel ? (
           <div className="fixed inset-x-0 bottom-0 z-[999] flex justify-center px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] font-sans">
-            <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-koi-ink/95 p-1 text-white shadow-xl" role="toolbar" aria-label="Section">
+            <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-koi-ink p-1 text-white shadow-xl" role="toolbar" aria-label="Section">
               {section ? (
                 <>
                   <span className="hidden whitespace-nowrap pl-3 pr-1 text-sm text-white/65 sm:inline">{SECTION_NAMES[section.type]}</span>
                   <button type="button" className={barBtn} onClick={() => setPanel({ kind: "details" })}>Edit</button>
-                  {hasSectionPicture(templateKey, section.type, place) ? <button type="button" className={barBtn} onClick={openSectionPicture}>Picture</button> : null}
+                  {hasSectionPicture(templateKey, section.type, place) ? <button type="button" className={barBtn} onClick={openSectionPicture}>Picture</button>
+                    : hasItemPictures(templateKey, section.type) ? <button type="button" className={barBtn} onClick={() => setPanel({ kind: "details" })}>Pictures</button> : null}
                   <button type="button" className={barBtn} aria-label="Move up" disabled={!selected} onClick={() => move(-1)}>↑</button>
                   <button type="button" className={barBtn} aria-label="Move down" disabled={selected === shown.index.length - 1} onClick={() => move(1)}>↓</button>
                   <button type="button" className={barBtn} onClick={() => setPanel({ kind: "add" })}>Add</button>
@@ -418,7 +433,7 @@ function pictureAt(e: MouseEvent, el: HTMLElement, scope: HTMLElement): Element 
 function pictureNote(target: PictureTarget): string {
   if (target.kind === "gallery") return "This photo is in your gallery. Changing it here changes it everywhere it shows on your site.";
   if (target.kind === "row") return "This item comes from your Business list, so a new photo shows to visitors straight away.";
-  return "Leave it empty to show a photo from your gallery instead.";
+  return "Leave it empty and the design fills the space itself.";
 }
 
 function LogoField({ siteId, url, onSaved }: { siteId: string; url: string; onSaved: (path: string) => void }) {

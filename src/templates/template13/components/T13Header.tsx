@@ -1,5 +1,6 @@
 "use client";
 
+import { onPageScroll, pageScrollY } from "@/templates/shared/scroll";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -80,15 +81,15 @@ export default function T13Header({
   useEffect(() => {
     const read = () => {
       frame.current = 0;
-      setScrolled(window.scrollY > 40);
+      setScrolled(pageScrollY() > 40);
     };
     const onScroll = () => {
       if (!frame.current) frame.current = requestAnimationFrame(read);
     };
     read();
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const stop = onPageScroll(onScroll);
     return () => {
-      window.removeEventListener("scroll", onScroll);
+      stop();
       if (frame.current) cancelAnimationFrame(frame.current);
     };
   }, []);

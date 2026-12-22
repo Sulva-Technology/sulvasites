@@ -77,7 +77,7 @@ export default function T14UseCases({ section, sectionIndex }: { section: UseCas
                     </a>
                   ) : null}
                 </div>
-                <div className="t14-uc-tile" data-photo={!!cover} aria-hidden="true">
+                <div className="t14-uc-tile" data-item-photo={idx} data-photo={!!cover} aria-hidden="true">
                   {cover ? (
                     // The title names the card; the borrowed cover is decorative.
                     // eslint-disable-next-line @next/next/no-img-element

@@ -1,5 +1,6 @@
 "use client";
 
+import { onPageScroll } from "@/templates/shared/scroll";
 import { useEffect, useRef, useState } from "react";
 
 import { litCount, splitChars } from "../lib";
@@ -25,9 +26,9 @@ export default function T13Statement({ text }: { text: string }) {
       if (!raf) raf = requestAnimationFrame(tick);
     };
     tick();
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const stop = onPageScroll(onScroll);
     return () => {
-      window.removeEventListener("scroll", onScroll);
+      stop();
       cancelAnimationFrame(raf);
     };
   }, [total]);

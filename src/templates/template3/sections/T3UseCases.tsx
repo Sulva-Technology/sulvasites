@@ -3,6 +3,7 @@
 import EditableText from "@/components/inline-editor/EditableText";
 import type { UseCasesSection } from "@/lib/pageSchema";
 import { pad2, useSectionEditor } from "../edit";
+import { itemPhoto } from "@/templates/shared/photos";
 import { T3ArrowIcon, T3Index } from "../ui";
 
 const FALLBACK: UseCasesSection["items"] = [
@@ -57,9 +58,13 @@ export default function T3UseCases({
         </div>
 
         <div className="t3-work">
-          {items.map((it, idx) => (
+          {items.map((it, idx) => {
+            const photo = itemPhoto(it, null);
+            return (
             <article key={idx} className="t3-work-item t3-reveal">
-              <div className="t3-cover" aria-hidden="true">
+              <div className="t3-cover" data-photo={!!photo} data-item-photo={idx} aria-hidden="true">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {photo ? <img src={photo.url} alt="" loading="lazy" /> : null}
                 <span className="t3-cover-num">{pad2(idx + 1)}</span>
                 <span className="t3-cover-title">{it.title}</span>
               </div>
@@ -93,7 +98,8 @@ export default function T3UseCases({
                 ) : null}
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       </div>
     </section>

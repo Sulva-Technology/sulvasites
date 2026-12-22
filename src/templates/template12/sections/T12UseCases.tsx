@@ -55,7 +55,7 @@ export default function T12UseCases({ section, sectionIndex }: { section: UseCas
             const linkText = it.linkText || (enabled ? "" : fit ? "Start a similar project" : "Ask about this");
             return (
               <li key={idx} className="t12-project t12-reveal">
-                <div className="t12-project-cover" data-photo={!!cover}>
+                <div className="t12-project-cover" data-item-photo={idx} data-photo={!!cover}>
                   {cover ? (
                     // The title below names the card; the borrowed cover is decorative.
                     // eslint-disable-next-line @next/next/no-img-element

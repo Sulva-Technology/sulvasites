@@ -191,3 +191,26 @@ for (let i = 1; i <= 18; i++) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const i of [1, 2, 3, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16]) {
+  test(`t${i}: a project without a picture gets one with a tap on its card`, async ({ page }) => {
+    const db = site({ template: `t${i}` });
+    db.pages[0].data.sections = db.pages[0].data.sections.filter((s) => s.type !== "gallery");
+    await open(page, db);
+    const cover = section(page, 1).locator('[data-item-photo="0"]');
+    await expect(cover.locator("img")).toHaveCount(0);
+    await cover.click();
+    const sheet = page.getByRole("dialog", { name: "Picture for Duplex" });
+    await sheet.locator('input[type="file"]').setInputFiles({ name: "new.png", mimeType: "image/png", buffer: PNG });
+    await expect(cover.locator("img")).toHaveAttribute("src", /new\.png/);
+    await expect.poll(async () => (await stored(page)).extra_pages_drafts.find((d) => d.page_id === "x1")?.data.sections[0].items[0].photoUrl).toMatch(/new\.png$/);
+  });
+}
+
+test("Atelier's header turns solid once the page is scrolled", async ({ page }) => {
+  await open(page, site({ template: "t3" }));
+  const header = page.locator(".t3-header");
+  await expect(header).toHaveAttribute("data-scrolled", "false");
+  await page.locator("[data-page-scroller]").evaluate((n) => n.scrollTo(0, 400));
+  await expect(header).toHaveAttribute("data-scrolled", "true");
+});

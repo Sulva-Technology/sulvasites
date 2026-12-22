@@ -211,21 +211,23 @@ test("one change reaches every page that shows the item, live and draft, and und
     { key: "stories", data: works("Duplex") },
   ]);
   db.state.tables.extra_pages_drafts.push({ page_id: "x1", data: { ...works("Duplex"), seo: { title: "Unpublished title", description: "" } } });
-  const start = structuredClone(db.state.tables);
-  const after = structuredClone(home.sections[0]);
+  // What the assistant is shown: the site's one list of projects.
+  const before = works("Duplex", "Clinic", "Mall").sections[0];
+  const after = structuredClone(before);
   after.items[0].title = "Duplex, Lekki";
-  const done = await core.applyAssistantActionWith(db, SITE, { type: "edit_section", page: "home", pageKind: "core", sectionIndex: 0, before: home.sections[0], after });
+  const done = await core.applyAssistantActionWith(db, SITE, { type: "edit_section", page: "home", pageKind: "core", sectionIndex: 0, before, after });
   assert.ok(done.ok, done.error);
   const names = (d) => d.sections[0].items.map((i) => i.title);
   const [work, stories] = db.state.tables.extra_pages;
   assert.deepEqual(names(work.data), ["Duplex, Lekki", "Clinic", "Mall"]);
-  assert.deepEqual(names(stories.data), ["Duplex, Lekki"], "visitors see it");
+  assert.deepEqual(names(stories.data), ["Duplex, Lekki", "Clinic", "Mall"], "visitors see it");
   const waiting = db.state.tables.extra_pages_drafts[0].data;
-  assert.deepEqual([names(waiting), waiting.seo.title], [["Duplex, Lekki"], "Unpublished title"], "other saved edits are kept, still unpublished");
+  assert.deepEqual([names(waiting), waiting.seo.title], [["Duplex, Lekki", "Clinic", "Mall"], "Unpublished title"], "other saved edits are kept, still unpublished");
   assert.equal(stories.data.seo.title, "");
   assert.deepEqual(await core.undoAssistantActionWith(db, SITE, done.undo), { ok: true });
-  const strip = (t) => JSON.parse(JSON.stringify(t, (k, v) => (k === "updated_at" ? undefined : v)));
-  assert.deepEqual(strip(db.state.tables), strip(start));
+  assert.deepEqual(db.state.page.data, home);
+  for (const d of [...db.state.tables.extra_pages, ...db.state.tables.extra_pages_drafts]) assert.deepEqual(names(d.data), ["Duplex", "Clinic", "Mall"]);
+  assert.equal(db.state.tables.extra_pages_drafts[0].data.seo.title, "Unpublished title");
 });
 
 test("a change saved as an edit waiting to be published stays hidden on other pages too", async () => {

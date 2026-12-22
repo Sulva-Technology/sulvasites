@@ -61,7 +61,7 @@ export default function T15UseCases({
           const href = it.linkHref || enquireHref(ctx, it.title);
           const body = (
             <>
-              <span className="t15-car-cover" data-photo={!!cover}>
+              <span className="t15-car-cover" data-item-photo={idx} data-photo={!!cover}>
                 {cover ? (
                   // The title names the card; the borrowed cover is decorative.
                   // eslint-disable-next-line @next/next/no-img-element

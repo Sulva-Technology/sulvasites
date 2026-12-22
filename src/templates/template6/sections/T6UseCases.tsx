@@ -54,7 +54,7 @@ export default function T6UseCases({ section, sectionIndex }: { section: UseCase
             const featured = idx === 0 && items.length > 1;
             return (
               <article key={idx} className="t6-listing t6-reveal" data-featured={featured}>
-                <div className="t6-listing-media">
+                <div className="t6-listing-media" data-item-photo={idx}>
                   <div className="t6-badges">
                     {featured ? <span className="t6-badge t6-badge-accent">Featured</span> : null}
                     <span className="t6-badge">Available</span>

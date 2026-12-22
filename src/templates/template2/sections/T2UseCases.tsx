@@ -50,7 +50,7 @@ export default function T2UseCases({ section, sectionIndex }: { section: UseCase
 
         <div className="t2-stories">
           <article className="t2-lead-story t2-reveal">
-            <div className="t2-lead-media">
+            <div className="t2-lead-media" data-item-photo={0}>
               {leadPhoto ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={leadPhoto.url} alt={leadPhoto.alt || ""} loading="lazy" />

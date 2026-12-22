@@ -40,11 +40,40 @@ test("a separate section is neither filled nor changed", () => {
   assert.equal(carryChanges(home, page(works("B")), kept), kept);
 });
 
-test("the home page borrows a short list", () => {
+test("projects are the same on every page, also when the pages already differed", () => {
   const all = Array.from({ length: 9 }, (_, i) => `W${i}`);
   const pages = fillPages([{ key: "home", data: page(works()) }, { key: "work", data: page(works(...all)) }]);
-  assert.equal(titles(pages.get("home")).length, 6);
-  assert.equal(titles(pages.get("work")).length, 9);
+  assert.deepEqual(titles(pages.get("home")), all);
+
+  const mixed = fillPages([
+    { key: "home", data: page(works("Birthday", "Corporate", "Event")) },
+    { key: "work", data: page({ ...works("Birthday", "Wedding"), title: "Our work" }) },
+    { key: "few", data: page({ ...works("Event"), separate: true }) },
+  ]);
+  assert.deepEqual(titles(mixed.get("home")), ["Birthday", "Corporate", "Event", "Wedding"]);
+  assert.deepEqual(titles(mixed.get("work")), ["Birthday", "Wedding", "Corporate", "Event"]);
+  assert.equal(mixed.get("work").sections[0].title, "Our work", "each page keeps its own heading");
+  assert.deepEqual(titles(mixed.get("few")), ["Event"]);
+});
+
+test("a project's picture shows on a page that has the project without one", () => {
+  const home = page({ ...works(), items: [{ title: "A", description: "a", photoUrl: "https://x/a.jpg" }] });
+  assert.equal(fillFromSite(page(works("A")), [home]).sections[0].items[0].photoUrl, "https://x/a.jpg");
+  assert.equal(fillFromSite(page(works("A")), [home]).sections[0].items[0].description, "A text", "its own words stay");
+});
+
+test("services are one list only between pages that have one in common", () => {
+  const services = (...t) => page({ type: "services", items: t.map((title) => ({ title, desc: title })) });
+  const [home, full, plans] = [services("Photo"), services("Video", "Photo"), services("Basic plan", "Premium plan")];
+  assert.deepEqual(titles(fillFromSite(home, [full, plans])), ["Photo", "Video"]);
+  assert.equal(fillFromSite(plans, [home, full]), plans);
+  assert.deepEqual(titles(carryChanges(services("Photo", "Video"), services("Photo"), full)), ["Photo"]);
+  assert.equal(carryChanges(services("Photo", "Video"), services("Photo"), plans), plans);
+});
+
+test("two project sections on one page do not repeat each other", () => {
+  const out = fillFromSite(page(works("A"), works("B")), [page(works("A", "B", "C"))]);
+  assert.deepEqual([titles(out, 0), titles(out, 1)], [["A", "C"], ["B"]]);
 });
 
 test("editing an item on one page edits it on the others", () => {
@@ -52,33 +81,37 @@ test("editing an item on one page edits it on the others", () => {
   const after = structuredClone(before);
   after.sections[0].items[0].title = "Duplex, Lekki";
   const out = carryChanges(before, after, page({ type: "hero" }, works("Clinic", "Duplex", "Mall")));
-  assert.deepEqual(titles(out, 1), ["Clinic", "Duplex, Lekki", "Mall"]);
+  assert.deepEqual(titles(out, 1), ["Duplex, Lekki", "Clinic", "Mall"]);
 });
 
 test("a page's own wording for an item survives an edit elsewhere", () => {
   const before = page(works("Duplex"));
   const after = structuredClone(before);
-  after.sections[0].items[0] = { title: "Duplex 2", description: "new text" };
+  after.sections[0].items[0].title = "Duplex 2";
   const target = page({ ...works(), items: [{ title: "Duplex", description: "Longer story", photoUrl: "https://x/p.jpg" }] });
   assert.deepEqual(carryChanges(before, after, target).sections[0].items, [{ title: "Duplex 2", description: "Longer story", photoUrl: "https://x/p.jpg" }]);
+  after.sections[0].items[0].description = "new text";
+  assert.equal(carryChanges(before, after, target).sections[0].items[0].description, "new text", "an edit is an edit everywhere");
 });
 
-test("adding and deleting reach pages with the whole list, not a chosen few", () => {
+test("adding, deleting and reordering projects reach every page", () => {
   const whole = page(works("A", "B", "C"));
   const few = page(works("A"));
-  // On the full page: add D, delete A.
-  const after = page(works("B", "C", "D"));
-  assert.deepEqual(titles(carryChanges(whole, after, structuredClone(whole))), ["B", "C", "D"]);
-  assert.deepEqual(titles(carryChanges(whole, page(works("A", "B", "C", "D")), few)), ["A"], "a short list stays short");
-  assert.deepEqual(titles(carryChanges(few, page(works("A", "D")), whole)), ["A", "B", "C", "D"], "new work on home joins the full page");
-  assert.deepEqual(titles(carryChanges(page(works("A", "B")), page(works("A")), whole)), ["A", "B", "C"], "trimming home does not delete work");
+  assert.deepEqual(titles(carryChanges(whole, page(works("B", "C", "D")), structuredClone(whole))), ["B", "C", "D"]);
+  assert.deepEqual(titles(carryChanges(whole, page(works("D", "A", "B", "C")), few)), ["D", "A", "B", "C"]);
+  assert.deepEqual(titles(carryChanges(whole, page(works("C", "A", "B")), page(works("B", "A")))), ["C", "A", "B"]);
+  assert.deepEqual(titles(carryChanges(page(works("A", "B")), page(works("A")), whole)), ["A", "C"], "work the edited page had not seen is kept");
 });
 
-test("reordering follows only when the lists are the same", () => {
-  const a = page(works("A", "B", "C"));
-  const moved = page(works("C", "A", "B"));
-  assert.deepEqual(titles(carryChanges(a, moved, structuredClone(a))), ["C", "A", "B"]);
-  assert.deepEqual(titles(carryChanges(a, moved, page(works("B", "A")))), ["B", "A"]);
+test("in other lists a chosen few stays as chosen", () => {
+  const faq = (...qs) => page({ type: "faq", title: "", items: qs.map((question) => ({ question, answer: "x" })) });
+  const list = (p) => p.sections[0].items.map((i) => i.question);
+  const [whole, few] = [faq("A", "B", "C"), faq("A")];
+  assert.deepEqual(list(carryChanges(whole, faq("A", "B", "C", "D"), few)), ["A"]);
+  assert.deepEqual(list(carryChanges(few, faq("A", "D"), whole)), ["A", "B", "C", "D"]);
+  assert.deepEqual(list(carryChanges(faq("A", "B"), faq("A"), whole)), ["A", "B", "C"]);
+  assert.deepEqual(list(carryChanges(whole, faq("C", "A", "B"), structuredClone(whole))), ["C", "A", "B"]);
+  assert.deepEqual(list(carryChanges(whole, faq("C", "A", "B"), faq("B", "A"))), ["B", "A"]);
 });
 
 test("replacing a gallery picture replaces it everywhere", () => {

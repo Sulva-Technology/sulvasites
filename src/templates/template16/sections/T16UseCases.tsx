@@ -68,7 +68,7 @@ export default function T16UseCases({
             const href = it.linkHref || joinHref(ctx, it.title);
             return (
               <li key={idx} className="t16-circle t16-reveal">
-                <div className="t16-circle-cover" data-photo={!!cover}>
+                <div className="t16-circle-cover" data-item-photo={idx} data-photo={!!cover}>
                   {cover ? (
                     // The title names the card; the borrowed cover is decorative.
                     // eslint-disable-next-line @next/next/no-img-element

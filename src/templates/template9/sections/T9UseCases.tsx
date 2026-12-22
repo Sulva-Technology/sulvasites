@@ -54,7 +54,7 @@ export default function T9UseCases({ section, sectionIndex }: { section: UseCase
             const photo = itemPhoto(it, photos.length ? photos[(idx + offset) % photos.length] : null);
             return (
               <article key={idx} className="t9-programme t9-reveal">
-                <div className="t9-programme-media" data-photo={!!photo}>
+                <div className="t9-programme-media" data-item-photo={idx} data-photo={!!photo}>
                   {photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={photo.url} alt={photo.alt || it.title} loading="lazy" />

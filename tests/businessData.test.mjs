@@ -189,12 +189,18 @@ test("merge: projects -> use_cases, photos appended to gallery without duplicate
   ]);
 });
 
-test("merge: home teaser only when requested", () => {
+test("merge: a long menu is shortened on the home page only", () => {
   const items = Array.from({ length: 10 }, (_, i) => row({ name: `D${i}`, position: i }));
   const p = page([{ type: "services", items: [] }]);
   assert.equal(mergeBusinessData(p, items, { templateKey: "t7", pageKey: "home", homeTeaser: true }).sections[0].items.length, 6);
   assert.equal(mergeBusinessData(p, items, { templateKey: "t7", pageKey: "home", homeTeaser: false }).sections[0].items.length, 10);
   assert.equal(mergeBusinessData(p, items, { templateKey: "t7", pageKey: null, homeTeaser: true }).sections[0].items.length, 10);
+});
+
+test("merge: the home page shows every project", () => {
+  const items = Array.from({ length: 10 }, (_, i) => row({ kind: "project", name: `P${i}`, position: i }));
+  const p = page([{ type: "use_cases", title: "", description: "", items: [] }]);
+  assert.equal(mergeBusinessData(p, items, { templateKey: "t3", pageKey: "home", homeTeaser: true }).sections[0].items.length, 10);
 });
 
 test("orderItems and plan for shop templates", () => {

@@ -422,7 +422,7 @@
 .t14-how-no { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--t14-btn); color: var(--t14-btn-ink); font: 600 12px/1 var(--t14-font); }
 .t14-how-title { margin-top: 18px; font: 600 22px/1.25 var(--t14-display); letter-spacing: -0.01em; }
 .t14-how-desc { margin: 8px 0 24px; font-size: 15px; line-height: 1.6; color: var(--t14-muted); }
-.t14-how-tile { margin-top: auto; aspect-ratio: 4 / 3; border-radius: var(--t14-r-md); overflow: hidden; background: var(--t14-card); display: grid; place-items: center; }
+.t14-how-tile { position: relative; margin-top: auto; aspect-ratio: 4 / 3; border-radius: var(--t14-r-md); overflow: hidden; background: var(--t14-card); display: grid; place-items: center; }
 .t14-how-tile img { width: 100%; height: 100%; object-fit: cover; }
 .t14-how-tile span { font: 600 96px/1 var(--t14-display); letter-spacing: -0.04em; color: var(--t14-subtle); opacity: 0.4; }
 .t14-how-foot { display: grid; justify-items: center; gap: 20px; margin-top: 32px; }
@@ -580,7 +580,7 @@
 .t14-uc-title { font: 600 22px/1.25 var(--t14-display); letter-spacing: -0.01em; }
 .t14-uc-desc { max-width: 46ch; font-size: 15px; line-height: 1.6; color: var(--t14-muted); }
 .t14-uc-link { margin-top: 12px; }
-.t14-uc-tile { margin-top: auto; aspect-ratio: 16 / 10; border-radius: var(--t14-r-md); overflow: hidden; background: var(--t14-card); display: grid; place-items: center; color: var(--t14-subtle); }
+.t14-uc-tile { position: relative; margin-top: auto; aspect-ratio: 16 / 10; border-radius: var(--t14-r-md); overflow: hidden; background: var(--t14-card); display: grid; place-items: center; color: var(--t14-subtle); }
 .t14-uc-tile img { width: 100%; height: 100%; object-fit: cover; }
 
 /* Contact card */

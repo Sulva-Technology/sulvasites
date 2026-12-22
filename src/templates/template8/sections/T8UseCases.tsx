@@ -55,7 +55,7 @@ export default function T8UseCases({ section, sectionIndex }: { section: UseCase
             const Icon = serviceIcon(it.title, idx);
             return (
               <article key={idx} className="t8-care-card t8-reveal">
-                <div className="t8-care-media" data-photo={!!photo}>
+                <div className="t8-care-media" data-item-photo={idx} data-photo={!!photo}>
                   {photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={photo.url} alt={photo.alt || it.title} loading="lazy" />

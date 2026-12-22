@@ -1,5 +1,6 @@
 "use client";
 
+import { onPageScroll, pageScrollY } from "@/templates/shared/scroll";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
@@ -37,10 +38,9 @@ export default function T11Header({
   const navLabels = (socials.nav_labels as Record<string, string>) || {};
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 12);
+    const onScroll = () => setScrolled(pageScrollY() > 12);
     onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return onPageScroll(onScroll);
   }, []);
 
   useEffect(() => {

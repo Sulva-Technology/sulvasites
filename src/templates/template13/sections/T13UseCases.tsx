@@ -50,7 +50,7 @@ export default function T13UseCases({ section, sectionIndex }: { section: UseCas
             const linkText = it.linkText || (enabled ? "" : shop ? "Shop now" : "");
             return (
               <li key={idx} className="t13-collection t13-reveal" style={{ ["--d" as string]: idx % 3 }}>
-                <div className="t13-collection-cover" data-photo={!!cover}>
+                <div className="t13-collection-cover" data-item-photo={idx} data-photo={!!cover}>
                   {cover ? (
                     // The title below names the card; the borrowed cover is decorative.
                     // eslint-disable-next-line @next/next/no-img-element

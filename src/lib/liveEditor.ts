@@ -178,6 +178,8 @@ export type PictureTap = {
   nth: number;
   /** How many pictures the section shows. */
   count: number;
+  /** The item whose cover was tapped, when the design marks it (data-item-photo). It may have no picture yet. */
+  item?: number;
 };
 
 /** Which stored picture a tapped one is. Null when the design drew it. */
@@ -201,7 +203,7 @@ export function pictureTarget(
   const own = (s as { image?: SectionImage }).image?.url?.trim();
   // A home banner without a picture of its own opens with the first gallery photo on the page, else on the site.
   const lead = [ctx.shown, ...ctx.pages.map((p) => p.data)].flatMap((p) => p.sections).filter((x) => x?.type === "gallery").flatMap(listOf).find((i) => i.url)?.url;
-  if (own && own === url) return { kind: "section", section, label: s.type === "hero" ? "Main picture" : "Picture" };
+  if (own && own === url && tap.item === undefined) return { kind: "section", section, label: s.type === "hero" ? "Main picture" : "Picture" };
 
   const list = listOf(s);
   const field = s.type === "gallery" || s.type === "backed_by" ? "url" : "photoUrl";
@@ -218,6 +220,7 @@ export function pictureTarget(
     return at < 0 ? null : { kind: "gallery", url, label };
   };
 
+  if (tap.item !== undefined) return onItem(tap.item);
   const match = list.findIndex((i) => i[field] === url);
   if (match >= 0) return onItem(match) ?? elsewhere();
   if (url && url === ctx.logoUrl) return { kind: "logo", label: "Logo" };

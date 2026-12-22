@@ -1,6 +1,7 @@
 // Content that belongs to the business, not to one page: projects, services, reviews, team, photos...
 // It is stored inside each page, so two rules keep one list everywhere:
-//   1. fillFromSite: a list left empty on a page shows the one the site already has.
+//   1. fillFromSite: a list left empty on a page shows the one the site already has. Projects are one list
+//      on every page; services, reviews and team are too once two pages share an item.
 //   2. carryChanges: a change to an item on one page is made wherever that item appears.
 // A page can opt out per section with `separate: true`.
 // Pure; relative imports only (Node test runner).
@@ -9,7 +10,7 @@ import type { PageData, Section } from "./pageSchema.ts";
 type Item = Record<string, unknown>;
 type ListDef = { field: "items" | "members" | "images" | "logos"; key: (item: Item) => string };
 
-/** Items a list borrowed onto the home page shows when the full list lives on another page. */
+/** Photos, questions and the like that the home page shows when it borrows them from another page. */
 export const HOME_FILL_MAX = 6;
 
 const text = (v: unknown) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().toLowerCase() : "");
@@ -23,6 +24,14 @@ const LISTS: Partial<Record<Section["type"], ListDef>> = {
   team: { field: "members", key: (i) => text(i.name) || text(i.bio) },
   gallery: { field: "images", key: (i) => (typeof i.url === "string" ? i.url.trim() : "") },
   backed_by: { field: "logos", key: (i) => text(i.name) || text(i.url) },
+};
+
+/**
+ * Lists that are complete on every page. "related": only between pages that already have an item in common,
+ * so a Pricing page's plans do not end up among the services.
+ */
+const ONE_LIST: Partial<Record<Section["type"], "always" | "related">> = {
+  use_cases: "always", services: "related", testimonials: "related", team: "related",
 };
 
 export function isSharedType(type: string): boolean {
@@ -48,9 +57,39 @@ export function hasContent(section: Section): boolean {
   return !def || filled(section, def).length > 0;
 }
 
+const blank = (v: unknown) => v === undefined || v === null || (typeof v === "string" && !v.trim());
+
+/** `item` with the fields it leaves empty taken from `from`. The same object when there are none. */
+function complete(item: Item, from: Item): Item {
+  const missing = Object.keys(from).filter((k) => blank(item[k]) && !blank(from[k]));
+  return missing.length ? { ...item, ...Object.fromEntries(missing.map((k) => [k, from[k]])) } : item;
+}
+
+/** `own` in its own order, then what the other lists have on top. The same array when it is already complete. */
+function joinLists(own: Item[], lists: Item[][], def: ListDef, related: boolean): Item[] {
+  let out = own;
+  let left = lists;
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const list of left) {
+      const keys = new Map(list.map((i) => [def.key(i), i]));
+      if (related && !out.some((i) => keys.has(def.key(i)))) continue;
+      left = left.filter((l) => l !== list);
+      grew = true;
+      const known = new Set(out.map(def.key));
+      const next = [
+        ...out.map((i) => { const same = keys.get(def.key(i)); return same ? complete(i, same) : i; }),
+        ...[...keys].filter(([k]) => !known.has(k)).map(([, i]) => ({ ...i })),
+      ];
+      if (next.length !== out.length || next.some((i, n) => i !== out[n])) out = next;
+    }
+  }
+  return out;
+}
+
 /**
  * The page with its empty lists filled from the site's other pages (first match wins, so pass them in
- * order: home, about, contact, then extra pages). Returns the same object when nothing was missing.
+ * order: home, about, contact, then extra pages), and its ONE_LIST lists completed. Returns the same object when nothing was missing.
  */
 export function fillFromSite(page: PageData, others: PageData[], opts: { home?: boolean } = {}): PageData {
   const all = sectionsOf(page);
@@ -69,13 +108,26 @@ export function fillFromSite(page: PageData, others: PageData[], opts: { home?: 
     }
 
     const def = LISTS[s.type];
+    if (!def) return s;
+    const one = ONE_LIST[s.type];
+    const lists = () => others.map((p) => linked(p, s.type).flatMap((o) => filled(o, def))).filter((l) => l.length > 0);
+    if (one && !done.has(s.type) && filled(s, def).length > 0) {
+      done.add(s.type);
+      // Items in the page's other sections of this kind are on the page already.
+      const here = new Set(all.filter((o) => o !== s && o.type === s.type).flatMap((o) => filled(o, def)).map(def.key));
+      const own = filled(s, def);
+      const joined = joinLists(own, lists().map((l) => l.filter((i) => !here.has(def.key(i)))), def, one === "related");
+      if (joined === own) return s;
+      changed = true;
+      return { ...s, [def.field]: joined } as unknown as Section;
+    }
     // One filled list of a kind is enough; a second, empty one stays as the owner left it.
-    if (!def || done.has(s.type) || all.some((o) => o.type === s.type && filled(o, def).length > 0)) return s;
+    if (done.has(s.type) || all.some((o) => o.type === s.type && filled(o, def).length > 0)) return s;
     done.add(s.type);
     const source = others.flatMap((p) => linked(p, s.type)).find((o) => filled(o, def).length > 0);
     if (!source) return s;
-    const items = filled(source, def).map((i) => ({ ...i }));
-    const next: Record<string, unknown> = { ...s, [def.field]: opts.home ? items.slice(0, HOME_FILL_MAX) : items };
+    const items = (one ? joinLists(filled(source, def), lists(), def, one === "related") : filled(source, def)).map((i) => ({ ...i }));
+    const next: Record<string, unknown> = { ...s, [def.field]: opts.home && !one ? items.slice(0, HOME_FILL_MAX) : items };
     for (const f of ["title", "subtitle", "description"]) {
       const from = (source as unknown as Record<string, unknown>)[f];
       if (f in s && !text(next[f]) && text(from)) next[f] = from;
@@ -135,9 +187,31 @@ function diffItems(was: Item[], now: Item[], def: ListDef): Diff {
   };
 }
 
+/** `now` as another page should hold it: edits win, but wording that page has of its own and nobody touched stays. */
+function sameAs(now: Item[], was: Item[], there: Item[], d: Diff, def: ListDef): Item[] {
+  const mine = new Map(there.map((i) => [def.key(i), i]));
+  const list = now.map((n): Item => {
+    const edit = d.changed.find((c) => c.now === n);
+    const own = mine.get(def.key(edit?.old ?? n)) ?? mine.get(def.key(n));
+    if (!own) return { ...n };
+    if (!edit) return complete(own, n);
+    const next = { ...own };
+    for (const f of new Set([...Object.keys(edit.old), ...Object.keys(n)])) {
+      if (eq(edit.old[f], n[f])) continue;
+      if (n[f] === undefined) delete next[f];
+      else next[f] = n[f];
+    }
+    return next;
+  });
+  // Items the edited page had not seen yet are not lost.
+  const seen = new Set([...was, ...now].map(def.key));
+  return [...list, ...there.filter((i) => !seen.has(def.key(i)))];
+}
+
 /**
  * `target` with the change from `before` to `after` made to it too, or `target` itself if it is not affected.
- *  - An edited item is edited wherever it appears; wording a page gave the item itself is kept.
+ *  - A ONE_LIST list becomes the same on the other page: items, order and whatever was edited.
+ *  - In the others, an edited item is edited wherever it appears; wording a page gave the item itself is kept.
  *  - New items join pages that show the whole list, and deleted ones leave them; a page showing only
  *    a chosen few keeps its choice.
  *  - Removing a whole section only affects its own page.
@@ -164,6 +238,14 @@ export function carryChanges(before: PageData, after: PageData, target: PageData
     if (stable(was) === stable(now)) continue;
 
     const d = diffItems(was, now, def);
+    const one = ONE_LIST[type];
+    if (one && mine.length === 1 && (one === "always" || there.some((i) => was.some((w) => def.key(w) === def.key(i))))) {
+      const list = sameAs(now, was, there, d, def);
+      if (stable(list) === stable(listOf(mine[0]!, def))) continue;
+      touched = true;
+      sections = sections.map((s) => (s === mine[0] ? ({ ...s, [def.field]: list } as unknown as Section) : s));
+      continue;
+    }
     const drop = has(was, there) ? new Set(d.removed.map(def.key)) : new Set<string>();
     const known = new Set(there.map(def.key));
     const add = has(there, was) ? d.added.filter((i) => !known.has(def.key(i))) : [];

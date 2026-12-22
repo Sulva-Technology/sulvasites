@@ -1,5 +1,6 @@
 "use client";
 
+import { onPageScroll, pageScrollY } from "@/templates/shared/scroll";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
@@ -59,12 +60,12 @@ export default function T13Composer() {
   // Home: appear once the hero is behind us.
   useEffect(() => {
     if (!eligible || onList) return;
-    const onScroll = () => setScrolled(window.scrollY > window.innerHeight * 0.7);
+    const onScroll = () => setScrolled(pageScrollY() > window.innerHeight * 0.7);
     onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const stop = onPageScroll(onScroll);
     window.addEventListener("resize", onScroll);
     return () => {
-      window.removeEventListener("scroll", onScroll);
+      stop();
       window.removeEventListener("resize", onScroll);
     };
   }, [eligible, onList]);

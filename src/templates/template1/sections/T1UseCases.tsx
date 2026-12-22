@@ -52,7 +52,7 @@ export default function T1UseCases({ section, sectionIndex }: { section: UseCase
             const photo = itemPhoto(it, photos.length ? photos[(idx + 1) % photos.length] : null);
             return (
               <article key={idx} className="t1-case t1-reveal">
-                <div className="t1-case-media">
+                <div className="t1-case-media" data-item-photo={idx}>
                   {photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={photo.url} alt={photo.alt || ""} loading="lazy" />

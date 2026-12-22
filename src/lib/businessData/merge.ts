@@ -6,8 +6,9 @@ import { DAYS, DIETARY, PROJECT_STATUSES, kindDef, kindsForCategory, type KindDe
 import { formatKobo } from "./price.ts";
 import type { BusinessItemRow, BusinessKind } from "./types.ts";
 
-/** Items shown on the home page when the site has other pages (a teaser, the full list lives elsewhere). */
-export const HOME_TEASER: Record<SectionTarget, number> = { services: 6, use_cases: 6, team: 4 };
+/** A whole menu or timetable is too long for the home page of a site that has a page for it. Everything else shows in full. */
+export const HOME_TEASER_MAX = 6;
+const HOME_TEASER_KINDS: readonly BusinessKind[] = ["menu_item", "timetable_slot"];
 /** Max gallery photos contributed by business items. */
 export const GALLERY_ADD_MAX = 12;
 
@@ -157,7 +158,8 @@ export function mergeBusinessData(page: PageData, items: BusinessItemRow[], opts
   if (!hidden.size && !plan.services && !plan.team && !plan.use_cases && plan.gallery.length === 0) return page;
 
   const teaser = opts.homeTeaser && opts.pageKey === "home";
-  const cap = <T,>(list: T[], target: SectionTarget): T[] => (teaser ? list.slice(0, HOME_TEASER[target]) : list);
+  const cap = <T,>(list: T[], target: SectionTarget): T[] =>
+    teaser && HOME_TEASER_KINDS.includes(plan.rows[target]?.[0]?.kind as BusinessKind) ? list.slice(0, HOME_TEASER_MAX) : list;
 
   const sections = page.sections.filter((s) => !hidden.has(s.type)).map((s): Section => {
     switch (s.type) {

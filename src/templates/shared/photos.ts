@@ -42,7 +42,7 @@ const HERO_PICTURES: Record<SectionPlace["page"], string> = {
 };
 const SECTION_PICTURES: Partial<Record<Section["type"], string>> = { values: "t8 t14", richtext: "t5", testimonials: "t14" };
 const ITEM_PICTURES: Partial<Record<Section["type"], string>> = {
-  use_cases: "t1 t2 t6 t7 t8 t9 t11 t12 t13 t14 t15 t16",
+  use_cases: "t1 t2 t3 t6 t7 t8 t9 t11 t12 t13 t14 t15 t16",
   services: "t14",
 };
 const lists = (designs: string | undefined, templateKey: string) => !!designs?.split(" ").includes(templateKey);

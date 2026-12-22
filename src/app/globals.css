@@ -144,6 +144,25 @@ span[data-inline-edit="true"]:empty {
   outline: 2px solid var(--color-koi-orange);
   outline-offset: -2px;
 }
+[data-live-edit] [data-item-photo] {
+  cursor: pointer;
+}
+[data-live-edit] [data-item-photo]:not(:has(img, video))::after {
+  content: "Tap to add a photo";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  z-index: 3;
+  width: max-content;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--color-koi-ink);
+  color: #fff;
+  font: 500 13px/1.2 system-ui, sans-serif;
+  opacity: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
 /* Entrance effects would hide a section that was just added. */
 [data-live-edit] [class*="-reveal"]:not([data-visible="true"]) {
   opacity: 1 !important;

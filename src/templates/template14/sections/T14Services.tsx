@@ -87,7 +87,7 @@ export default function T14Services({
                     onCommit={(next) => setItem("items", items, idx, { desc: next })}
                   />
                 ) : null}
-                <div className="t14-how-tile" data-photo={!!photo} aria-hidden="true">
+                <div className="t14-how-tile" data-item-photo={idx} data-photo={!!photo} aria-hidden="true">
                   {photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={photo.url} alt="" loading="lazy" />

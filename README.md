@@ -153,7 +153,8 @@ drafts; existing sites can add them from the site's *Extra pages* panel. Publish
 drafts until Publish. What a tap changes is decided in `lib/liveEditor.ts`.
 
 **Shared content:** projects, services, reviews, FAQs, team, photos and logos are one list per site. A page whose list is
-empty shows the site's list, and a change on one page is made on every page with the same item (`lib/sharedContent.ts`,
+empty shows the site's list. Projects are complete on every page; services, reviews and team are too between pages that share
+an item. A change on one page is made on every page with the same item (`lib/sharedContent.ts`,
 `lib/sitePages.ts`). A section can opt out with "Same on every page".
 
 **Pictures:** which designs show a picture where is listed in `templates/shared/photos.ts` and checked against the designs
