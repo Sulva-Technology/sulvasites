@@ -1,0 +1,94 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="icon" href="data:,"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/300.css"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/400.css"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/500.css"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/600.css"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/700.css"><link rel="stylesheet" href="/nm/@fontsource/inter-tight/800.css"><link rel="stylesheet" href="/nm/@fontsource/instrument-serif/400.css"><link rel="stylesheet" href="/nm/@fontsource/instrument-serif/400-italic.css"><link rel="stylesheet" href="/base.css"><script type="importmap">{"imports":{"three":"/nm/three/build/three.module.js","three/addons/":"/nm/three/examples/jsm/"}}</script>
+<title>Sulva Sites tutorial</title>
+<style>
+#root{background:#f4f7fc;color:var(--ink)}
+.hd{font-weight:600;letter-spacing:-.045em;line-height:1.03;white-space:nowrap}
+.hd .m{color:#0a4fe0}
+.screen{overflow:hidden;background:#fff}
+.bar{background:#eef2f9;display:grid;place-items:center;color:#3b4459;letter-spacing:-.02em;font-weight:500}
+.chip{border-radius:99px;background:#0a0f1f;color:#fff;font-weight:600;white-space:nowrap;letter-spacing:-.02em}
+.card{background:#fff;border-radius:34px;box-shadow:0 40px 90px -36px rgba(20,45,120,.45),0 2px 10px rgba(20,45,120,.08)}
+</style></head><body><div id="root"></div>
+<script type="module">
+import { W,H,V,el,css,show,seg,out,inn,io,expo,back,lerp,clamp,lockup,finish } from "/lib.js";
+const [D,S]=await Promise.all(["/tut/assets/timeline.json","/tut/assets/shots.json"].map(u=>fetch(u).then(r=>r.json())));
+const B=D.beats, by=Object.fromEntries(B.map(b=>[b.id,b]));
+const LAB=["","Your business","Pick a look","Your content","Pick a plan","Your account","Building"];
+// background
+const bl=[["#bfe3ff",.8],["#d9e4ff",.9]].map(([c,o])=>el(root,"","",{width:"1500px",height:"1200px",borderRadius:"50%",background:`radial-gradient(closest-side,${c},transparent)`,opacity:o}));
+// phone: K = video pixels per phone pixel
+const K=V?2.08:1.98, PW=S.VW*K, PH=S.VH*K, BAR=V?88:78, FR=V?16:14, PX=V?(W-PW)/2:W-PW-190, PY=V?430:70;
+const cam=el(root,"","",{left:PX+"px",top:PY+"px",width:PW+"px",height:PH+BAR+"px"});
+el(cam,"","",{inset:-FR+"px",borderRadius:(V?84:74)+"px",background:"#0c111d",boxShadow:"0 90px 160px -50px rgba(14,40,120,.5),0 0 0 3px #29314a inset"});
+const scr=el(cam,"screen","",{inset:0,borderRadius:(V?68:60)+"px"});
+const bar=el(scr,"bar","",{left:0,right:0,top:0,height:BAR+"px",fontSize:BAR*.36+"px",zIndex:3}),barT=el(bar,"","",{position:"relative",background:"#fff",borderRadius:"99px",padding:`${BAR*.13}px ${BAR*.5}px`,whiteSpace:"nowrap"});
+const view=el(scr,"","",{left:0,top:BAR+"px",width:PW+"px",height:PH+"px",overflow:"hidden"});
+const cv=[0,1].map(()=>{const c=document.createElement("canvas");c.width=S.VW*2.4;c.height=S.VH*2.4;css(c,{position:"absolute",left:0,top:0,width:PW+"px",height:PH+"px"});view.appendChild(c);return c});
+const ring=el(view,"","",{border:"6px solid #ff5a2c",boxShadow:"0 0 0 9999px rgba(10,15,31,.0),0 10px 30px rgba(255,90,44,.35)"});
+const dot=el(view,"","",{width:"92px",height:"92px",marginLeft:"-46px",marginTop:"-46px",borderRadius:"50%",background:"rgba(255,90,44,.38)",border:"5px solid #ff5a2c"});
+const spin=el(view,"","",{borderRadius:"50%",border:`${4*K}px solid rgba(10,79,224,.2)`,borderTopColor:"#0a4fe0"});
+// words
+const txt=el(root,"fill"),TX=V?0:150,TA=V?"center":"left";
+const chip=el(txt,"chip","",{fontSize:(V?34:32)+"px",padding:V?"13px 28px":"13px 28px",top:(V?84:300)+"px",...(V?{left:"50%"}:{left:TX+"px"})});
+const heads=B.filter(b=>b.id!=="end").map(b=>{const[x,y]=b.head.split("|");const e=el(txt,"hd",`${x}${y?`<br><span class="m">${y}</span>`:""}`,{fontSize:(V?(b.id==="hook"?92:96):(b.id==="hook"?70:98))+"px",textAlign:TA,left:TX+"px",width:V?W+"px":"900px",top:(V?176:392)+"px"});return{e,b}});
+const dots=[1,2,3,4,5,6].map((i)=>el(txt,"","",{height:"10px",borderRadius:"9px",width:(V?120:96)+"px",left:(V?(W-6*120-5*14)/2+(i-1)*134:TX+(i-1)*108)+"px",top:(V?40:690)+"px",background:"#d5deee",overflow:"hidden"}));
+const fills=dots.map(d=>el(d,"","",{left:0,top:0,bottom:0,background:"#0a4fe0",borderRadius:"9px"}));
+// where to paste the prompt
+const ais=["ChatGPT","Gemini","Claude"].map((n,i)=>el(root,"card",n,{padding:V?"26px 46px":"24px 42px",fontSize:(V?50:46)+"px",fontWeight:600,whiteSpace:"nowrap",borderRadius:"99px",left:(V?[70,415,730][i]:TX+[0,280,520][i])+"px",top:(V?1500:760)+"px"}));
+// the link, and where it goes
+const link=el(root,"card","amara-glam.sulvasites.com",{fontSize:(V?62:58)+"px",fontWeight:600,color:"#0a4fe0",padding:V?"40px 0":"38px 0",width:(V?920:900)+"px",textAlign:"center",left:(V?80:W/2-450)+"px",top:(V?560:440)+"px",whiteSpace:"nowrap"});
+const I=(p)=>`<svg viewBox="0 0 24 24" style="width:58px;height:58px;fill:none;stroke:#0a4fe0;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block">${p}</svg>`;
+const sh=[["Instagram bio",'<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.6"/><path d="M16.6 7.4h.01"/>',2.0],["WhatsApp status",'<circle cx="12" cy="12" r="8.6" stroke-dasharray="11 3"/><circle cx="12" cy="12" r="3.4"/>',3.3],["Every customer who asks",'<path d="M4 5h16v11H10l-5 4v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>',4.9]].map(([n,p,t],i)=>{const e=el(root,"card","",{left:(V?130:[150,630,1150][i])+"px",top:(V?800+i*210:660)+"px",width:(V?820:[440,480,620][i])+"px",height:"160px"});const r=el(e,"",`${I(p)}<span>${n}</span>`,{position:"absolute",inset:0,display:"flex",alignItems:"center",gap:"26px",paddingLeft:"38px",fontSize:(V?52:42)+"px",fontWeight:600,whiteSpace:"nowrap",letterSpacing:"-.03em"});return{e,t}});
+const live=el(root,"chip","Live",{background:"#12b76a",fontSize:"34px",padding:"14px 30px"});
+// end
+const end=el(root,"fill","",{background:"#f4f7fc"});
+const lg=el(end,"",lockup(V?150:160,"#0a0f1f","#0a4fe0"),{left:0,width:W+"px",top:H/2-(V?230:190)+"px"});css(lg.firstChild,{position:"relative",justifyContent:"center"});
+const e1=el(end,"hd","Start free today",{left:0,width:W+"px",textAlign:"center",fontSize:(V?104:100)+"px",top:H/2+(V?0:10)+"px"});
+const e2=el(end,"chip","sulvasites.com",{background:"#0a4fe0",fontSize:"56px",padding:"26px 60px",left:"50%",top:H/2+(V?180:170)+"px"});
+const e3=el(end,"","7 days free. No card.",{left:0,width:W+"px",textAlign:"center",fontSize:"38px",color:"#6b7387",top:H/2+(V?330:310)+"px"});
+
+// ---------- stills: only the ones near the current time are kept decoded ----------
+const cache=new Map();
+async function pic(f){if(cache.has(f))return cache.get(f);const p=fetch("/tut/assets/shots/"+f).then(r=>r.blob()).then(createImageBitmap);cache.set(f,p);if(cache.size>14){const k=cache.keys().next().value;cache.get(k).then(b=>b.close());cache.delete(k)}return p}
+const frameAt=(id,l)=>{const f=S.beats[id].frames;let r=f[0].img;for(const x of f)if(x.t<=l+1e-4)r=x.img;return r};
+const shotOf=(b)=>S.beats[b.id]?b.id:"site";
+async function draw(c,id,l){const b=await pic(frameAt(id,l));c.getContext("2d").drawImage(b,0,0,c.width,c.height)}
+const local=(b,t)=>t-b.t0;
+
+const render=async(t)=>{
+ bl.forEach((b,i)=>css(b,{left:[-500,W-900][i]+Math.sin(t*.3+i*2)*150+"px",top:[-600,H-650][i]+Math.cos(t*.27+i)*110+"px"}));
+ let bi=B.findIndex(b=>t<b.t1);if(bi<0)bi=B.length-1;const b=B[bi],l=t-b.t0,prev=B[bi-1];
+ const id=shotOf(b),sb=S.beats[id],ll=S.beats[b.id]?l:99;
+ // screens: new pages slide over the old one when the page changes
+ await draw(cv[0],id,ll);
+ const turn=prev&&S.beats[b.id]&&b.page&&l<.45;show(cv[1],!!turn);
+ if(turn){await draw(cv[1],prev.id,99);const k=out(seg(l,0,.45),4);cv[0].style.transform=`translateX(${(1-k)*PW}px)`;cv[1].style.transform=`translateX(${-k*PW*.3}px)`;cv[1].style.zIndex=0;cv[0].style.zIndex=1}else cv[0].style.transform="none";
+ barT.textContent=sb.addr;
+ // camera
+ const inK=back(seg(t,0,1)),share=by.share,endb=by.end,go=inn(seg(t,share.t0-.05,share.t0+.45),2);
+ let fy=0;for(const f of (sb.focus||[]))fy=lerp(fy,clamp((f.y-S.VH*.42)/(S.VH*.42),0,1),io(seg(l,f.t-.35,f.t+.35)));
+ if(b.id==="dash")fy=io(seg(l,.5,1.1));
+ const over=Math.max(0,PY+PH+BAR+FR+40-H);
+ css(cam,{transform:`translateY(${(1-inK)*900+go*H-(V?0:over*fy)+Math.sin(t*.9)*4}px)`});show(cam,go<1);
+ // ring and taps
+ const rg=sb.ring,ro=S.beats[b.id]&&rg&&l>=rg.t&&l<rg.end;show(ring,!!ro);
+ if(ro){const k=back(seg(l,rg.t,rg.t+.35)),pd=lerp(44,14,k)*K/2+3*Math.sin((l-rg.t)*7);css(ring,{left:(rg.x-rg.w/2)*K-pd+"px",top:(rg.y-rg.h/2)*K-pd+"px",width:rg.w*K+pd*2+"px",height:rg.h*K+pd*2+"px",borderRadius:Math.min(rg.h*K/2+pd,44)+"px",opacity:clamp((l-rg.t)/.15)*(1-seg(l,rg.end-.2,rg.end)),zIndex:2})}
+ let tp=null;for(const x of sb.taps||[])if(S.beats[b.id]&&l>=x.t-.3&&l<x.t+.4)tp=x;show(dot,!!tp);
+ if(tp){const a=out(seg(l,tp.t-.3,tp.t)),z=seg(l,tp.t,tp.t+.4);css(dot,{left:tp.x*K+"px",top:tp.y*K+"px",opacity:a*(1-z),transform:`scale(${lerp(1.7,.75,a)+z*1.2})`,zIndex:2})}
+ const sp=b.id==="build"&&sb.spin;show(spin,!!sp);if(sp)css(spin,{left:(sp.x-20)*K+"px",top:(sp.y-20)*K+"px",width:40*K+"px",height:40*K+"px",transform:`rotate(${t*360}deg)`,zIndex:2});
+ // words
+ for(const h of heads){const on=t>=h.b.t0&&t<h.b.t1;show(h.e,on);if(!on)continue;const k=expo(seg(t,h.b.t0+.05,h.b.t0+.65)),x=inn(seg(t,h.b.t1-.22,h.b.t1),2);css(h.e,{opacity:clamp((t-h.b.t0)/.2)*(1-x),transform:`translateY(${(1-k)*46-x*24}px)`})}
+ const st=b.step,ch=st>=1&&st<=6?`Step ${st} of 6 · ${LAB[st]}`:st===7?"Done. You are online":"";show(chip,!!ch);chip.textContent=ch;chip.style.background=st===7?"#12b76a":"#0a0f1f";const first=B.find(x=>x.step===st),ck=back(seg(t,first.t0,first.t0+.4));chip.style.transform=`translateX(${V?"-50%":"0"}) scale(${ck})`;chip.style.transformOrigin=V?"50% 50%":"0 50%";
+ dots.forEach((d,i)=>{show(d,st>0);const g=B.filter(x=>x.step===i+1);fills[i].style.width=100*seg(t,g[0].t0,g[g.length-1].t1)+"%"});
+ // prompt destinations
+ ais.forEach((e,i)=>{const a=by.cont2.t0+2.45+i*.85,z=by.cont2.t1,on=t>=a&&t<z;show(e,on);if(on)css(e,{transform:`translateY(${(1-back(seg(t,a,a+.45)))*70}px)`,opacity:clamp((t-a)/.15)*(1-seg(t,z-.25,z))})});
+ // share
+ {const on=b.id==="share";show(link,on);show(live,on);if(on){const k=back(seg(l,.3,.8));css(link,{transform:`scale(${lerp(.6,1,k)})`,opacity:clamp((l-.3)/.15)});css(live,{left:(V?W/2-60:W/2-60)+"px",top:(V?520:400)+"px",transform:`scale(${Math.max(0,back(seg(l,.7,1.1)))})`})}
+ sh.forEach(({e,t:a})=>{const o=on&&l>=a-.15;show(e,o);if(o)css(e,{transform:`translateY(${(1-back(seg(l,a-.15,a+.35)))*80}px)`,opacity:clamp((l-a+.15)/.15)})});
+ if(on&&!V){const h=heads.find(h=>h.b===b).e;css(h,{left:0,width:W+"px",textAlign:"center",top:"130px"});show(chip,false);dots.forEach(d=>show(d,false))}}
+ // end
+ {const on=b.id==="end";show(end,on);if(on){css(end,{opacity:seg(l,0,.25)});const p=(e,a,x="")=>css(e,{opacity:clamp((l-a)/.2),transform:`${x} translateY(${(1-expo(seg(l,a,a+.7)))*50}px)`});p(lg,.05);p(e1,.25);p(e2,.9,"translateX(-50%)");p(e3,1.3)}}
+};
+await finish(render);
+await render(+(new URLSearchParams(location.search).get("t")||0));
+</script></body></html>

@@ -184,4 +184,5 @@ def minimal():
     s.save("minimal", 0.9, 2.6, 0.5)
 
 
-trailer(); product(); minimal()
+if __name__ == "__main__":
+    trailer(); product(); minimal()

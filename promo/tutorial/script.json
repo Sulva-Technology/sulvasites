@@ -1,0 +1,20 @@
+[
+  {"id":"hook","step":0,"head":"Get your business online,|from your phone.","say":"Here's how to get your business online with Sulva Sites, right from your phone."},
+  {"id":"home","step":0,"head":"Go to|sulvasites.com","say":"Go to sulva sites dot com, and tap, Start seven day free trial. You don't need a card."},
+  {"id":"biz1","step":1,"head":"Tell us about|your business","say":"First, tell us about your business. Your business name. What you do. Your city. And your WhatsApp number."},
+  {"id":"biz2","step":1,"head":"Selling online?|Tick the box","say":"If you want to sell online, tick this box. Then tap Next."},
+  {"id":"look1","step":2,"head":"Pick a look","say":"Now, pick a look. We suggest designs that fit your business, or you can see them all."},
+  {"id":"look2","step":2,"head":"Change anything|later","say":"Tap the one you like. You can change the words, photos and colours later."},
+  {"id":"cont1","step":3,"head":"Add your logo","say":"Next, your content. Add your logo, and we'll pick up your brand colours from it."},
+  {"id":"cont2","step":3,"head":"Let your AI|do the typing","say":"Want it to sound like you? Copy this prompt into ChatGPT, Gemini or Claude, and answer its questions."},
+  {"id":"cont3","step":3,"head":"Paste the answer|back here","say":"Then paste the answer back here. In a hurry? Skip this step, and we'll write everything for you."},
+  {"id":"plan","step":4,"head":"Pay nothing|today","say":"Pick a plan. You pay nothing today. The first seven days are free."},
+  {"id":"acct","step":5,"head":"Create your|account","say":"Create your account, with your name, your email, and a password."},
+  {"id":"code","step":5,"head":"Check your email|for a code","say":"We'll email you a code. Type it in, then tap, Verify and build my site."},
+  {"id":"build","step":6,"head":"We build it|for you","say":"Now we build your site. We write your pages, choose photos, and publish it. This can take up to a minute."},
+  {"id":"dash","step":7,"head":"This is your|dashboard","say":"Welcome to your dashboard. Take the quick tour, or skip it."},
+  {"id":"link","step":7,"head":"Here is|your link","say":"And here it is. Your own link. Your website is already live."},
+  {"id":"site","step":7,"head":"Your website,|live","say":"Tap it, and meet your new website."},
+  {"id":"share","step":7,"head":"Now share it|everywhere","say":"Now share it. Put it in your Instagram bio, on your WhatsApp status, and send it to every customer who asks."},
+  {"id":"end","step":0,"head":"Start free today","say":"Start free today, at sulva sites dot com."}
+]

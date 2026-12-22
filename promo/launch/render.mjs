@@ -1,6 +1,7 @@
 // Renders one launch film. Usage:
 //   node promo/launch/render.mjs <trailer|product|minimal> <wide|square|tall> stills 1.2,3.4
 //   node promo/launch/render.mjs <film> <shape> video [workers]
+// The film "tutorial" lives in promo/tutorial and takes its length from its timeline.json.
 import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -12,26 +13,27 @@ const require = createRequire(import.meta.url);
 let pw; try { pw = require("playwright"); } catch { pw = require("playwright-core"); }
 const NM = process.env.LAUNCH_NODE_MODULES || join(HERE, "node_modules");
 const FFMPEG = process.env.FFMPEG || "ffmpeg", FPS = 30;
-export const DUR = { trailer: 44, product: 58, minimal: 32 };
+const TUT = join(HERE, "../tutorial"), TL = join(TUT, "assets/timeline.json");
+export const DUR = { trailer: 44, product: 58, minimal: 32, tutorial: existsSync(TL) ? JSON.parse(readFileSync(TL, "utf8")).total : 0 };
 const SHAPES = { wide: [1920, 1080], square: [1080, 1080], tall: [1080, 1920] };
 const [film, shape, mode = "stills", arg] = process.argv.slice(2);
 const [W, H] = SHAPES[shape], OUT = join(HERE, "../out/launch"); mkdirSync(OUT, { recursive: true });
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".jpg": "image/jpeg", ".woff2": "font/woff2", ".woff": "font/woff" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".jpg": "image/jpeg", ".json": "application/json", ".woff2": "font/woff2", ".woff": "font/woff" };
 const srv = createServer((req, res) => {
   const p = normalize(decodeURIComponent(req.url.split("?")[0])).replace(/^(\.\.[/\\])+/, "");
-  const f = p.startsWith("/nm/") ? join(NM, p.slice(4)) : join(HERE, p);
+  const f = p.startsWith("/nm/") ? join(NM, p.slice(4)) : p.startsWith("/tut/") ? join(TUT, p.slice(5)) : join(HERE, p);
   if (!existsSync(f)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { "content-type": TYPES[extname(f)] || "application/octet-stream" }); res.end(readFileSync(f));
 }).listen(0, "127.0.0.1");
 await new Promise((r) => srv.on("listening", r));
-const url = `http://127.0.0.1:${srv.address().port}/${film}.html?w=${W}&h=${H}${shape === "tall" ? "&v=1" : ""}`;
+const url = `http://127.0.0.1:${srv.address().port}/${film === "tutorial" ? "tut/" : ""}${film}.html?w=${W}&h=${H}${shape === "tall" ? "&v=1" : ""}`;
 async function open() {
   const b = await pw.chromium.launch({ executablePath: process.env.CHROME || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });
   p.on("pageerror", (e) => console.log("pageerror", e.message)); p.on("console", (m) => m.type() === "error" && console.log("console", m.text()));
   await p.goto(url); await p.waitForFunction(() => window.isReady, null, { timeout: 60000 });
   const cdp = await p.context().newCDPSession(p);
-  const grab = async (t, q = 95) => { await p.evaluate((x) => new Promise((r) => { window.render(x); requestAnimationFrame(() => r()); }), t); return Buffer.from((await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: q, optimizeForSpeed: true })).data, "base64"); };
+  const grab = async (t, q = 95) => { await p.evaluate((x) => new Promise(async (r) => { await window.render(x); requestAnimationFrame(() => r()); }), t); return Buffer.from((await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: q, optimizeForSpeed: true })).data, "base64"); };
   return { b, grab };
 }
 if (mode === "stills") {
@@ -39,7 +41,7 @@ if (mode === "stills") {
   for (const t of arg.split(",").map(Number)) writeFileSync(join(OUT, "stills", `${film}_${shape}_${t.toFixed(2).padStart(5, "0")}.jpg`), await grab(t, 85));
   await b.close();
 } else {
-  const total = DUR[film] * FPS, n = +(arg || 4), parts = [];
+  const total = Math.round(DUR[film] * FPS), n = +(arg || 4), parts = [];
   await Promise.all([...Array(n)].map(async (_, w) => {
     const a = Math.round((total * w) / n), z = Math.round((total * (w + 1)) / n), f = join(OUT, `.${film}_${shape}_${w}.mkv`); parts[w] = f;
     const { b, grab } = await open();
