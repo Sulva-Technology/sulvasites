@@ -9,6 +9,8 @@ import { requireServiceClient, SHOP_NOT_CONFIGURED } from "./serviceClient.serve
 import { shopRateLimit } from "./rateLimit";
 import { clientIp } from "./requestIp";
 import { settleOrder } from "./settleOrder.server";
+import { isBookingReference } from "../booking/core";
+import { findBooking, settleBooking } from "../booking/server";
 
 const MAX_BODY_CHARS = 256 * 1024;
 const SITE_MAX_BODY_BYTES = 64 * 1024;
@@ -81,6 +83,21 @@ export async function handlePaystackWebhook(req: Request, scope: WebhookScope): 
   if (!event || typeof event !== "object" || event.event !== "charge.success") return ok({ ignored: "event" });
 
   const reference = event.data?.reference;
+  if (isBookingReference(reference)) {
+    const bookingDb = requireServiceClient();
+    if (!bookingDb) return status(500, SHOP_NOT_CONFIGURED);
+    try {
+      const booking = await findBooking(bookingDb, reference);
+      const expected = scope.kind === "platform" ? "platform" : "own_keys";
+      if (!booking || booking.payment_mode !== expected || (siteId !== null && booking.site_id !== siteId)) {
+        return ok({ ignored: "unknown_booking" });
+      }
+      return ok({ result: await settleBooking(bookingDb, booking) });
+    } catch (err) {
+      console.error("[booking] webhook processing failed", { reference, error: err instanceof Error ? err.name : "error" });
+      return status(500, "Webhook processing failed");
+    }
+  }
   if (!isOrderReference(reference)) return ok({ ignored: "reference" });
 
   const db = requireServiceClient();

@@ -39,7 +39,8 @@ export function useT8(): T8Ctx {
  * form. A service title is passed as `?service=` and preselected in the form (a link to
  * `?service=…#book` on a page with the form reloads it with the service chosen).
  */
-export function bookHref(ctx: Pick<T8Ctx, "baseUrl" | "pageHasForm">, service?: string) {
+export function bookHref(ctx: Pick<T8Ctx, "baseUrl" | "pageHasForm" | "navPages">, service?: string) {
+  if (ctx.navPages.some((p) => p.key === "booking")) return `${ctx.baseUrl}/book`;
   const q = service ? `?service=${encodeURIComponent(service)}` : "";
   if (ctx.pageHasForm) return `${q}#book`;
   return `${ctx.baseUrl}/contact${q}#book`;

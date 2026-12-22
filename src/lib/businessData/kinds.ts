@@ -326,6 +326,8 @@ export function kindsForCategory(category: PhotoCategory): BusinessKind[] {
 
 /** Manager kinds a template offers (empty for shop templates). */
 export function kindsForTemplate(templateKey: string | null | undefined): BusinessKind[] {
+  // Hotels list their rooms under Bookings; the real-estate photo set must not bring property listings.
+  if (templateKey === "t18") return [];
   return kindsForCategory(categoryForTemplate(templateKey));
 }
 

@@ -108,6 +108,12 @@ const PRESETS: Record<string, PagePreset[]> = {
     { key: "departments", label: "Departments", headline: "Ways to serve and grow", sections: ["hero", "services", "values", "contact_card"] },
     { key: "leadership", label: "Leadership", headline: "The people who lead us", sections: ["hero", "team", "testimonials"] },
   ],
+  // Hotels, guest houses and shortlets (room booking lives at /book)
+  t18: [
+    { key: "rooms", label: "Rooms", headline: "Rooms and suites", sections: ["hero", "services", "faq", "contact_card"] },
+    { key: "gallery", label: "Gallery", headline: "Look around", sections: ["hero", "gallery", "testimonials", "contact_card"] },
+    { key: "stay-info", label: "Before you stay", headline: "Before you arrive", sections: ["hero", "values", "faq", "contact_card"] },
+  ],
   // Blog / publication (the blog itself lives at /blog)
   t17: [
     { key: "start-here", label: "Start here", headline: "New here? Start with these", sections: ["hero", "richtext", "use_cases", "contact_card"] },

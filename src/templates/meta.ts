@@ -33,6 +33,7 @@ export const TEMPLATE_META: TemplateMeta[] = [
   { key: "t15", name: "Marque", category: "Automotive", description: "Car dealers, classic and luxury showrooms, restorers, detailers and car clubs: obsidian glass with a cinematic video or photo hero and a scrolling collection of cars. Dark + light modes." },
   { key: "t16", name: "Circle", category: "Community", description: "Churches, faith communities, membership clubs, masterminds and nonprofits: an airy off-white look with serif-italic headlines, deep-blue brand bands, community cards with fees and a join form. Light + dark modes." },
   { key: "t17", name: "Folio", category: "Blog & publication", description: "Writers, bloggers, newsletters, magazines and thought leaders: warm paper or ink-dark pages, serif headlines, a home page that leads with your latest posts, topics and a subscribe form. Light + dark modes.", blogFirst: true },
+  { key: "t18", name: "Haven", category: "Hotel & stays", description: "Hotels, guest houses, lodges and shortlets: a full-width photo welcome, rooms and comforts, a gallery and room-night booking with check-in and check-out. Light + dark modes." },
 ];
 
 export function templateLabel(key: string) {

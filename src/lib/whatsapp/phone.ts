@@ -7,9 +7,17 @@ export function normalisePhone(raw: string | null | undefined): string | null {
   if (!trimmed || /[^0-9+\s().-]/.test(trimmed)) return null;
   let digits = trimmed.replace(/[^0-9]/g, "");
   if (trimmed.startsWith("00")) digits = digits.slice(2);
-  else if (!trimmed.startsWith("+") && digits.length === 11 && digits.startsWith("0")) digits = `234${digits.slice(1)}`;
+  // No country code starts with 0, so "+0803..." is a local number with a stray "+".
+  else if (digits.length === 11 && digits.startsWith("0")) digits = `234${digits.slice(1)}`;
+  // "+234 0803..." keeps the local 0 by mistake.
+  if (digits.length === 14 && digits.startsWith("2340")) digits = `234${digits.slice(4)}`;
   if (digits.length < 8 || digits.length > 15 || digits.startsWith("0")) return null;
   return digits;
+}
+
+/** The number to put in a wa.me link, from whatever a person typed. Null when it can't be one. */
+export function waLinkNumber(raw: string | null | undefined): string | null {
+  return typeof raw === "string" ? normalisePhone(raw.replace(/[^0-9+]/g, "")) : null;
 }
 
 /** "+234 803 *** 4567" for Nigerian numbers, "+447 *** 0123" otherwise. */

@@ -24,7 +24,7 @@ test("orders number wins over the profile WhatsApp; card mode hides both", () =>
   assert.equal(orderWhatsApp(s("card_and_whatsapp"), "+234 801 111 1111"), "2348011111111");
   assert.equal(orderWhatsApp(s("card", "+2348030000000"), "08011111111"), null);
   assert.equal(orderWhatsApp(s("whatsapp", "12"), null), null);
-  assert.equal(orderWhatsApp(null, "08011111111"), "08011111111");
+  assert.equal(orderWhatsApp(null, "08011111111"), "2348011111111");
 });
 
 test("orders number input is normalised and validated", () => {

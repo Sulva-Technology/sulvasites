@@ -1,3 +1,4 @@
+import { waLinkNumber } from "../whatsapp/phone.ts";
 import { formatNaira } from "./money.ts";
 
 /**
@@ -95,9 +96,7 @@ export function buildWhatsAppOrderMessage(input: WhatsAppOrderInput): string {
 
 /** Digits only, as wa.me expects. Null when the number can't be a real WhatsApp number. */
 export function whatsAppNumber(raw: string | null | undefined): string | null {
-  if (typeof raw !== "string") return null;
-  const digits = raw.replace(/\D/g, "");
-  return digits.length >= 7 && digits.length <= 15 ? digits : null;
+  return waLinkNumber(raw);
 }
 
 /** wa.me link that opens a chat with the business, message already typed. Null without a usable number. */

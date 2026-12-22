@@ -199,6 +199,15 @@ export const TEMPLATE_THEME_CONFIGS: Record<string, TemplateThemeConfig> = {
     bg: "#f6f3ec",
     surface: "#fffdf8",
   }, { accent: "Accent (links, highlights)", accent2: "Subscribe band & footer", surface: "Cards / panels" }),
+  // Hotel & stays — "Haven"
+  t18: config("t18", {
+    accent: "#8a5a22",
+    accent2: "#13291f",
+    ink: "#16201b",
+    muted: "#5c675f",
+    bg: "#f8f5ee",
+    surface: "#ffffff",
+  }, { accent2: "Hero backdrop & footer", surface: "Cards / panels" }),
 };
 
 // Dark-mode values — must match each template's `[data-mode="dark"]` fallbacks (test enforces).
@@ -217,6 +226,7 @@ const DARK_DEFAULTS: Record<string, Partial<Record<SemanticKey, string>>> = {
   t15: { accent: "#ff4d5e", accent2: "#000000", ink: "#f5f5f7", muted: "#9b9ba3", bg: "#050505", surface: "#141416" },
   t16: { accent: "#5ab0e0", accent2: "#0c4a6b", ink: "#ededed", muted: "#a3a3a3", bg: "#050505", surface: "#0e0e0f" },
   t17: { accent: "#f0805f", accent2: "#0b0a09", ink: "#ece8df", muted: "#a49e92", bg: "#131210", surface: "#1c1a17" },
+  t18: { accent: "#d9a95c", accent2: "#08110d", ink: "#eee9dc", muted: "#a3aca3", bg: "#0e1713", surface: "#16231d" },
 };
 
 for (const [key, defaults] of Object.entries(DARK_DEFAULTS)) {

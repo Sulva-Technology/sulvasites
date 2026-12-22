@@ -23,6 +23,8 @@ function initials(name: string) {
 
 function templateGradient(templateKey: string) {
   switch (templateKey) {
+    case "t18":
+      return "linear-gradient(135deg, rgba(138,90,34,0.30), rgba(19,41,31,0.30))";
     case "t17":
       return "linear-gradient(135deg, rgba(200,70,43,0.30), rgba(28,26,22,0.30))";
     case "t16":

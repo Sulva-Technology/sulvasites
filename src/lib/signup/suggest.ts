@@ -27,6 +27,7 @@ export const RELATED: Record<string, string[]> = {
   t15: ["t12", "t6"],
   t16: ["t10", "t17"],
   t17: ["t2", "t3"],
+  t18: ["t6", "t11"],
 };
 
 export function suggestTemplates(a: SignupAnswers): string[] {

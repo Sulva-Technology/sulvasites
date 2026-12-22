@@ -67,3 +67,5 @@
 \ir 042_blog_archive_check.sql
 \ir ../migrations/043_archive_cancellation_retry.sql
 \ir 043_archive_cancellation_retry_check.sql
+\ir ../migrations/044_bookings.sql
+\ir 044_bookings_check.sql

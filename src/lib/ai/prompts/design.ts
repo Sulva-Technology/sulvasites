@@ -227,6 +227,18 @@ export const DESIGN_INTENTS: Record<string, DesignIntent> = {
     },
     photoStyle: "Personal, intimate, documentary.",
   },
+  t18: {
+    voice: "Hotel & stays. Calm, welcoming, serif headlines, brass on deep green.",
+    accent: "#8a5a22",
+    accent2: "#13291f",
+    darkFirst: false,
+    heroMaxWords: 7,
+    sectionRoles: {
+      hero: "The property or its best room, wide, warm light.",
+      gallery: "Rooms, bathrooms, common spaces and surroundings.",
+    },
+    photoStyle: "Interior and architecture, warm, natural light.",
+  },
 };
 
 export function getDesignIntent(templateKey: string): DesignIntent {

@@ -21,6 +21,8 @@ function initials(name: string) {
 
 function gradient(templateKey: string) {
   switch (templateKey) {
+    case "t18":
+      return "linear-gradient(135deg, #8a5a22, #13291f)";
     case "t17":
       return "linear-gradient(135deg, #c8462b, #1c1a16)";
     case "t16":
