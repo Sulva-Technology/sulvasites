@@ -20,6 +20,7 @@ const SCHEMA_TYPE: Record<string, string> = {
   t15: "AutoDealer",
   t16: "Organization",
   t17: "Organization",
+  t18: "LodgingBusiness",
 };
 
 /** What a searcher would call the business, for default page titles ("Ada Cakes | Restaurant & Food"). */
@@ -41,6 +42,7 @@ const TITLE_NOUN: Record<string, string> = {
   t15: "Cars & Automotive",
   t16: "Community",
   t17: "Blog",
+  t18: "Hotel & Stays",
 };
 
 export function schemaTypeFor(templateKey: string): string {

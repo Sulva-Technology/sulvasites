@@ -49,7 +49,7 @@ export function effectiveAiLimit(role: string, sub: SubLike, fallback: number | 
 export type CompareRow = { label: string; value: (f: PlanFeatures) => string | boolean };
 
 export const COMPARE_ROWS: CompareRow[] = [
-  { label: "All 17 templates, pages and a blog", value: () => true },
+  { label: "All 18 templates, pages and a blog", value: () => true },
   { label: "Contact form inbox with email alerts", value: () => true },
   { label: `Free yourname.${(process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com").trim().toLowerCase()} address`, value: () => true },
   { label: "Connect a domain you own", value: (f) => f.customDomain },

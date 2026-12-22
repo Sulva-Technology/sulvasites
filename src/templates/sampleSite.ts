@@ -2227,6 +2227,53 @@ function journalSite(): TemplateProps {
   };
 }
 
+function hotelSite(): TemplateProps {
+  const base = sampleSiteBase("t18");
+  const form = { type: "contact_card" as const, showForm: true, mapLink: "" };
+  return {
+    ...base,
+    profile: {
+      ...base.profile,
+      business_name: "Palm Court Suites",
+      tagline: "Quiet rooms five minutes from the Lekki seafront.",
+      description: "A twelve-room guest house in Lekki with steady power, fast Wi-Fi and breakfast.",
+      email: "stay@palmcourtsuites.example",
+    },
+    pages: {
+      home: {
+        seo: { title: "Palm Court Suites | Guest house in Lekki", description: "Book a quiet room in Lekki." },
+        sections: [
+          { type: "hero", headline: "Rest well in Lekki", subtext: "Cool, quiet rooms with steady power, fast Wi-Fi and breakfast on the terrace.", ctaText: "Check availability", ctaHref: "" },
+          { type: "services", items: [
+            { title: "Standard room", desc: "Queen bed, work desk, air conditioning and hot water." },
+            { title: "Deluxe room", desc: "King bed, sitting area and a balcony over the garden." },
+            { title: "Family suite", desc: "Two bedrooms, a kitchenette and room for four." },
+          ] },
+          { type: "values", items: [
+            { title: "Power all night", desc: "Backup power so your stay is never in the dark." },
+            { title: "Breakfast included", desc: "Served on the terrace from seven." },
+            { title: "Secure parking", desc: "Gated compound with a night guard." },
+          ] },
+          { type: "gallery", title: "Look around", images: [] },
+          { type: "faq", title: "Before you arrive", items: [
+            { question: "When is check-in?", answer: "From 2pm. Check-out is by noon." },
+            { question: "Can I arrive late?", answer: "Yes. Tell us your time and someone will meet you." },
+          ] },
+          form,
+        ],
+      },
+      about: { seo: { title: "About Palm Court Suites", description: "Our guest house." }, sections: [
+        { type: "hero", headline: "A small house that looks after you", subtext: "Twelve rooms, one team, no fuss.", ctaText: "", ctaHref: "" },
+        { type: "richtext", title: "Our story", body: "<p>We opened Palm Court for people who want a calm place to sleep and a warm welcome when they return.</p>" },
+      ] },
+      contact: { seo: { title: "Contact Palm Court Suites", description: "Get in touch." }, sections: [
+        { type: "hero", headline: "Plan your stay", subtext: "Call, message or send a note.", ctaText: "", ctaHref: "" },
+        form,
+      ] },
+    },
+  };
+}
+
 /** Sample site with stock photos filled in, the same way AI-generated sites get them. */
 export function sampleSite(templateKey: string): TemplateProps {
   const base =
@@ -2258,7 +2305,9 @@ export function sampleSite(templateKey: string): TemplateProps {
                               ? communitySite()
                               : templateKey === "t17"
                                 ? journalSite()
-                                : sampleSiteBase(templateKey);
+                                : templateKey === "t18"
+                                  ? hotelSite()
+                                  : sampleSiteBase(templateKey);
   return { ...base, pages: fillSiteImages(base.pages, categoryForTemplate(templateKey), `sample-${templateKey}`) };
 }
 

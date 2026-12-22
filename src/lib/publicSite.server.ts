@@ -18,6 +18,8 @@ import { supabaseServer } from "@/lib/supabase/server";
 import { businessJsonLd, fallbackDescription, fallbackTitle } from "@/lib/seo/businessSchema";
 import { labelForPageKey, sortPageKeys } from "@/templates/pagePresets";
 import type { NavPage } from "@/templates/registry";
+import { loadBookingConfig } from "@/lib/booking/config.server";
+import { requireServiceClient } from "@/lib/shop/serviceClient.server";
 
 /**
  * Shared logic for every public site route:
@@ -120,15 +122,20 @@ export const loadPublicSite = cache(
  */
 export const loadNavPages = cache(
   async (siteId: string, templateKey: string): Promise<NavPage[]> => {
-    const [{ data, error }, blog] = await Promise.all([
+    const db = requireServiceClient();
+    const [{ data, error }, blog, booking] = await Promise.all([
       supabaseServer().from("extra_pages").select("key").eq("site_id", siteId).eq("status", "published"),
       hasPublishedPosts(siteId),
+      db ? loadBookingConfig(db, siteId) : null,
     ]);
     const keys = error || !data ? [] : (data as Array<{ key: string }>).map((r) => r.key);
     const pages: NavPage[] = sortPageKeys(templateKey, keys)
       .filter((key) => !(blog && key === BLOG_NAV_KEY))
+      // The real booking page replaces a text-only "Book" page in the menu.
+      .filter((key) => !(booking && key === "book"))
       .map((key) => ({ key, label: labelForPageKey(templateKey, key) }));
     if (blog) pages.push({ key: BLOG_NAV_KEY, label: blogLabelFor(templateKey), href: "/blog" });
+    if (booking) pages.push({ key: "booking", label: "Book", href: "/book" });
     return pages;
   },
 );

@@ -11,22 +11,22 @@ test("postLoginRoute", () => {
 });
 
 test("tabsForRole", () => {
-  assert.deepEqual(tabsForRole("owner"), ["overview", "content", "blog", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
-  assert.deepEqual(tabsForRole("admin"), ["overview", "content", "blog", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
-  assert.deepEqual(tabsForRole("staff"), ["overview", "inbox", "whatsapp", "business"]);
+  assert.deepEqual(tabsForRole("owner"), ["overview", "content", "blog", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
+  assert.deepEqual(tabsForRole("admin"), ["overview", "content", "blog", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
+  assert.deepEqual(tabsForRole("staff"), ["overview", "bookings", "inbox", "whatsapp", "business"]);
 });
 
 test("tabsForRole with shop", () => {
-  assert.deepEqual(tabsForRole("owner", { shop: true }), ["overview", "content", "blog", "shop", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
-  assert.deepEqual(tabsForRole("admin", { shop: true }), ["overview", "content", "blog", "shop", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
-  assert.deepEqual(tabsForRole("staff", { shop: true }), ["overview", "shop", "inbox", "whatsapp", "business"]);
-  assert.deepEqual(tabsForRole("staff", { shop: false }), ["overview", "inbox", "whatsapp", "business"]);
+  assert.deepEqual(tabsForRole("owner", { shop: true }), ["overview", "content", "blog", "shop", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
+  assert.deepEqual(tabsForRole("admin", { shop: true }), ["overview", "content", "blog", "shop", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
+  assert.deepEqual(tabsForRole("staff", { shop: true }), ["overview", "shop", "bookings", "inbox", "whatsapp", "business"]);
+  assert.deepEqual(tabsForRole("staff", { shop: false }), ["overview", "bookings", "inbox", "whatsapp", "business"]);
 });
 
 test("tabsForRole hides Business for templates without managers", () => {
-  assert.deepEqual(tabsForRole("owner", { shop: true, business: false }), ["overview", "content", "blog", "shop", "inbox", "whatsapp", "insights", "team", "billing"]);
-  assert.deepEqual(tabsForRole("staff", { shop: true, business: false }), ["overview", "shop", "inbox", "whatsapp"]);
-  assert.deepEqual(tabsForRole("owner", { business: true }), ["overview", "content", "blog", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
+  assert.deepEqual(tabsForRole("owner", { shop: true, business: false }), ["overview", "content", "blog", "shop", "bookings", "inbox", "whatsapp", "insights", "team", "billing"]);
+  assert.deepEqual(tabsForRole("staff", { shop: true, business: false }), ["overview", "shop", "bookings", "inbox", "whatsapp"]);
+  assert.deepEqual(tabsForRole("owner", { business: true }), ["overview", "content", "blog", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
 });
 
 test("canManageBusinessData", () => {

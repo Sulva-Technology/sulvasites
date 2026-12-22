@@ -13,15 +13,16 @@ export const TEMPLATE_GROUPS: Array<{ id: string; label: string; keys: string[] 
   { id: "product", label: "Product & startup", keys: ["t4"] },
   { id: "property-auto", label: "Property & auto", keys: ["t6", "t15"] },
   { id: "community", label: "Community, events & learning", keys: ["t10", "t11", "t16"] },
+  { id: "hospitality", label: "Hotels & stays", keys: ["t18"] },
 ];
 
 export const FEATURES: Feature[] = [
   { title: "Your own dashboard", body: "Edit pages, photos and prices from your phone. No developer needed." },
-  { title: "Enquiries in one inbox", body: "Contact and booking forms land in your inbox with an email alert." },
+  { title: "Enquiries in one inbox", body: "Enquiries and bookings land in your inbox with an email alert." },
   { title: "Sell online", body: "Products, cart and checkout with Paystack cards or WhatsApp orders." },
   { title: "A blog on every site", body: "Share news and tips that help customers find you on Google." },
   { title: "Ask AI", body: "Describe a change in plain words and watch your site update." },
-  { title: "Light and dark looks", body: "Seventeen designs made for Nigerian businesses, each with its own style." },
+  { title: "Light and dark looks", body: "Eighteen designs made for Nigerian businesses, each with its own style." },
 ];
 
 export const HOW_IT_WORKS: { diy: string[]; dfy: string[] } = {

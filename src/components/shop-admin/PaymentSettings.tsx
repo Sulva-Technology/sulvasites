@@ -18,13 +18,14 @@ type Status = {
 };
 type Bank = { name: string; code: string };
 
-export default function PaymentSettings(props: ShopAdminProps) {
+/** `bare` drops the shop heading, tabs and ordering options (used for booking deposits). */
+export default function PaymentSettings(props: ShopAdminProps & { bare?: boolean }) {
   // Sulvatech admins and shop owners only; staff never.
   if (props.role !== "admin" && props.role !== "owner") return <NoAccess />;
   return <Inner {...props} />;
 }
 
-function Inner(props: ShopAdminProps) {
+function Inner(props: ShopAdminProps & { bare?: boolean }) {
   const { siteId, role } = props;
   const api = `/api/admin/sites/${encodeURIComponent(siteId)}/shop/payment`;
   const [status, setStatus] = useState<Status | null>(null);
@@ -139,8 +140,12 @@ function Inner(props: ShopAdminProps) {
 
   return (
     <div>
-      <h1 className="mb-4 text-xl font-semibold tracking-tight text-koi-ink">Shop</h1>
-      <ShopAdminTabs {...props} active="payments" />
+      {props.bare ? null : (
+        <>
+          <h1 className="mb-4 text-xl font-semibold tracking-tight text-koi-ink">Shop</h1>
+          <ShopAdminTabs {...props} active="payments" />
+        </>
+      )}
       {err ? (
         <div className="mb-3">
           <Notice kind="error">{err}</Notice>
@@ -155,14 +160,16 @@ function Inner(props: ShopAdminProps) {
         <div className="text-sm text-koi-ink/60">Loading…</div>
       ) : !status ? null : (
         <div className="space-y-4">
-          <CheckoutModeSettings
-            siteId={siteId}
-            paymentsReady={
-              status.mode === "platform"
-                ? status.platform.subaccount
-                : status.mode === "own_keys" && Boolean(status.ownKeys.secretLast4 && status.ownKeys.publicKey)
-            }
-          />
+          {props.bare ? null : (
+            <CheckoutModeSettings
+              siteId={siteId}
+              paymentsReady={
+                status.mode === "platform"
+                  ? status.platform.subaccount
+                  : status.mode === "own_keys" && Boolean(status.ownKeys.secretLast4 && status.ownKeys.publicKey)
+              }
+            />
+          )}
 
           <section className={cardCls}>
             <h2 className="mb-2 text-sm font-semibold text-koi-ink">Current setup</h2>

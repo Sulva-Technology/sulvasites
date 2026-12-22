@@ -7,8 +7,8 @@ import TemplateGallery from "@/components/marketing/TemplateGallery";
 
 export const metadata: Metadata = pageMetadata({
   path: "/templates",
-  title: "17 Website Templates for Nigerian Businesses | Sulva Sites",
-  shareTitle: "17 website designs for Nigerian businesses",
+  title: "18 Website Templates for Nigerian Businesses | Sulva Sites",
+  shareTitle: "18 website designs for Nigerian businesses",
   description: "Website designs for restaurants, fashion and online shops, salons, clinics, schools, churches, real estate, car dealers and more. Preview each one, then make it yours.",
 });
 

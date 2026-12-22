@@ -23,6 +23,7 @@ import Template14 from "@/templates/template14/Template14";
 import Template15 from "@/templates/template15/Template15";
 import Template16 from "@/templates/template16/Template16";
 import Template17 from "@/templates/template17/Template17";
+import Template18 from "@/templates/template18/Template18";
 
 /**
  * A navigation entry: a published extra page served at `${baseUrl}/p/${key}`, or a built-in
@@ -69,6 +70,7 @@ export const TEMPLATES: Record<string, ComponentType<TemplateProps>> = {
   t15: Template15,
   t16: Template16,
   t17: Template17,
+  t18: Template18,
 };
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATES);

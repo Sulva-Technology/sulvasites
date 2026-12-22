@@ -66,6 +66,8 @@ export function collectSiteMedia(pages: PageData[]) {
 
 /** Where "Book" actions go: the Book page if published, else the contact page. */
 export function bookHref(ctx: Pick<T5Ctx, "baseUrl" | "navPages">, service?: string) {
+  // Online booking, when the business has switched it on, beats the request form.
+  if (ctx.navPages.some((p) => p.key === "booking")) return `${ctx.baseUrl}/book`;
   const book = ctx.navPages.find((p) => p.key === "book");
   const base = book ? `${ctx.baseUrl}/p/book` : `${ctx.baseUrl}/contact`;
   return service ? `${base}?service=${encodeURIComponent(service)}#book` : `${base}#book`;
