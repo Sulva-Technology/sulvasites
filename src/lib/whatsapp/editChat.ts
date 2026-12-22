@@ -17,6 +17,8 @@ export type ConvoState = {
   history?: AssistantMessage[];
   /** A message that arrived before the owner picked which site to edit. */
   pending?: { text: string; attachments: Attachment[] } | null;
+  /** Photos from a request the assistant answered with a question, kept for the owner's reply. */
+  photos?: Attachment[] | null;
   /** Phase 3 onboarding and handoff keep their own keys here. */
   [key: string]: unknown;
 };
@@ -232,6 +234,9 @@ async function runEdit(ctx: ChatContext, convo: Conversation, text: string, atta
     return true;
   }
 
+  // A reply to "which page?" still means the photo sent just before it (same site only).
+  if (!attachments.length && convo.siteId === site.siteId) attachments = convo.state.photos ?? [];
+
   const history = pushHistory(convo.state.history, { role: "user", content: text });
   let result: AssistantResult;
   try {
@@ -251,7 +256,7 @@ async function runEdit(ctx: ChatContext, convo: Conversation, text: string, atta
   }
   await deps.saveConversation(ctx.phone, {
     siteId: site.siteId,
-    state: { ...convo.state, pending: null, aiFailures: 0, history: pushHistory(history, { role: "assistant", content: result.reply || "(proposed changes)" }) },
+    state: { ...convo.state, pending: null, photos: result.actions.length ? null : attachments, aiFailures: 0, history: pushHistory(history, { role: "assistant", content: result.reply || "(proposed changes)" }) },
   });
 
   if (result.reply) await deps.sendText(ctx.phone, chunk(result.reply), "assistant_reply", siteMeta);
@@ -290,7 +295,7 @@ export async function handleOwnerButton(ev: ButtonEvent, ctx: ChatContext, deps:
     }
     const convo = await deps.getConversation(ctx.phone);
     const pending = convo.state.pending;
-    const next: Conversation = { siteId: site.siteId, state: { ...convo.state, history: [], pending: null } };
+    const next: Conversation = { siteId: site.siteId, state: { ...convo.state, history: [], pending: null, photos: null } };
     await deps.saveConversation(ctx.phone, next);
     if (pending?.text) return runEdit(ctx, next, pending.text, [], deps);
     await deps.sendText(ctx.phone, EDIT_COPY.switched(site.name), "reply", { ...meta, siteId: site.siteId });

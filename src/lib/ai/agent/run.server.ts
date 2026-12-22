@@ -42,6 +42,9 @@ export type TurnInput = {
   skipProductPhotos?: boolean;
 };
 
+/** Told to the model when no vision model could describe a file. Placing the photo does not need one. */
+const UNSEEN_NOTE = "(no description this time, which is fine: place it with set_photo or use it for a product as asked)";
+
 /** Leave this much of the deadline for photo search after the model answers. */
 const PHOTO_RESERVE_MS = 12_000;
 
@@ -54,7 +57,7 @@ async function notesFor(attachments: Attachment[], describe: boolean, env: Env, 
   const seen = describe ? await describeAttachments(attachments, { env, fetch: fetchImpl }) : [];
   return attachments.map((a, i) => ({
     kind: a.kind,
-    note: describe ? seen[i] || "(could not be looked at; ask the owner what it shows if it matters)" : undefined,
+    note: describe ? seen[i] || UNSEEN_NOTE : undefined,
   }));
 }
 
@@ -63,7 +66,7 @@ async function runTools(input: TurnInput, env: Env): Promise<AssistantResult & {
   const seesImages = assistantSeesImages(env);
   const notes = await notesFor(attachments, !seesImages, env, input.fetch);
   const { system, user } = buildAgentPrompt({ snapshot, messages, focusPage, attachments: notes });
-  const collector = new ProposalCollector(snapshot, ownerTextOf(messages));
+  const collector = new ProposalCollector(snapshot, ownerTextOf(messages), attachments);
   const last = messages[messages.length - 1]?.content ?? "";
   let served: { provider: string; model: string } | undefined;
   const loop = await runToolLoop({
@@ -107,7 +110,7 @@ async function runJson(input: TurnInput, env: Env): Promise<AssistantResult & { 
   } catch {
     throw new AssistantOutputError("The AI gave a garbled answer.");
   }
-  return { ...parseAssistantOutput(raw, snapshot, ownerTextOf(messages)), meta: { path: "json", provider: reply.provider, model: reply.model } };
+  return { ...parseAssistantOutput(raw, snapshot, ownerTextOf(messages), attachments), meta: { path: "json", provider: reply.provider, model: reply.model } };
 }
 
 export async function runAssistantTurn(input: TurnInput): Promise<AssistantResult & { meta: TurnMeta }> {

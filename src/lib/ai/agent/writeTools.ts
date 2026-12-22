@@ -8,6 +8,7 @@
 import { defaultSection, type PageData, type Section } from "../../pageSchema.ts";
 import { slugify } from "../../slugify.ts";
 import { buildPresetPageData, uniquePageKey } from "../../../templates/pagePresets.ts";
+import { newGalleryIndex, slotsOf } from "./photoPlacement.ts";
 import { BUDGETS } from "../prompts/rules.ts";
 import { cleanCopyField, fitSentence, type CopyFacts } from "../quality.ts";
 import {
@@ -34,7 +35,7 @@ import {
   type SiteSnapshot,
 } from "../siteAssistant.ts";
 import { MAX_PRODUCT_ACTIONS, describeProduct, shapeNewProduct, shapeProductUpdate, shapeStockUpdate } from "../shopAssistant.ts";
-import type { JsonSchema, ToolSpec } from "./types.ts";
+import type { Attachment, JsonSchema, ToolSpec } from "./types.ts";
 
 type DistributiveOmit<T, K extends keyof never> = T extends unknown ? Omit<T, K> : never;
 /** A proposal before the collector numbers it. */
@@ -45,6 +46,10 @@ export type ActionType = AssistantAction["type"];
 export type ProposalState = {
   snapshot: SiteSnapshot;
   ownerText: string;
+  /** Files the owner attached, already in the site's storage. The only photos a proposal can use. */
+  attachments: Attachment[];
+  /** Pictures already spoken for in this answer, so two photos never replace the same one. */
+  takenPhotoSlots: Set<string>;
   facts: CopyFacts;
   takenKeys: string[];
   editedSections: Set<string>;
@@ -161,6 +166,59 @@ const moveSection: WriteTool = {
   jsonShape: '{ "type": "move_section", "page": page key, "section": section number, "to": new section number, "summary": string }',
   parameters: params({ page: PAGE, section: SECTION, to: { type: "integer", description: "New section number." } }, ["page", "section", "to"]),
   propose: removeOrMove("move_section"),
+};
+
+const setPhoto: WriteTool = {
+  name: "set_photo",
+  group: "site",
+  description:
+    "Put a photo the owner attached on a page: replace the page's main picture (the default), replace another picture, add it beside the others, or set a team member's photo. Works even when the photo has no description.",
+  jsonShape:
+    '{ "type": "set_photo", "page": page key, "photo": attachment number, "section": number of a gallery or team section (optional), "replace": which picture or person in it, counting from 1 (optional), "add": true to add it beside the pictures already there, "alt": what the photo shows, or "", "summary": string }',
+  parameters: params(
+    {
+      page: PAGE,
+      photo: { type: "integer", description: "Number of the owner's attached file." },
+      section: { type: "integer", description: "The [number] of a gallery or team section. Leave out for the page's main picture." },
+      replace: { type: "integer", description: "Which picture or team member in that section, counting from 1. Leave out for the first picture." },
+      add: bool("True to add the photo beside the others instead of replacing one."),
+      alt: str("A few words on what the photo shows, only when you know; otherwise \"\"."),
+    },
+    ["page", "photo"],
+  ),
+  propose(a, st, summary) {
+    const page = findPage(st.snapshot, a.page);
+    const file = st.attachments[(a.photo === undefined && st.attachments.length === 1 ? 1 : Number(a.photo)) - 1];
+    if (!page || !file) return null;
+    const sections = page.data.sections ?? [];
+    const photo = { url: file.url, alt: cleanCopyField(clip(a.alt, 120), "alt", st.facts) || st.snapshot.businessName };
+    const base = { type: "set_photo" as const, ...pageRef(st.snapshot, page), photo };
+    const wanted = a.replace === undefined || a.replace === null ? null : Number(a.replace) - 1;
+
+    const given = a.section === undefined || a.section === null ? -1 : Number(a.section);
+    if (sections[given]?.type === "team") {
+      const slots = slotsOf(sections[given]);
+      const slot = wanted ?? (slots.length === 1 ? 0 : -1);
+      if (!slots[slot] || st.takenPhotoSlots.has(`${page.key}:${given}:${slot}`)) return null;
+      st.takenPhotoSlots.add(`${page.key}:${given}:${slot}`);
+      st.editedSections.add(`${page.key}:${given}`);
+      return { ...base, target: "team", sectionIndex: given, slots, slot, summary: summary || `New photo for ${slots[slot].label}` };
+    }
+
+    // The banner has no picture of its own: every design shows the page's first gallery photo there.
+    const at = sections[given]?.type === "gallery" ? given : sections.findIndex((s) => s?.type === "gallery");
+    if (at < 0) {
+      return { ...base, target: "new_gallery", sectionIndex: newGalleryIndex(sections), slots: [], slot: null, summary: summary || "Add your photo" };
+    }
+    const slots = slotsOf(sections[at]);
+    const free = slots.filter((s) => !st.takenPhotoSlots.has(`${page.key}:${at}:${s.index}`));
+    if (a.add !== true && wanted !== null && !slots.some((s) => s.index === wanted)) return null;
+    const slot = a.add === true ? null : ((wanted === null ? free[0] : free.find((s) => s.index === wanted))?.index ?? null);
+    if (slot !== null) st.takenPhotoSlots.add(`${page.key}:${at}:${slot}`);
+    // A text edit of this section carries its old pictures, so it must not follow a photo change.
+    st.editedSections.add(`${page.key}:${at}`);
+    return { ...base, target: "gallery", sectionIndex: at, slots, slot, summary: summary || (slot === null ? "Add your photo" : "Replace a picture with your photo") };
+  },
 };
 
 const setSeo: WriteTool = {
@@ -381,6 +439,7 @@ export const WRITE_TOOLS: { [K in ActionType]: WriteTool & { name: K } } = {
   add_section: addSection as WriteTool & { name: "add_section" },
   remove_section: removeSection as WriteTool & { name: "remove_section" },
   move_section: moveSection as WriteTool & { name: "move_section" },
+  set_photo: setPhoto as WriteTool & { name: "set_photo" },
   set_seo: setSeo as WriteTool & { name: "set_seo" },
   update_profile: updateProfile as WriteTool & { name: "update_profile" },
   add_page: addPage as WriteTool & { name: "add_page" },
@@ -420,10 +479,12 @@ export class ProposalCollector {
   private siteCount = 0;
   private shopCount = 0;
 
-  constructor(snapshot: SiteSnapshot, ownerText: string) {
+  constructor(snapshot: SiteSnapshot, ownerText: string, attachments: Attachment[] = []) {
     this.st = {
       snapshot,
       ownerText,
+      attachments,
+      takenPhotoSlots: new Set(),
       facts: assistantFacts(snapshot, ownerText),
       takenKeys: snapshot.pages.map((p) => p.key),
       editedSections: new Set(),
@@ -472,8 +533,8 @@ export class ProposalCollector {
  * Turns a JSON-in-text answer into validated actions. Anything malformed, pointing at a page or
  * section that does not exist, or making no change is dropped rather than shown to the owner.
  */
-export function parseAssistantOutput(raw: unknown, snapshot: SiteSnapshot, ownerText = ""): AssistantResult {
-  const collector = new ProposalCollector(snapshot, ownerText);
+export function parseAssistantOutput(raw: unknown, snapshot: SiteSnapshot, ownerText = "", attachments: Attachment[] = []): AssistantResult {
+  const collector = new ProposalCollector(snapshot, ownerText, attachments);
   const obj = isRecord(raw) ? raw : {};
   const rawActions = Array.isArray(obj.actions) ? obj.actions.slice(0, (MAX_ACTIONS + MAX_PRODUCT_ACTIONS) * 2) : [];
   for (const a of rawActions) if (isRecord(a)) collector.propose(a.type, a);

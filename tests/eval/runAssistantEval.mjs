@@ -41,7 +41,7 @@ if (!Object.values(KEYS).some((k) => env[k])) {
 const rows = [];
 for (const c of cases) {
   if (rows.length && DELAY_MS) await new Promise((r) => setTimeout(r, DELAY_MS));
-  const snapshot = fixtureSite();
+  const snapshot = c.site ? c.site() : fixtureSite();
   const messages = [{ role: "user", content: c.request }];
   let result = null;
   let problems;
@@ -53,6 +53,7 @@ for (const c of cases) {
       snapshot,
       messages,
       focusPage: c.focusPage,
+      attachments: c.attachments,
       readEnv: { snapshot, traffic: async () => null },
       deadline: Date.now() + 55_000,
       env,

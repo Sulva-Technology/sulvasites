@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
-import { ATTACHMENT_KINDS, ATTACHMENT_TYPES, MAX_ATTACHMENTS, guessAttachmentKind } from "@/lib/ai/agent/attachments";
+import { ATTACHMENT_KINDS, ATTACHMENT_TYPES, MAX_ATTACHMENTS, carriedFiles, guessAttachmentKind } from "@/lib/ai/agent/attachments";
 import { friendlyError } from "@/lib/ai/agent/friendlyErrors";
 import type { AttachmentKind } from "@/lib/ai/agent/types";
 import { applyAssistantAction, undoAssistantAction, type UndoRecord } from "@/lib/ai/assistantApply";
@@ -177,6 +177,7 @@ function noteFor(action: AssistantAction): string | null {
   if (action.type === "move_section") {
     return `Moves the ${sectionGist(action.before)} section from position ${action.sectionIndex + 1} to ${action.to + 1}.`;
   }
+  if (action.type === "set_photo" && action.target === "new_gallery") return "This page has no pictures yet, so yours becomes its main picture.";
   if (action.type === "add_page") {
     return `Includes: ${describeSections(action.data.sections.map((s) => s.type))}. Added as a hidden draft.`;
   }
@@ -338,7 +339,8 @@ export default function SiteAssistantPanel({
         headers: await authHeaders(),
         body: JSON.stringify({
           focusPage: page,
-          attachments: files,
+          // Answering a question about a photo keeps that photo.
+          attachments: files.length ? files : carriedFiles(next),
           messages: next.filter((m) => !m.error).map((m) => ({ role: m.role, content: m.content })),
         }),
       });
@@ -384,7 +386,7 @@ export default function SiteAssistantPanel({
     setApplied((a) => ({ ...a, [key]: "applying" }));
     let state: ApplyState;
     try {
-      const result = await applyAssistantAction(siteId, action, { imageIndex: picked[key] });
+      const result = await applyAssistantAction(siteId, action, { imageIndex: picked[key], photoSlot: picked[key] });
       state = result.ok ? { done: result.key, undo: result.undo } : { error: friendlyError(result.error) };
     } catch (e) {
       state = { error: friendlyError(e) };
@@ -722,9 +724,53 @@ export default function SiteAssistantPanel({
                         ) : null}
                       </div>
                     ) : null}
+                    {action.type === "set_photo" ? (
+                      <div className="mt-2 space-y-2 text-xs text-koi-ink/70">
+                        <figure className="flex items-center gap-2">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img src={action.photo.url} alt="Your new picture" className="h-20 w-20 rounded-xl bg-koi-paper object-cover" />
+                          <figcaption className="font-medium text-koi-ink/60">Your new picture</figcaption>
+                        </figure>
+                        {action.target === "gallery" && action.slots.length > 0 && !done && !undone ? (
+                          <div>
+                            <div className="mb-1 font-medium text-koi-ink/60">Which picture should it replace? Tap to choose</div>
+                            <div className="flex flex-wrap gap-2">
+                              {action.slots.map((s) => {
+                                const on = (picked[key] === undefined ? action.slot : picked[key]) === s.index;
+                                return (
+                                  <button
+                                    key={s.index}
+                                    type="button"
+                                    onClick={() => setPicked((x) => ({ ...x, [key]: s.index }))}
+                                    aria-pressed={on}
+                                    aria-label={`Replace: ${s.label}`}
+                                    title={s.label}
+                                    className={`relative overflow-hidden rounded-xl ring-2 ${on ? "ring-koi-sea" : "ring-transparent hover:ring-koi-ink/20"}`}
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img src={s.url} alt="" className="h-16 w-16 object-cover" loading="lazy" />
+                                    {s.index === 0 ? <span className="absolute inset-x-0 bottom-0 bg-koi-ink/70 text-center text-[10px] text-white">Main</span> : null}
+                                  </button>
+                                );
+                              })}
+                              <button
+                                type="button"
+                                onClick={() => setPicked((x) => ({ ...x, [key]: null }))}
+                                aria-pressed={(picked[key] === undefined ? action.slot : picked[key]) === null}
+                                className={`flex h-16 w-16 items-center justify-center rounded-xl bg-koi-paper px-1 text-center text-[11px] ring-2 ${(picked[key] === undefined ? action.slot : picked[key]) === null ? "ring-koi-sea" : "ring-transparent hover:ring-koi-ink/20"}`}
+                              >
+                                Keep all, add it
+                              </button>
+                            </div>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
                     {note ? <p className="mt-1 text-xs text-koi-ink/60">{note}</p> : null}
                     {done || undone ? null : live ? (
                       <p className="mt-1 text-xs text-amber-700">This page is live — the change shows on your site right away.</p>
+                    ) : "pageUnpublishedEdits" in action && action.pageUnpublishedEdits ? (
+                      <p className="mt-1 text-xs text-amber-700">This page has saved edits you haven&apos;t published. This joins them; publish the page to show it.</p>
                     ) : action.type === "update_profile" ? (
                       <p className="mt-1 text-xs text-amber-700">Shows in the header, footer and contact details across your site.</p>
                     ) : null}

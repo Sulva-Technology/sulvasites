@@ -4,6 +4,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { validatePageData, type PageData, type Section } from "@/lib/pageSchema";
+import { attachmentUrlPrefix } from "@/lib/ai/agent/attachments";
+import { placePhoto } from "@/lib/ai/agent/photoPlacement";
 import { slugify } from "@/lib/slugify";
 import { ensureShopEnabled } from "@/lib/shop/autoEnable";
 import { uniquePageKey } from "@/templates/pagePresets";
@@ -40,6 +42,8 @@ export type UndoRecord =
 export type ApplyOptions = {
   /** Which suggested photo to use for a new product; null = none. Defaults to the first. */
   imageIndex?: number | null;
+  /** Which picture an attached photo replaces; null = add it beside the others. Defaults to the suggested one. */
+  photoSlot?: number | null;
 };
 
 export type ApplyResult = { ok: true; key: string; undo: UndoRecord } | { ok: false; error: string };
@@ -289,20 +293,50 @@ async function insertDraftPage(db: Db, siteId: string, key: string, data: PageDa
   return created as { id: string; key: string };
 }
 
-type PageEdit = Extract<AssistantAction, { type: "edit_section" | "add_section" | "remove_section" | "move_section" | "set_seo" }>;
+type PageEdit = Extract<AssistantAction, { type: "edit_section" | "add_section" | "remove_section" | "move_section" | "set_photo" | "set_seo" }>;
 
-async function applyPageEdit(db: Db, siteId: string, action: PageEdit): Promise<ApplyResult> {
-  const table = tableFor(action.pageKind);
-  const { data: row, error } = await db
+type PageTable = "pages" | "extra_pages";
+type EditablePage = { id: string; status: string; revision: string; data: PageData; hasDraft: boolean };
+
+/** A page as the editor shows it: the owner's saved, unpublished edits when there are any. */
+async function readPage(db: Db, siteId: string, table: PageTable, by: { id: string } | { key: string }): Promise<{ page: EditablePage | null; error?: string }> {
+  const [column, value] = "id" in by ? ["id", by.id] : ["key", by.key];
+  const { data, error } = await db
     .from(table)
-    .select("id, data")
+    .select(`id, data, status, updated_at, draft:${table}_drafts(data)`)
     .eq("site_id", siteId)
-    .eq("key", action.page)
+    .eq(column, value)
     .maybeSingle();
-  if (error) return { ok: false, error: error.message };
-  if (!row) return { ok: false, error: "That page no longer exists." };
+  if (error) return { page: null, error: error.message };
+  if (!data) return { page: null };
+  const row = data as unknown as { id: string; data: PageData | null; status: string; updated_at: string; draft: { data: PageData } | null };
+  return {
+    page: { id: row.id, status: row.status, revision: row.updated_at, data: (row.draft?.data ?? row.data ?? {}) as PageData, hasDraft: Boolean(row.draft) },
+  };
+}
 
-  const current = (row.data ?? {}) as PageData;
+/**
+ * Writes where the editor will read it back. With saved edits waiting, the change joins them; writing to the
+ * page itself would leave it hidden behind them and lost at the next publish. The page's revision moves
+ * either way, so an editor open elsewhere cannot save over this.
+ */
+async function writePage(db: Db, siteId: string, table: PageTable, page: EditablePage, next: PageData): Promise<string | null> {
+  const patch = page.hasDraft ? { updated_at: new Date().toISOString() } : { data: next };
+  const { data, error } = await db.from(table).update(patch).eq("id", page.id).eq("site_id", siteId).eq("updated_at", page.revision).select("id");
+  if (error) return error.message;
+  if (!data?.length) return STALE;
+  if (!page.hasDraft) return null;
+  const saved = await db.from(`${table}_drafts`).update({ data: next }).eq("page_id", page.id).select("page_id");
+  return saved.error ? saved.error.message : saved.data?.length ? null : STALE;
+}
+
+async function applyPageEdit(db: Db, siteId: string, action: PageEdit, opts: ApplyOptions): Promise<ApplyResult> {
+  const table = tableFor(action.pageKind);
+  const { page, error } = await readPage(db, siteId, table, { key: action.page });
+  if (error) return { ok: false, error };
+  if (!page) return { ok: false, error: "That page no longer exists." };
+
+  const current = page.data;
   const sections = Array.isArray(current.sections) ? [...current.sections] : [];
   let next: PageData;
 
@@ -321,6 +355,13 @@ async function applyPageEdit(db: Db, siteId: string, action: PageEdit): Promise<
   } else if (action.type === "add_section") {
     sections.splice(Math.min(action.position, sections.length), 0, action.section);
     next = { ...current, sections };
+  } else if (action.type === "set_photo") {
+    // Only files the owner uploaded through the assistant, in this site's own folder.
+    const prefix = attachmentUrlPrefix(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", siteId);
+    if (!action.photo.url.startsWith(prefix)) return { ok: false, error: "That photo is no longer available. Attach it again." };
+    const placed = placePhoto({ ...current, sections }, action, opts.photoSlot);
+    if (!placed) return { ok: false, error: STALE };
+    next = { ...placed, seo: current.seo ?? { title: "", description: "" } };
   } else {
     next = { ...current, seo: { ...(current.seo ?? {}), ...action.after } };
   }
@@ -328,9 +369,9 @@ async function applyPageEdit(db: Db, siteId: string, action: PageEdit): Promise<
   const valid = validatePageData(next);
   if (!valid.ok) return { ok: false, error: valid.error ?? "Invalid page." };
 
-  const { error: updateError } = await db.from(table).update({ data: next }).eq("id", row.id as string);
-  if (updateError) return { ok: false, error: updateError.message };
-  return { ok: true, key: action.page, undo: { kind: "page", table, id: row.id as string, prev: current, written: next } };
+  const failed = await writePage(db, siteId, table, page, next);
+  if (failed) return { ok: false, error: failed };
+  return { ok: true, key: action.page, undo: { kind: "page", table, id: page.id, prev: current, written: next } };
 }
 
 type ActionType = AssistantAction["type"];
@@ -345,6 +386,7 @@ const APPLIERS: { [K in ActionType]: Applier<K> } = {
   add_section: applyPageEdit,
   remove_section: applyPageEdit,
   move_section: applyPageEdit,
+  set_photo: applyPageEdit,
   set_seo: applyPageEdit,
   update_profile: applyProfile,
   add_page: applyAddPage,
@@ -439,18 +481,19 @@ async function undoStock(db: Db, siteId: string, undo: Extract<UndoRecord, { kin
 
 async function undoPage(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "page" | "new_page" }>): Promise<UndoResult> {
   const table = undo.kind === "new_page" ? "extra_pages" : undo.table;
-  const { data: row, error } = await db.from(table).select("id, data, status").eq("id", undo.id).eq("site_id", siteId).maybeSingle();
-  if (error) return { ok: false, error: error.message };
+  const { page: row, error } = await readPage(db, siteId, table, { id: undo.id });
+  if (error) return { ok: false, error };
   if (!row) return undo.kind === "new_page" ? { ok: true } : { ok: false, error: "That page no longer exists." };
   if (!same(row.data, undo.written)) return { ok: false, error: UNDO_STALE };
   if (undo.kind === "new_page" && row.status === "published") {
     return { ok: false, error: "This page has been published since, so I won't delete it. Unpublish it from the editor first." };
   }
 
-  const { error: writeError } =
-    undo.kind === "new_page"
-      ? await db.from("extra_pages").delete().eq("id", undo.id).eq("site_id", siteId)
-      : await db.from(table).update({ data: undo.prev }).eq("id", undo.id).eq("site_id", siteId);
+  if (undo.kind === "page") {
+    const failed = await writePage(db, siteId, table, row, undo.prev);
+    return failed ? { ok: false, error: failed === STALE ? UNDO_STALE : failed } : { ok: true };
+  }
+  const { error: writeError } = await db.from("extra_pages").delete().eq("id", undo.id).eq("site_id", siteId);
   return writeError ? { ok: false, error: writeError.message } : { ok: true };
 }
 

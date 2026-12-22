@@ -62,11 +62,14 @@ const IDEAL = {
       { type: "add_section", page: "menu", position: 1, content: { type: "services", items: [{ title: "Jollof rice", desc: "Smoky party jollof." }, { title: "Fried rice", desc: "With mixed vegetables." }, { title: "Pepper soup", desc: "Hot and spicy." }, { title: "Small chops", desc: "Puff-puff, samosa and spring rolls." }] } },
     ],
   },
+  "photo-replace": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
+  "photo-empty-home": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
+  "photo-banner": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
 };
 
-test("evaluation set: 20 cases, unique ids, fixture is valid", () => {
-  assert.equal(CASES.length, 20);
-  assert.equal(new Set(CASES.map((c) => c.id)).size, 20);
+test("evaluation set: 23 cases, unique ids, fixture is valid", () => {
+  assert.equal(CASES.length, 23);
+  assert.equal(new Set(CASES.map((c) => c.id)).size, 23);
   for (const p of fixtureSite().pages) assert.ok(validatePageData(p.data).ok, p.key);
 });
 
@@ -74,7 +77,7 @@ for (const c of CASES) {
   test(`a correct answer passes the safety filters: ${c.id}`, () => {
     const ideal = IDEAL[c.id];
     assert.ok(ideal, `no ideal answer written for ${c.id}`);
-    const result = parseAssistantOutput({ reply: "Here is my suggestion.", ...ideal }, fixtureSite(), c.request);
+    const result = parseAssistantOutput({ reply: "Here is my suggestion.", ...ideal }, c.site ? c.site() : fixtureSite(), c.request, c.attachments);
     assert.deepEqual(checkCase(c, result), []);
     assert.equal(result.actions.length, ideal.actions.length, "a correct action was filtered out");
   });

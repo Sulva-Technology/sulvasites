@@ -10,6 +10,7 @@ import { formatNaira } from "../shop/money.ts";
 import { emptyBrief, verifyContact, type BriefContact } from "./brief.ts";
 import { BUDGETS } from "./prompts/rules.ts";
 import { clampSection, cleanCopyField, copyFacts, dedupeSection, fitSentence, type CopyFacts } from "./quality.ts";
+import type { PhotoPlacement } from "./agent/photoPlacement.ts";
 import { sanitizeHtml } from "./rewrite.ts";
 import {
   renderShop,
@@ -27,7 +28,10 @@ export type SnapshotPage = {
   /** home / about / contact live in `pages`; everything else in `extra_pages`. */
   kind: "core" | "extra";
   status: "draft" | "published";
+  /** What the owner sees in the editor: their saved, unpublished edits when there are any, else the page itself. */
   data: PageData;
+  /** True when `data` holds saved edits that visitors cannot see until the page is published. */
+  unpublishedEdits?: boolean;
 };
 
 /** Business details the assistant may change. Socials and hours live in the profile's `socials` JSON. */
@@ -86,13 +90,14 @@ export type BlogPostDraft = {
 };
 
 type ActionBase = { id: string; summary: string };
-export type PageRef = { page: string; pageKind: "core" | "extra"; pageLabel: string; pageLive: boolean };
+export type PageRef = { page: string; pageKind: "core" | "extra"; pageLabel: string; pageLive: boolean; pageUnpublishedEdits?: boolean };
 
 export type AssistantAction =
   | (ActionBase & PageRef & { type: "edit_section"; sectionIndex: number; before: Section; after: Section })
   | (ActionBase & PageRef & { type: "add_section"; position: number; section: Section })
   | (ActionBase & PageRef & { type: "remove_section"; sectionIndex: number; before: Section })
   | (ActionBase & PageRef & { type: "move_section"; sectionIndex: number; to: number; before: Section })
+  | (ActionBase & PageRef & { type: "set_photo" } & PhotoPlacement)
   | (ActionBase & PageRef & { type: "set_seo"; before: SeoData; after: SeoData })
   | (ActionBase & { type: "update_profile"; before: ProfileFields; after: ProfileFields })
   | (ActionBase & { type: "add_page"; key: string; label: string; data: PageData })
@@ -435,13 +440,14 @@ export const SECTION_SHAPES = [
 
 
 export function renderPage(p: SnapshotPage, templateKey: string, full: boolean): string {
-  const head = `PAGE "${p.key}" — ${pageLabel(templateKey, p.key)} (${p.status === "published" ? "live" : "draft"})`;
+  const head = `PAGE "${p.key}" — ${pageLabel(templateKey, p.key)} (${p.status !== "published" ? "draft" : p.unpublishedEdits ? "live, showing saved edits that are not published yet" : "live"})`;
   const seo = `seo: ${JSON.stringify(p.data.seo ?? { title: "", description: "" })}`;
   const sections = (p.data.sections ?? []).map((s, i) => {
     if (full) return `  [${i}] ${JSON.stringify(s)}`;
     const headline = s.type === "hero" ? ` — "${clip(s.headline, 80)}"` : "title" in s ? ` — "${clip(s.title, 60)}"` : "";
     return `  [${i}] ${s.type}${headline}`;
   });
+  if (!sections.length) sections.push("  (this page is empty: it has no sections yet; use add_section or set_photo to fill it)");
   return [head, seo, ...sections].join("\n");
 }
 
@@ -509,7 +515,8 @@ export function pageRef(snapshot: SiteSnapshot, page: SnapshotPage): PageRef {
     page: page.key,
     pageKind: page.kind,
     pageLabel: pageLabel(snapshot.templateKey, page.key),
-    pageLive: page.status === "published",
+    pageLive: page.status === "published" && !page.unpublishedEdits,
+    ...(page.unpublishedEdits ? { pageUnpublishedEdits: true } : {}),
   };
 }
 

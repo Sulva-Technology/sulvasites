@@ -81,8 +81,8 @@ export async function loadSnapshot(siteId: string): Promise<SiteSnapshot | null>
   const [siteRes, profileRes, pagesRes, extraRes] = await Promise.all([
     db.from("sites").select("template_key, slug").eq("id", siteId).maybeSingle(),
     db.from("business_profiles").select(PROFILE_COLUMNS).eq("site_id", siteId).maybeSingle(),
-    db.from("pages").select("key, status, data").eq("site_id", siteId),
-    db.from("extra_pages").select("key, status, data").eq("site_id", siteId),
+    db.from("pages").select("key, status, data, draft:pages_drafts(data)").eq("site_id", siteId),
+    db.from("extra_pages").select("key, status, data, draft:extra_pages_drafts(data)").eq("site_id", siteId),
   ]);
   if (siteRes.error || pagesRes.error || extraRes.error) {
     throw new Error("Could not load the site's pages.");
@@ -92,11 +92,14 @@ export async function loadSnapshot(siteId: string): Promise<SiteSnapshot | null>
   const profile = profileFromRow(profileRes.data as Record<string, unknown> | null);
 
   const toPage = (kind: SnapshotPage["kind"]) => (r: Record<string, unknown>): SnapshotPage => {
-    const data = (r.data ?? {}) as Partial<PageData>;
+    // Saved, unpublished edits are what the owner sees in the editor, so that is the page to talk about.
+    const draft = (r.draft as { data?: unknown } | null)?.data;
+    const data = (draft ?? r.data ?? {}) as Partial<PageData>;
     return {
       key: String(r.key),
       kind,
       status: r.status === "published" ? "published" : "draft",
+      ...(draft ? { unpublishedEdits: true } : {}),
       data: {
         seo: data.seo ?? { title: "", description: "" },
         sections: Array.isArray(data.sections) ? data.sections : [],

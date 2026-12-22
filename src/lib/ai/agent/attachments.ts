@@ -49,3 +49,17 @@ export function cleanAttachments(v: unknown, siteId: string, supabaseUrl: string
   }
   return out;
 }
+
+/**
+ * Files still in play when a message brings none of its own: the ones from the owner's last message with
+ * files, as long as nothing has been proposed since. So answering a question about a photo ("the top one")
+ * keeps the photo, and a later, unrelated request does not drag it along. `turns` is the chat so far.
+ */
+export function carriedFiles<T>(turns: Array<{ role: string; files?: T[]; actions?: unknown[]; error?: boolean }>): T[] {
+  for (let i = turns.length - 1; i >= 0; i--) {
+    const t = turns[i]!;
+    if (t.role === "assistant" && !t.error && t.actions?.length) return [];
+    if (t.role === "user" && t.files?.length) return t.files;
+  }
+  return [];
+}

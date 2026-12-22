@@ -229,6 +229,20 @@ test("voice notes are transcribed, echoed and run; photos become attachments", a
   assert.equal(st.sent.at(-1).body, EDIT_COPY.voiceFailed);
 });
 
+test("a photo stays with the owner's answer to a question, until a change is proposed or the site switches", async () => {
+  const image = { type: "image", from: PHONE, wamid: "b", mediaId: "m2", mime: "image/jpeg", caption: "use this", timestamp: 0, profileName: null };
+  const { st, deps, ctx } = world({ result: { reply: "Which page?", actions: [] } });
+  await handleOwnerMedia(image, ctx, deps);
+  await handleOwnerText(text("the home page"), ctx, deps);
+  assert.equal(st.turns.length, 2);
+  assert.deepEqual(st.turns[1].attachments, st.turns[0].attachments);
+
+  const done = world();
+  await handleOwnerMedia(image, done.ctx, done.deps);
+  await handleOwnerText(text("change my hours"), done.ctx, done.deps);
+  assert.deepEqual(done.st.turns[1].attachments, []);
+});
+
 test("history keeps the last turns and always starts with the owner", () => {
   let h = [];
   for (let i = 0; i < 10; i++) {

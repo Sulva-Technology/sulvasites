@@ -43,7 +43,7 @@ their site. Audited 2026-10-09 against `main` + the uncommitted blog-post work.
 | 13 | Delete extra page | No button (DB allows it) | ✖ | `delete_page {page}` | W | H | Snapshot full row (key, data, status, published_at); re-insert |
 | 14 | Publish / unpublish core page | PageEditor `publishPage` / `unpublishPage` (`lib/publishing.ts:6,28`) | ✖ | `set_page_status {page, live}` | W | M | Prior status + `published_at` |
 | 15 | Publish / unpublish extra page | ExtraPageEditor (`lib/extraPages.ts:102,118`) | ✖ | same `set_page_status` | W | M | same |
-| 16 | Owner photos → hero / gallery / team / services images | `ImageField` → `uploadSiteImage` (`lib/assets.ts:78`; `site-assets/<siteId>/images/`, type list + 10 MB) | ◐ (photos only for new products; sections get empty URLs) | `set_section_image {page, section, slot, attachment}` (upload via `uploadSiteImage` on apply) | W | M | Restore prior section JSON (uploaded file stays) |
+| 16 | Owner photos → hero / gallery / team / services images | `ImageField` → `uploadSiteImage` (`lib/assets.ts:78`; `site-assets/<siteId>/images/`, type list + 10 MB) | ✅ `set_photo` (gallery pictures incl. the main one, team photos) | keep | W | M | Restore prior section JSON (uploaded file stays) |
 | 17 | Reorder nav | None (preset order then A–Z, `templates/pagePresets.ts:221`) | ✖ | `set_nav_order {keys[]}` — needs a stored order (`socials.nav_order`) that templates read | W | L | Prior JSON |
 | 18 | Rename nav label | Admin inline editor only (`socials.nav_labels`) | ✖ | `set_nav_label {page, label}` | W | L | Prior JSON |
 | 19 | Business details (name, phone, hours, socials…) | Content › Profile | ✅ `update_profile` | keep | W | M | Existing before/after |

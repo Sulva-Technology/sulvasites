@@ -31,7 +31,7 @@ fill content (by hand or with AI), and publish it to `<slug>.soothecontrols.site
    # Product photos in "Ask AI" (add products by chat). A vision model (Gemini, else OpenRouter's) checks the photos:
    UNSPLASH_ACCESS_KEY=...              # recommended: free "Access Key" from unsplash.com/developers (demo mode: 50 searches/hour)
    # PEXELS_API_KEY=...                 # optional, used first when set (Pexels has paused new keys)
-   # OPENROUTER_VISION_MODEL=nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free   # default (free); used when Gemini is not set or fails
+   # OPENROUTER_VISION_MODEL=nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free   # default (free); used when Gemini is not set or fails; other free picture models stand in when it is down. A paid model here is used on its own
    # AI_VISION=off                      # turn the vision step off (photo search then keeps the provider's order)
    ```
 
