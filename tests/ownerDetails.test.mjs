@@ -129,3 +129,45 @@ test("signup body carries details and a valid colour; build gets theme colours",
   assert.ok(fromWords.themeColors, "brand colour words used when there is no logo");
   assert.equal(finishTrialBuild(build, { kind: "empty" }, null).themeColors, undefined);
 });
+
+test("the prompt follows each design's own pages and trade", () => {
+  const prompt = (templateKey, whatTheyDo) => buildDetailsPrompt({ businessName: "Ada", whatTheyDo, city: "Abuja", templateKey });
+  const salon = prompt("t5", "hair salon braids and wigs");
+  assert.match(salon, /- Book: /);
+  assert.match(salon, /"duration"/);
+  assert.match(salon, /home service/);
+  assert.doesNotMatch(salon, /"projects"/);
+  assert.doesNotMatch(salon, /"team"/);
+
+  const cars = prompt("t15", "we sell cars");
+  assert.match(cars, /"mileage"/);
+  const clinic = prompt("t8", "family clinic");
+  assert.match(clinic, /"team"/);
+  assert.match(clinic, /HMOs/);
+  // A software firm on the car design is asked about its product, not about cars.
+  const tech = prompt("t15", "software app for schools");
+  assert.doesNotMatch(tech, /"mileage"/);
+
+  // Every design's JSON block is valid JSON.
+  for (const k of TEMPLATE_KEYS) {
+    const p = prompt(k, "business");
+    assert.doesNotThrow(() => JSON.parse(p.slice(p.indexOf("\n{\n"))), k);
+  }
+});
+
+test("trade fields and answers reach the writer's facts; unanswered questions do not", () => {
+  const r = parseDetails(JSON.stringify({
+    services: [{ name: "Knotless braids", description: "Neat and light.", price: "25,000", duration: "4 hours" }],
+    projects: [{ name: "Toyota Camry", year: "2018", price: "N9,500,000" }],
+    goodToKnow: [
+      { question: "Do you do home service?", answer: "Yes, Wuse and Garki." },
+      { question: "Do you take a deposit?", answer: "" },
+    ],
+  }));
+  assert.equal(r.details.goodToKnow.length, 1);
+  const b = briefFromAnswers(answers, "a@b.co", r);
+  assert.match(b.facts, /Duration: 4 hours/);
+  assert.match(b.facts, /Price: N9,500,000/);
+  assert.match(b.facts, /home service\? Yes, Wuse and Garki/);
+  assert.doesNotMatch(b.facts, /deposit/);
+});

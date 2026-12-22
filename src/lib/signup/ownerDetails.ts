@@ -2,7 +2,10 @@
 // the answer they paste back, and how those facts reach the brief and the built pages.
 // Pure: relative imports only (Node test runner).
 import type { PageData, Section } from "../pageSchema.ts";
-import type { Brief } from "../ai/brief.ts";
+import { normalizeBrief, type Brief } from "../ai/brief.ts";
+import { getPageJobs, type PageJob } from "../ai/pagePlans.ts";
+import { industryFor } from "../ai/templateChoice.ts";
+import { contentKit, type ContentKit } from "./contentKits.ts";
 import { getPagePresets } from "../../templates/pagePresets.ts";
 import { TEMPLATE_META } from "../../templates/meta.ts";
 
@@ -31,6 +34,8 @@ export type OwnerDetails = {
   testimonials: Review[];
   team: Person[];
   faqs: Faq[];
+  /** Answers to the trade questions (delivery, returns, deposits and so on). */
+  goodToKnow: Faq[];
   partners: string[];
   brandColors: string;
   languages: string[];
@@ -44,60 +49,68 @@ const MAX_FREE_TEXT = 6000;
 
 // ---------- the prompt ----------
 
-/** Extra hints per preset page key, so the owner's AI asks for what that page shows. */
-const PAGE_HINTS: Record<string, string> = {
-  menu: "list dishes and drinks (with prices) under services",
-  classes: "list classes (with times and prices) under services",
-  programmes: "list programmes and courses under services",
-  packages: "list packages (with prices) under services",
-  treatments: "list treatments under services",
-  properties: "list properties (location, size, price) under projects",
-  inventory: "list cars for sale under projects",
-  projects: "list past projects under projects",
-  work: "list past work or clients' projects under projects",
-  "case-studies": "list case studies (problem, what you did, result) under projects",
-  venues: "list venues under projects",
-  portfolio: "describe recent work under projects",
-  doctors: "list doctors under team",
-  coaches: "list coaches under team",
-  leadership: "list leaders under team",
-  communities: "list groups or communities under projects",
-};
+/** What a page needs from the owner, in plain words. */
+function pageNeeds(job: PageJob, kit: ContentKit): string {
+  if (job.key === "home") return `what you do, your best ${kit.offer}, why people choose you, common questions`;
+  if (job.key === "about") return "your story, who you serve and how you work";
+  if (job.key === "contact") return "phone, WhatsApp, email, address, opening hours and socials";
+  const has = (s: PageJob["sections"][number]) => job.sections.includes(s);
+  const needs = [
+    has("services") && kit.offer,
+    has("use_cases") && (kit.listings?.label ?? "real examples of your work"),
+    has("team") && (kit.team ?? "the people in your team"),
+    has("richtext") && `how "${job.label}" works, step by step`,
+    has("faq") && "the questions people ask about it",
+    has("values") && "what a customer can expect",
+    has("gallery") && "photos (you upload these on Sulva Sites)",
+  ].filter(Boolean);
+  return needs.length ? needs.join("; ") : "your products (you add them later in the Shop tab)";
+}
 
-const SHAPE = `{
-  "sulva": 1,
-  "businessName": "",
-  "tagline": "one short line, under 80 characters",
-  "whatWeDo": "one or two plain sentences",
-  "story": "how and why the business started and what makes it different (2-4 short paragraphs)",
-  "customers": "who the customers are",
-  "tone": "e.g. friendly, premium, formal, playful",
-  "address": "full street address, or empty",
-  "city": "",
-  "areasServed": "areas or cities you serve or deliver to",
-  "openingHours": "e.g. Mon-Fri 9am-6pm, Sat 10am-4pm",
-  "contact": { "phone": "", "whatsapp": "", "email": "", "instagram": "", "facebook": "", "tiktok": "", "x": "" },
-  "services": [{ "name": "", "description": "one or two sentences", "price": "e.g. from N15,000, or empty" }],
-  "whyChooseUs": [{ "title": "", "description": "" }],
-  "projects": [{ "title": "", "description": "" }],
-  "highlights": ["facts I can prove, e.g. 8 years in business, 2,000 customers served, NAFDAC approved"],
-  "testimonials": [{ "name": "", "role": "e.g. Bride, Lagos", "quote": "their real words" }],
-  "team": [{ "name": "", "role": "", "bio": "one or two sentences" }],
-  "faqs": [{ "question": "", "answer": "" }],
-  "partners": ["clients or partners I am allowed to name"],
-  "brandColors": "in words, e.g. navy and gold",
-  "languages": ["English"],
-  "sellOnline": false
-}`;
+function itemShape(fields: string[]): string {
+  return `{ "name": "", "description": "one or two sentences"${fields.map((f) => `, "${f}": ""`).join("")} }`;
+}
+
+/** The JSON to fill in: only the keys this design and trade can actually show. */
+function shape(kit: ContentKit, jobs: PageJob[]): string {
+  const uses = (s: PageJob["sections"][number]) => jobs.some((j) => j.sections.includes(s));
+  const rows = [
+    `"sulva": 1`,
+    `"businessName": ""`,
+    `"tagline": "one short line, under 80 characters"`,
+    `"whatWeDo": "one or two plain sentences"`,
+    `"story": "how and why the business started and what makes it different (2-4 short paragraphs)"`,
+    `"customers": "who the customers are"`,
+    `"tone": "e.g. friendly, premium, formal, playful"`,
+    `"address": "full street address, or empty"`,
+    `"city": ""`,
+    `"areasServed": "areas or cities you serve or deliver to"`,
+    `"openingHours": "e.g. Mon-Fri 9am-6pm, Sat 10am-4pm"`,
+    `"contact": { "phone": "", "whatsapp": "", "email": "", "instagram": "", "facebook": "", "tiktok": "", "x": "" }`,
+    `"services": [${itemShape(kit.offerFields)}]`,
+    `"whyChooseUs": [{ "title": "", "description": "" }]`,
+    kit.listings && `"projects": [${itemShape(kit.listings.fields)}]`,
+    `"highlights": ["facts you can prove, e.g. 8 years in business, 2,000 customers served"]`,
+    `"testimonials": [{ "name": "", "role": "e.g. Bride, Lagos", "quote": "their real words" }]`,
+    uses("team") && `"team": [{ "name": "", "role": "", "bio": "one or two sentences" }]`,
+    `"faqs": [{ "question": "", "answer": "" }]`,
+    `"goodToKnow": [${kit.ask.map((q) => `{ "question": ${JSON.stringify(q)}, "answer": "" }`).join(", ")}]`,
+    `"partners": ["clients or partners you are allowed to name"]`,
+    `"brandColors": "in words, e.g. navy and gold"`,
+    `"languages": ["English"]`,
+    `"sellOnline": false`,
+  ].filter(Boolean) as string[];
+  return `{\n${rows.map((r) => `  ${r}`).join(",\n")}\n}`;
+}
 
 export type PromptInput = { businessName: string; whatTheyDo: string; city: string; templateKey: string };
 
-/** The prompt an owner pastes into their own AI. Tailored to the design they picked. */
+/** The prompt an owner pastes into their own AI. Built from the design they picked and their trade. */
 export function buildDetailsPrompt(a: PromptInput): string {
   const meta = TEMPLATE_META.find((t) => t.key === a.templateKey);
-  const presets = getPagePresets(a.templateKey);
-  const pages = ["Home", "About", "Contact", ...presets.map((p) => p.label)];
-  const hints = presets.map((p) => PAGE_HINTS[p.key] && `- ${p.label} page: ${PAGE_HINTS[p.key]}`).filter(Boolean) as string[];
+  const brief = normalizeBrief({ businessName: a.businessName, whatTheyDo: a.whatTheyDo, location: a.city });
+  const kit = contentKit(industryFor(brief, a.templateKey).key);
+  const jobs = getPageJobs(a.templateKey, brief);
   const known = [
     a.businessName && `- Name: ${a.businessName}`,
     a.whatTheyDo && `- What we do: ${a.whatTheyDo}`,
@@ -109,19 +122,21 @@ export function buildDetailsPrompt(a: PromptInput): string {
     "",
     "What I have told them so far:",
     ...(known.length ? known : ["- (nothing yet)"]),
-    `- Design: ${meta ? `${meta.name} (${meta.category})` : "a business website"}. Pages: ${pages.join(", ")}.`,
+    `- Design: ${meta ? `${meta.name} (${meta.category})` : "a business website"}.`,
     ...(meta?.shop ? ["- It has an online shop. Products are added later, so here just describe what I sell under services."] : []),
+    "",
+    "My website will have these pages, and each one needs real information:",
+    ...jobs.map((j) => `- ${j.label}: ${pageNeeds(j, kit)}`),
     "",
     "How to help me:",
     "1. If you already know things about my business from our past chats, use them and ask me to confirm.",
-    "2. Then interview me, a few short questions at a time, until you can fill every field below. Ask for real customer reviews, team members, prices, opening hours and common customer questions.",
-    "3. Only use facts I give you. Never make up reviews, names, prices, numbers, awards, addresses or contact details. If I don't know something, leave it empty (\"\" or []).",
-    "4. Write in clear, simple English, the way my business talks to customers. Give 3-8 services, 3-4 reasons to choose us and 4-8 FAQs where I can.",
-    ...(hints.length ? ["5. For my design:", ...hints] : []),
+    `2. Then interview me, a few short questions at a time. Start with my ${kit.offer}, then ask each question under "goodToKnow".`,
+    "3. Only use facts I give you. Never make up reviews, names, prices, numbers, awards, addresses, policies or contact details. Do not fill a gap with what is usual for businesses like mine: delivery times, order notice, policies and my history stay empty unless I told you. If I don't know something or it does not apply, leave it empty (\"\" or []).",
+    `4. Write in clear, simple English, the way my business talks to customers. Under "services" list ${kit.offerCount}. Give 3-4 reasons to choose us and 4-8 FAQs where I can.`,
     "",
     "When we are done, reply with ONLY this JSON in one code block, filled in, with the same keys:",
     "",
-    SHAPE,
+    shape(kit, jobs),
   ].join("\n");
 }
 
@@ -149,11 +164,28 @@ function strList(v: unknown, maxItems: number, maxLen: number): string[] {
   return list(v, maxItems, (x) => str(x.value ?? x.name ?? x.title, maxLen) || null);
 }
 
+const ITEM_KEYS = new Set(["name", "title", "value", "description", "desc", "price"]);
+
+/** "Neat braids. Duration: 4 hours" from a description plus whatever other fields the item carries. */
+function withExtras(x: Record<string, unknown>, keys: Set<string>): string {
+  const extras = Object.entries(x)
+    .filter(([k]) => !keys.has(k))
+    .map(([k, v]) => {
+      const value = str(v, 80);
+      const label = k.replace(/[^a-zA-Z]+/g, " ").trim();
+      return value && label ? `${label.charAt(0).toUpperCase()}${label.slice(1)}: ${value}` : "";
+    })
+    .filter(Boolean);
+  const base = str(x.description ?? x.desc, 300);
+  if (!extras.length) return base;
+  return [base.replace(/\.$/, ""), ...extras].filter(Boolean).join(". ").slice(0, 400);
+}
+
 export function emptyDetails(): OwnerDetails {
   return {
     businessName: "", tagline: "", whatWeDo: "", story: "", customers: "", tone: "", address: "", city: "", areasServed: "", openingHours: "",
     contact: { phone: "", whatsapp: "", email: "", instagram: "", facebook: "", tiktok: "", x: "" },
-    services: [], whyChooseUs: [], projects: [], highlights: [], testimonials: [], team: [], faqs: [], partners: [],
+    services: [], whyChooseUs: [], projects: [], highlights: [], testimonials: [], team: [], faqs: [], goodToKnow: [], partners: [],
     brandColors: "", languages: [], sellOnline: null,
   };
 }
@@ -175,16 +207,20 @@ export function normalizeDetails(raw: unknown): OwnerDetails {
   d.openingHours = str(r.openingHours ?? r.hours, 200);
   const c = r.contact && typeof r.contact === "object" ? (r.contact as Record<string, unknown>) : {};
   for (const k of Object.keys(d.contact) as Array<keyof OwnerDetails["contact"]>) d.contact[k] = str(c[k] ?? (k === "x" ? c.twitter : undefined), 120);
-  d.services = list(r.services, 12, (x) => {
+  d.services = list(r.services, 30, (x) => {
     const name = str(x.name ?? x.title ?? x.value, 60);
-    return name ? { name, description: str(x.description ?? x.desc, 300), price: str(x.price, 40) } : null;
+    return name ? { name, description: withExtras(x, ITEM_KEYS), price: str(x.price, 40) } : null;
   });
   const item = (x: Record<string, unknown>) => {
     const title = str(x.title ?? x.name ?? x.value, 60);
     return title ? { title, description: str(x.description ?? x.desc, 300) } : null;
   };
   d.whyChooseUs = list(r.whyChooseUs, 6, item);
-  d.projects = list(r.projects, 6, item);
+  d.projects = list(r.projects, 12, (x) => {
+    const title = str(x.title ?? x.name ?? x.value, 60);
+    // A listing's price has no field of its own, so it travels with the description.
+    return title ? { title, description: withExtras(x, new Set(["name", "title", "value", "description", "desc"])) } : null;
+  });
   d.highlights = strList(r.highlights, 8, 120);
   d.testimonials = list(r.testimonials ?? r.reviews, 6, (x) => {
     const quote = str(x.quote ?? x.text ?? x.review, 400).replace(/^["“]+|["”]+$/g, "");
@@ -197,6 +233,11 @@ export function normalizeDetails(raw: unknown): OwnerDetails {
   });
   d.faqs = list(r.faqs ?? r.faq, 10, (x) => {
     const question = str(x.question ?? x.q, 120);
+    const answer = str(x.answer ?? x.a, 400);
+    return question && answer ? { question, answer } : null;
+  });
+  d.goodToKnow = list(r.goodToKnow, 12, (x) => {
+    const question = str(x.question ?? x.q, 160);
     const answer = str(x.answer ?? x.a, 400);
     return question && answer ? { question, answer } : null;
   });
@@ -248,6 +289,7 @@ export function detailsSummary(d: OwnerDetails): string[] {
     n(d.testimonials.length, "review", "reviews"),
     n(d.team.length, "team member", "team members"),
     n(d.faqs.length, "FAQ", "FAQs"),
+    n(d.goodToKnow.length, "answer about how you work", "answers about how you work"),
     n(d.partners.length, "partner", "partners"),
     d.openingHours && "opening hours",
     Object.values(d.contact).some(Boolean) && "contact details",
@@ -270,6 +312,7 @@ export function detailsFactsText(d: OwnerDetails): string {
   if (d.highlights.length) lines.push("Proven highlights:", ...d.highlights.map((h) => `- ${h}`));
   if (d.team.length) lines.push("Team:", ...d.team.map((t) => `- ${t.name}${t.role ? `, ${t.role}` : ""}${t.bio ? `: ${t.bio}` : ""}`));
   if (d.faqs.length) lines.push("Customer questions:", ...d.faqs.map((f) => `- Q: ${f.question} A: ${f.answer}`));
+  if (d.goodToKnow.length) lines.push("How we work (answered by the owner):", ...d.goodToKnow.map((f) => `- ${f.question} ${f.answer}`));
   if (d.partners.length) lines.push(`Clients/partners we may name: ${d.partners.join(", ")}`);
   return lines.join("\n");
 }
