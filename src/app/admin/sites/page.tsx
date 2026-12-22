@@ -164,7 +164,8 @@ export default function AdminSitesPage() {
       accent="worth obsessing over"
       actions={
         <>
-          <PillButton href="/admin/sites/new">New site</PillButton>
+          {isSuper ? <PillButton href="/signup?add=1">Build with AI</PillButton> : null}
+          <PillButton href="/admin/sites/new" variant={isSuper ? "glass" : undefined}>New site</PillButton>
           {isSuper ? (
             <PillButton href="/admin/users" variant="glass">
               Users

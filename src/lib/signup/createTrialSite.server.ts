@@ -37,6 +37,8 @@ export type TrialSiteInput = {
   publish?: boolean;
   createdVia?: "dashboard" | "whatsapp";
   attemptId?: string;
+  /** Set only by a server route that has checked who is asking: no trial rules, site is comped. */
+  unlimited?: boolean;
 };
 
 export type TrialSiteResult =
@@ -76,7 +78,7 @@ export async function createTrialSite(db: SupabaseClient, i: TrialSiteInput): Pr
     return { ok: false, status: 500, error: "Could not check your account. Please try again." };
   }
   const email = normalizeEmail(i.email);
-  const unlimited = isUnlimitedBuilder(email, process.env.UNLIMITED_BUILDER_EMAILS);
+  const unlimited = i.unlimited === true || isUnlimitedBuilder(email, process.env.UNLIMITED_BUILDER_EMAILS);
 
   const start = canStartSite(owned, unlimited);
   if (!start.ok) return (await previousBuild()) ?? { ok: false, status: 409, error: start.error };

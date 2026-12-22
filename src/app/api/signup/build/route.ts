@@ -13,6 +13,7 @@ import { submitNewSite } from "@/lib/search/submitNewSite.server";
 import { createTrialSite } from "@/lib/signup/createTrialSite.server";
 import { parseSignupBody } from "@/lib/signup/fallbackSite";
 import { supabaseService } from "@/lib/supabase/admin.server";
+import { requireAdmin } from "@/lib/supabase/requireAdmin.server";
 import { requireUser } from "@/lib/supabase/requireUser.server";
 
 export const runtime = "nodejs";
@@ -32,7 +33,10 @@ export async function POST(req: Request) {
   const attemptId = canonicalSiteId(attemptHeader);
   if (attemptHeader !== null && !attemptId) return json({ error: "Invalid build attempt." }, 400);
 
-  if (!isUnlimitedBuilder(normalizeEmail(auth.email), process.env.UNLIMITED_BUILDER_EMAILS)) {
+  // Sulvatech super admins and the listed emails may build as often as they like.
+  const unlimited =
+    isUnlimitedBuilder(normalizeEmail(auth.email), process.env.UNLIMITED_BUILDER_EMAILS) || (await requireAdmin(req, { superOnly: true })).ok;
+  if (!unlimited) {
     for (const { key, limit } of signupBuildBudgets(auth.userId, ip)) {
       const limited = await shopRateLimit(key, limit, 60 * 60_000);
       if (limited) return limited;
@@ -67,6 +71,7 @@ export async function POST(req: Request) {
     ipHash: hashSignal(ip ?? `unknown:${auth.userId}`, secret),
     aiBudgetMs: AI_BUDGET_MS,
     createdVia: "dashboard",
+    unlimited,
     attemptId: attemptId ?? undefined,
   });
   if (!created.ok) return json({ error: created.error }, created.status);

@@ -220,9 +220,11 @@ export default function SignupWizard() {
           />
         ) : null}
       </div>
-      <p className="mt-4 text-center text-xs text-koi-ink/50">
-        Already have an account? <Link href="/login?resume=signup" className="text-koi-deep">Sign in and resume setup</Link>
-      </p>
+      {hasSession ? null : (
+        <p className="mt-4 text-center text-xs text-koi-ink/50">
+          Already have an account? <Link href="/login?resume=signup" className="text-koi-deep">Sign in and resume setup</Link>
+        </p>
+      )}
     </div>
   );
 }
