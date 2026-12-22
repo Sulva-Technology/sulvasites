@@ -42,7 +42,7 @@ export async function sendLifecycleEmail(db: SupabaseClient, siteId: string, key
       businessName: (profile?.business_name as string | undefined) || (site.slug as string),
       siteUrl: `https://${site.slug}.${platformDomain()}`,
       billingUrl: `${platformOrigin()}/dashboard/${siteId}/billing`,
-      daysLeft: daysLeft(sub.trial_ends_at, Date.now()),
+      daysLeft: daysLeft(kind.startsWith("renew") ? sub.current_period_end : sub.trial_ends_at, Date.now()),
     });
 
     // Record before sending: a failed write must not lead to a re-send on the next run.

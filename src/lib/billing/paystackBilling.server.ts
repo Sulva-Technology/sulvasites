@@ -1,5 +1,6 @@
 import { PaystackError, paystackRequest } from "@/lib/shop/paystack.server";
 import { isBillingReference } from "@/lib/billing/reference";
+import type { PayMethod } from "@/lib/billing/webhookEvents";
 import { reconcileSubscriptionCancellation } from "@/lib/billing/reconcileCancellation";
 
 function secret(): string {
@@ -14,6 +15,7 @@ export async function initializeCheckout(i: {
   reference: string;
   callbackUrl: string;
   metadata: Record<string, unknown>;
+  method: PayMethod;
 }): Promise<{ authorization_url: string }> {
   return paystackRequest<{ authorization_url: string }>("/transaction/initialize", {
     method: "POST",
@@ -23,7 +25,7 @@ export async function initializeCheckout(i: {
       amount: i.amountKobo,
       reference: i.reference,
       currency: "NGN",
-      channels: ["card"],
+      channels: [i.method === "transfer" ? "bank_transfer" : "card"],
       callback_url: i.callbackUrl,
       metadata: i.metadata,
     },

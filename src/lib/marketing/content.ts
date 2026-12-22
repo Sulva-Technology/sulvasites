@@ -48,6 +48,7 @@ export const HOME_FAQ: Faq[] = [
 ];
 
 export const PRICING_FAQ: Faq[] = [
+  { q: "Can I pay by bank transfer?", a: "Yes, for yearly plans. One transfer covers 12 months and does not renew by itself, and we email you before it ends. Monthly plans are paid by card." },
   { q: "What happens when my trial ends?", a: `After ${TRIAL_DAYS} days your site pauses until you pick a plan. Nothing is deleted, and paying brings it back instantly.` },
   { q: "If I pay early, do I lose trial days?", a: "No. Unused trial days are added before your first paid month starts." },
   { q: "Can I cancel?", a: "Yes, any time from your dashboard. Your site stays live until the end of the period you paid for." },

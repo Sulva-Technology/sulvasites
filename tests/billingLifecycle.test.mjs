@@ -45,3 +45,18 @@ test("kinds and copy", () => {
     assert.ok(m.subject && m.text && m.html, k);
   }
 });
+
+test("renewal reminders go to prepaid yearly plans only, at 30 and 7 days", () => {
+  const prepaid = (days, over = {}) =>
+    sub({ status: "cancelling", interval: "annually", paystack_subscription_code: null, current_period_end: iso(NOW + days * DAY), ...over });
+  const day = (days) => iso(NOW + days * DAY).slice(0, 10);
+  assert.deepEqual(emailsDue(prepaid(31), NOW), []);
+  assert.deepEqual(emailsDue(prepaid(30), NOW), [`renew_soon:${day(30)}`]);
+  assert.deepEqual(emailsDue(prepaid(7), NOW), [`renew_last:${day(7)}`]);
+  assert.deepEqual(emailsDue(prepaid(30, { emails_sent: [`renew_soon:${day(30)}`] }), NOW), []);
+  assert.deepEqual(emailsDue(prepaid(7, { paystack_subscription_code: "SUB_x" }), NOW), []);
+  assert.deepEqual(emailsDue(prepaid(7, { interval: "monthly" }), NOW), []);
+  assert.equal(emailKind(`renew_last:${day(7)}`), "renew_last");
+  const mail = buildLifecycleEmail("renew_soon", { businessName: "Ada", siteUrl: "https://a.example", billingUrl: "https://a.example/b", daysLeft: 30 });
+  assert.match(mail.subject, /ends in 30 days/);
+});

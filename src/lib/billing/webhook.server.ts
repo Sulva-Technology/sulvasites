@@ -4,7 +4,7 @@ import { NextResponse } from "next/server";
 import { createSubscription, disableSubscription } from "@/lib/billing/paystackBilling.server";
 import { canTransition, DAY_MS, GRACE_DAYS, type SubStatus } from "@/lib/billing/subscriptionState";
 import { loadSubscription, restoreBillingSuspension, SUB_COLUMNS, type SubscriptionRow } from "@/lib/billing/subscriptions.server";
-import { addInterval, parseBillingEvent, subscriptionStartDate, type BillingEvent } from "@/lib/billing/webhookEvents";
+import { addInterval, isPrepaidTransfer, parseBillingEvent, subscriptionStartDate, type BillingEvent } from "@/lib/billing/webhookEvents";
 import type { Interval } from "@/lib/marketing/pricing";
 
 type FirstCharge = Extract<BillingEvent, { kind: "first_charge" }>;
@@ -140,7 +140,9 @@ export async function settleFirstCharge(db: SupabaseClient, ev: FirstCharge): Pr
   let newCode: string | null = null;
   let emailToken: string | null = null;
   let problem: string | null = null;
-  if (ev.reusable && ev.authorizationCode && ev.customerCode && plan.paystack_plan_code) {
+  // A yearly bank transfer is meant not to renew, so it needs no subscription and no follow-up flag.
+  const prepaid = isPrepaidTransfer(interval, ev.channel);
+  if (!prepaid && ev.reusable && ev.authorizationCode && ev.customerCode && plan.paystack_plan_code) {
     try {
       const created = await createSubscription({
         customer: ev.customerCode,
@@ -155,7 +157,7 @@ export async function settleFirstCharge(db: SupabaseClient, ev: FirstCharge): Pr
       problem = "renewal_setup_failed";
       console.error("[billing] create subscription failed", { siteId, error: err instanceof Error ? err.message : "error" });
     }
-  } else {
+  } else if (!prepaid) {
     problem = "card_not_reusable";
   }
 
@@ -195,9 +197,12 @@ export async function settleFirstCharge(db: SupabaseClient, ev: FirstCharge): Pr
   await checkpoint({ claimed_at: claimedAt, subscription_code: newCode, written_at: new Date().toISOString() });
 
   // The payment is real, so a failure here flags the site for follow-up instead of failing the settle.
-  const { error: secretErr } = await db
-    .from("billing_secrets")
-    .upsert({ site_id: siteId, authorization_code: ev.authorizationCode, email_token: emailToken, updated_at: new Date().toISOString() });
+  // A transfer leaves nothing reusable, so the old card's stored token is kept.
+  const { error: secretErr } = prepaid
+    ? { error: null }
+    : await db
+        .from("billing_secrets")
+        .upsert({ site_id: siteId, authorization_code: ev.authorizationCode, email_token: emailToken, updated_at: new Date().toISOString() });
   if (secretErr) {
     console.error("[billing] billing secret not saved", { siteId, error: secretErr.message });
     await flag("billing_secret_not_saved");

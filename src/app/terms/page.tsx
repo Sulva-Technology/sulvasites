@@ -37,7 +37,8 @@ export default function TermsPage() {
       <ul>
         <li>Plans and prices are shown on our <Link className="underline" href="/pricing">pricing page</Link> in naira. Founding (and earlier launch) prices, where offered, are kept for as long as your subscription stays active.</li>
         <li>Payments are processed by Paystack. We do not store your card details.</li>
-        <li>Plans renew automatically each period until you cancel. If a renewal fails, we will tell you and may pause the site until payment succeeds.</li>
+        <li>Card plans renew automatically each period until you cancel. If a renewal fails, we will tell you and may pause the site until payment succeeds.</li>
+        <li>Yearly plans can also be paid by bank transfer. That is one payment for 12 months which does not renew by itself; the site pauses at the end unless you pay again.</li>
         <li>Optional extras (such as a domain we buy and manage for you, or a done-for-you build) are priced separately and shown before you pay.</li>
       </ul>
 

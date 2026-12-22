@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { isBillingReference, newBillingReference } from "../src/lib/billing/reference.ts";
-import { addInterval, isBillingWebhook, parseBillingEvent, subscriptionStartDate } from "../src/lib/billing/webhookEvents.ts";
+import { addInterval, isBillingWebhook, parseBillingEvent, isPrepaidTransfer, subscriptionStartDate } from "../src/lib/billing/webhookEvents.ts";
 
 const REF = newBillingReference(Date.parse("2026-11-10T00:00:00Z"), () => 0);
 
@@ -35,7 +35,7 @@ test("first charge", () => {
   });
   assert.deepEqual(ev, {
     kind: "first_charge", reference: REF, amountKobo: 350000, currency: "NGN", customerCode: "CUS_1",
-    authorizationCode: "AUTH_1", reusable: true, siteId: "site-1", planId: "starter-monthly-launch", email: "ada@example.com",
+    authorizationCode: "AUTH_1", reusable: true, channel: null, siteId: "site-1", planId: "starter-monthly-launch", email: "ada@example.com",
   });
 });
 
@@ -71,4 +71,13 @@ test("invoice keys stay unique without invoice_code or period_end", () => {
   );
   assert.equal(parseBillingEvent({ event: "invoice.payment_failed", data: { subscription: { subscription_code: "SUB_1" } } }).kind, "ignore");
   assert.equal(parseBillingEvent({ event: "invoice.update", data: { status: "success", id: 992, subscription: { subscription_code: "SUB_1" } } }).kind, "invoice_paid");
+});
+
+test("a yearly bank transfer is prepaid; cards and monthly plans are not", () => {
+  const ev = parseBillingEvent({ event: "charge.success", data: { reference: REF, channel: "bank_transfer" } });
+  assert.equal(ev.channel, "bank_transfer");
+  assert.equal(isPrepaidTransfer("annually", ev.channel), true);
+  assert.equal(isPrepaidTransfer("monthly", ev.channel), false);
+  assert.equal(isPrepaidTransfer("annually", "card"), false);
+  assert.equal(isPrepaidTransfer("annually", null), false);
 });

@@ -13,6 +13,8 @@ export type BillingEvent =
       customerCode: string | null;
       authorizationCode: string | null;
       reusable: boolean;
+      /** How Paystack was paid, e.g. "card" or "bank_transfer". */
+      channel: string | null;
       siteId: string | null;
       planId: string | null;
       email: string | null;
@@ -93,6 +95,7 @@ export function parseBillingEvent(event: unknown): BillingEvent {
       customerCode: str(cust?.customer_code),
       authorizationCode: str(auth?.authorization_code),
       reusable: auth?.reusable === true,
+      channel: str(data.channel),
       siteId: str(meta?.siteId),
       planId: str(meta?.planId),
       email: str(cust?.email),
@@ -126,6 +129,13 @@ export function parseBillingEvent(event: unknown): BillingEvent {
     default:
       return { kind: "ignore" };
   }
+}
+
+/** Card renews by itself. A bank transfer is offered for yearly plans only: one payment, no auto-renewal. */
+export type PayMethod = "card" | "transfer";
+
+export function isPrepaidTransfer(interval: Interval, channel: string | null): boolean {
+  return interval === "annually" && channel === "bank_transfer";
 }
 
 export function addInterval(d: Date, interval: Interval): Date {

@@ -37,7 +37,9 @@ function headline(v: View): { tone: "ok" | "warn" | "error" | "info"; text: stri
     case "trialing": return { tone: "warn", text: `Free trial: ${v.trialDaysLeft} day${v.trialDaysLeft === 1 ? "" : "s"} left. Pick a plan to keep your site live.` };
     case "active": return { tone: "ok", text: `${PLAN_INFO[s.tier].name} plan · renews ${fmtDate(s.current_period_end)}` };
     case "past_due": return { tone: "error", text: `Your last payment failed. Pay now before ${fmtDate(s.grace_ends_at)} to keep your site live.` };
-    case "cancelling": return { tone: "warn", text: `Cancelled · your site stays live until ${fmtDate(s.current_period_end)}.` };
+    case "cancelling": return s.hasCard
+      ? { tone: "warn", text: `Cancelled · your site stays live until ${fmtDate(s.current_period_end)}.` }
+      : { tone: "info", text: `${PLAN_INFO[s.tier].name} plan · paid until ${fmtDate(s.current_period_end)}. It does not renew by itself, so pay again before then.` };
     case "paused": return { tone: "error", text: "Your site is paused. Pick a plan to bring it back instantly." };
     default: return { tone: "error", text: "Your site is archived. Pick a plan to restore it." };
   }
@@ -87,10 +89,10 @@ export default function BillingPanel({ siteId }: { siteId: string }) {
     };
   }, [siteId, reloadKey, historyPage]);
 
-  async function pay() {
+  async function pay(method: "card" | "transfer") {
     setBusy(true);
     setError(null);
-    const r = await apiFetch<{ url: string }>("/api/billing/checkout", { method: "POST", body: JSON.stringify({ siteId, tier, interval }) });
+    const r = await apiFetch<{ url: string }>("/api/billing/checkout", { method: "POST", body: JSON.stringify({ siteId, tier, interval, method }) });
     if (r.ok && r.data.url) window.location.href = r.data.url;
     else { setError(r.data.error ?? "Could not start checkout."); setBusy(false); }
   }
@@ -124,7 +126,7 @@ export default function BillingPanel({ siteId }: { siteId: string }) {
       {view.paymentStatus === "confirmed" ? <p role="status">Payment confirmed.</p> : null}
       {cancellationPending ? <p role="status">Your cancellation request is saved. We’ll retry until it’s confirmed.</p> : null}
       {view.paymentStatus === "unavailable" ? <Notice kind="warn">This payment reference could not be matched to this site.</Notice> : null}
-      {view.paymentStatus === "failed" ? <Notice kind="warn">This payment was not completed. You can try again.</Notice> : null}
+      {view.paymentStatus === "failed" ? <Notice kind="warn">This payment was not completed. If you already sent a bank transfer, wait a few minutes and refresh before paying again.</Notice> : null}
       {view.paymentStatus === "review" ? <Notice kind="warn">This payment needs review. Please contact Sulvatech before paying again.</Notice> : null}
       {view.historyUnavailable ? <Notice kind="warn">Payment history could not be loaded.</Notice> : null}
       {view.domainsUnavailable ? <Notice kind="warn">Domain requests could not be loaded.</Notice> : null}
@@ -162,11 +164,18 @@ export default function BillingPanel({ siteId }: { siteId: string }) {
               );
             })}
           </div>
-          <button type="button" disabled={busy || view.paymentStatus === "pending" || view.paymentStatus === "review"} onClick={pay} className="mt-4 rounded-full bg-koi-deep px-6 py-3 font-medium text-white disabled:opacity-50">
+          <button type="button" disabled={busy || view.paymentStatus === "pending" || view.paymentStatus === "review"} onClick={() => pay("card")} className="mt-4 rounded-full bg-koi-deep px-6 py-3 font-medium text-white disabled:opacity-50">
             {s?.status === "past_due" ? "Pay now" : "Pay"} {formatNaira(plan.price)} with card
           </button>
+          {interval === "annually" ? (
+            <button type="button" disabled={busy || view.paymentStatus === "pending" || view.paymentStatus === "review"} onClick={() => pay("transfer")} className="mt-4 ml-3 rounded-full px-6 py-3 font-medium ring-1 ring-koi-ink/20 disabled:opacity-50">
+              Pay {formatNaira(plan.price)} by bank transfer
+            </button>
+          ) : null}
           <p className="mt-2 text-xs text-koi-ink/60">
-            Secure payment by Paystack. Renews automatically; cancel any time. Unused trial or paid days are added before your new period starts.
+            Secure payment by Paystack. Card plans renew automatically; cancel any time.{" "}
+            {interval === "annually" ? "A bank transfer is one payment for 12 months and does not renew by itself." : "To pay by bank transfer, choose Yearly."}{" "}
+            Unused trial or paid days are added before your new period starts.
           </p>
         </div>
       ) : null}

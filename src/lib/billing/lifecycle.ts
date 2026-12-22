@@ -2,14 +2,19 @@
 // Keys stored in site_subscriptions.emails_sent; some carry a date suffix so they repeat per pause/grace window.
 import { DAY_MS, type SubSnapshot } from "./subscriptionState.ts";
 
-export type LifecycleKind = "welcome" | "trial_ending" | "paused" | "archive_warning" | "payment_failed";
+export type LifecycleKind = "welcome" | "trial_ending" | "paused" | "archive_warning" | "payment_failed" | "renew_soon" | "renew_last";
 
-const KINDS: readonly LifecycleKind[] = ["welcome", "trial_ending", "paused", "archive_warning", "payment_failed"];
+const KINDS: readonly LifecycleKind[] = ["welcome", "trial_ending", "paused", "archive_warning", "payment_failed", "renew_soon", "renew_last"];
 
 export const TRIAL_ENDING_NOTICE_DAYS = 2;
 export const ARCHIVE_WARNING_AFTER_PAUSE_DAYS = 21;
+export const RENEW_NOTICE_DAYS = 30;
+export const RENEW_LAST_NOTICE_DAYS = 7;
 
-export function emailsDue(s: SubSnapshot & { emails_sent: string[] }, now: number): string[] {
+export function emailsDue(
+  s: SubSnapshot & { emails_sent: string[]; interval?: string; paystack_subscription_code?: string | null },
+  now: number,
+): string[] {
   const due: string[] = [];
   if (s.status === "trialing" && s.trial_ends_at) {
     const left = Date.parse(s.trial_ends_at) - now;
@@ -21,6 +26,15 @@ export function emailsDue(s: SubSnapshot & { emails_sent: string[] }, now: numbe
     if (now - Date.parse(s.paused_at) >= ARCHIVE_WARNING_AFTER_PAUSE_DAYS * DAY_MS) due.push(`archive_warning:${day}`);
   }
   if (s.status === "past_due" && s.grace_ends_at) due.push(`payment_failed:${s.grace_ends_at.slice(0, 10)}`);
+  // A yearly plan with no Paystack subscription (paid by bank transfer) ends unless the owner pays again.
+  // A cancelled card subscription keeps its code, so the owner who cancelled is not chased.
+  if (s.status === "cancelling" && s.interval === "annually" && s.paystack_subscription_code === null && s.current_period_end) {
+    const left = Date.parse(s.current_period_end) - now;
+    if (left > 0 && left <= RENEW_NOTICE_DAYS * DAY_MS) {
+      const kind = left <= RENEW_LAST_NOTICE_DAYS * DAY_MS ? "renew_last" : "renew_soon";
+      due.push(`${kind}:${s.current_period_end.slice(0, 10)}`);
+    }
+  }
   return due.filter((k) => !s.emails_sent.includes(k));
 }
 
@@ -37,7 +51,15 @@ const esc = (s: string) =>
 export function buildLifecycleEmail(kind: LifecycleKind, c: LifecycleContext): { subject: string; text: string; html: string } {
   const name = c.businessName.replace(/[\r\n]+/g, " ").trim() || "your site";
   const days = `${c.daysLeft} day${c.daysLeft === 1 ? "" : "s"}`;
+  const renew = {
+    subject: `${name}: your yearly plan ends in ${days}`,
+    lines: [`${name}: your yearly plan ends in ${days} and will not renew by itself.`, "Pay for another year from your dashboard. The days you have left are added on, so paying early costs you nothing."],
+    cta: "Renew my plan",
+    url: c.billingUrl,
+  };
   const copy: Record<LifecycleKind, { subject: string; lines: string[]; cta: string; url: string }> = {
+    renew_soon: renew,
+    renew_last: renew,
     welcome: {
       subject: `${name} is live — your 7-day free trial has started`,
       lines: [`${name} is live at ${c.siteUrl}.`, "You have 7 days free to make it yours. No card needed until you decide to keep it."],
@@ -46,7 +68,7 @@ export function buildLifecycleEmail(kind: LifecycleKind, c: LifecycleContext): {
     },
     trial_ending: {
       subject: `${days} left on your free trial for ${name}`,
-      lines: [`${name}: your free trial ends in ${days}.`, "Add a card now to keep your site live. Any trial days left are added to your first month."],
+      lines: [`${name}: your free trial ends in ${days}.`, "Pick a plan now to keep your site live: pay by card, or pay for a year by bank transfer. Any trial days left are added on."],
       cta: "Keep my site live",
       url: c.billingUrl,
     },

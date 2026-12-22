@@ -6,14 +6,17 @@ import { platformOrigin } from "@/lib/billing/email.server";
 import { initializeCheckout } from "@/lib/billing/paystackBilling.server";
 import { newBillingReference } from "@/lib/billing/reference";
 import { loadSubscription } from "@/lib/billing/subscriptions.server";
+import type { PayMethod } from "@/lib/billing/webhookEvents";
 import { isOfferedTier, planId, priceBookFor, type Interval, type Tier } from "@/lib/marketing/pricing";
 
 export type CheckoutResult = { ok: true; url: string } | { ok: false; status: number; error: string };
 
 export async function startPlanCheckout(
   db: SupabaseClient,
-  i: { siteId: string; email: string; tier: Tier; interval: Interval },
+  i: { siteId: string; email: string; tier: Tier; interval: Interval; method?: PayMethod },
 ): Promise<CheckoutResult> {
+  const method = i.method ?? "card";
+  if (method === "transfer" && i.interval !== "annually") return { ok: false, status: 400, error: "Bank transfer is for yearly plans. Pick Yearly, or pay by card." };
   const sub = await loadSubscription(db, i.siteId);
   if (!sub || sub.status === "manual") return { ok: false, status: 409, error: "This site is billed by Sulvatech directly." };
   if (sub.blocked) return { ok: false, status: 403, error: "This site is on hold. Please contact Sulvatech." };
@@ -37,6 +40,7 @@ export async function startPlanCheckout(
       email: i.email,
       amountKobo: Number(plan.price_kobo),
       reference,
+      method,
       callbackUrl: `${platformOrigin()}/dashboard/${i.siteId}/billing?ref=${reference}`,
       metadata: { kind: "subscription", siteId: i.siteId, planId: plan.id },
     });
