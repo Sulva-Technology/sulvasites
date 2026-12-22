@@ -1,0 +1,16 @@
+[
+ {"id":"hook","p":[["You just lost eighty-five thousand naira.","You just lost *₦85,000.*"],["And you were asleep.","And you were *asleep.*"]]},
+ {"id":"ask","p":[["Nine fourteen P M. A bride messages you.","*9:14 PM.* A bride messages you."],["How much is bridal makeup?","“How much is bridal makeup?”"]]},
+ {"id":"wait","p":[["No reply.","No reply."],["She asks again.","She asks again."],["Still nothing.","*Still nothing.*"]]},
+ {"id":"morn","p":[["Next morning, you finally answer.","Next morning, you finally answer."]]},
+ {"id":"gone","p":[["Too late.","*Too late.*"],["She booked someone else.","She booked *someone else.*"]]},
+ {"id":"all","p":[["And it's not only makeup.","And it's not only makeup."],["How much? Where are you? Do you deliver? Are you open?","How much? Where are you? Do you deliver? Are you open?"],["Every slow reply can cost you a customer.","Every slow reply can *cost you a customer.*"]]},
+ {"id":"rew","p":[["Now, rewind.","Now, *rewind.*"]]},
+ {"id":"again","p":[["Same bride. Same nine fourteen.","Same bride. Same 9:14."],["But this time, you have a website.","But this time, you have *a website.*"]]},
+ {"id":"book","p":[["She sees the price.","She sees *the price.*"],["Picks her time.","Picks *her time.*"],["And books.","And *books.*"]]},
+ {"id":"notif","p":[["And you?","And you?"],["Still asleep.","*Still asleep.*"]]},
+ {"id":"every","p":[["Fashion.","*Fashion.*"],["Food.","*Food.*"],["School.","*School.*"],["Gym.","*Gym.*"],["Clinic.","*Clinic.*"],["Hotel.","*Hotel.*"]]},
+ {"id":"need","p":[["If customers ask you questions,","If customers ask you questions,"],["your business needs a website.","your business *needs a website.*"]]},
+ {"id":"cta","p":[["Get yours at sulva sites dot com.","Get yours at *sulvasites.com*"],["Free for seven days.","Free for *7 days.*"]]},
+ {"id":"share","p":[["Then send this to someone who still says,","Then send this to someone who still says"],["D M for price.","*“DM for price.”*"]]}
+]

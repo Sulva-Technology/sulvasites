@@ -1,5 +1,5 @@
 // Renders one launch film. Usage:
-//   node promo/launch/render.mjs <trailer|product|minimal> <wide|square|tall> stills 1.2,3.4
+//   node promo/launch/render.mjs <trailer|product|minimal|viral> <wide|square|tall> stills 1.2,3.4
 //   node promo/launch/render.mjs <film> <shape> video [workers]
 // The films "tutorial" and "admin" live in promo/tutorial and take their length from their timeline.json.
 import { createRequire } from "node:module";
@@ -15,7 +15,7 @@ const NM = process.env.LAUNCH_NODE_MODULES || join(HERE, "node_modules");
 const FFMPEG = process.env.FFMPEG || "ffmpeg", FPS = 30;
 const TUT = join(HERE, "../tutorial");
 const lengthOf = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")).total : 0);
-export const DUR = { trailer: 44, product: 58, minimal: 32, tutorial: lengthOf(join(TUT, "assets/timeline.json")), admin: lengthOf(join(TUT, "assets/admin/timeline.json")) };
+export const DUR = { trailer: 44, product: 58, minimal: 32, viral: lengthOf(join(HERE, "assets/viral/timeline.json")), tutorial: lengthOf(join(TUT, "assets/timeline.json")), admin: lengthOf(join(TUT, "assets/admin/timeline.json")) };
 const SHAPES = { wide: [1920, 1080], square: [1080, 1080], tall: [1080, 1920] };
 const [film, shape, mode = "stills", arg] = process.argv.slice(2);
 const [W, H] = SHAPES[shape], OUT = join(HERE, "../out/launch"); mkdirSync(OUT, { recursive: true });
