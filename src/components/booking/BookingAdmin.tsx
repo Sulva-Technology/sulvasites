@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import ImageField, { SiteImageProvider } from "@/components/page-editor/ImageField";
 import { apiFetch, Badge, btnCls, btnGhostCls, inputCls, Notice, errMsg } from "@/components/shop-admin/common";
 import PaymentSettings from "@/components/shop-admin/PaymentSettings";
 import { Card, CardHeader } from "@/components/ui/Card";
@@ -105,6 +106,7 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
     e.preventDefault();
     if (!draft) return;
     const { id, kind, name, description, price_kobo, duration_minutes, capacity, max_guests, photo, active } = draft;
+    if (photo?.trim() && !/^https:\/\//.test(photo.trim())) return setError("Upload a photo, or use a link that starts with https://");
     const row = { site_id: siteId, kind, name: name.trim(), description, price_kobo, duration_minutes, capacity, max_guests, photo: photo?.trim() || null, active };
     const table = supabaseBrowser().from("booking_resources");
     await run(() => (id ? table.update(row).eq("id", id) : table.insert(row)), "Saved.");
@@ -211,7 +213,11 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
                   <label className="text-sm">Length (minutes)<input className={inputCls} type="number" min={5} max={720} value={draft.duration_minutes} onChange={(e) => edit({ duration_minutes: Number(e.target.value) })} /></label>
                 )}
                 <label className="text-sm sm:col-span-2">Description<textarea className={inputCls} maxLength={600} value={draft.description} onChange={(e) => edit({ description: e.target.value })} /></label>
-                <label className="text-sm sm:col-span-2">Photo link (https, optional)<input className={inputCls} type="url" pattern="https://.*" value={draft.photo ?? ""} onChange={(e) => edit({ photo: e.target.value })} /></label>
+                <div className="sm:col-span-2">
+                  <SiteImageProvider siteId={siteId}>
+                    <ImageField label="Photo (optional)" value={draft.photo ?? ""} onChange={(photo) => edit({ photo })} />
+                  </SiteImageProvider>
+                </div>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.active} onChange={(e) => edit({ active: e.target.checked })} /> Show on the website</label>
                 <div className="flex gap-2 sm:col-span-2">
                   <button type="submit" className={btnCls}>Save</button>

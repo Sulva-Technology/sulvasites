@@ -9,6 +9,7 @@ import { buildEmailLink, buildTelLink, buildWhatsAppLink } from "@/templates/sha
 import { cityOf, directionsHref, hoursOf, joinHref, splitHeadline, useT16 } from "../ctx";
 import { IconArrow, IconArrowUpRight, IconChat, IconCircles, IconClock, IconMail, IconPhone, IconPin } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 /** Headline with its accent phrase in serif italic (plain text while editing). */
 export function T16Title({
@@ -59,7 +60,8 @@ export default function T16Hero({
 }) {
   const fit = useFitsIndustry();
   const ctx = useT16();
-  const { photos, profile, pageKind, pageLabel, baseUrl, pageHasCircles, heroStats } = ctx;
+  const { photos: sitePhotos, profile, pageKind, pageLabel, baseUrl, pageHasCircles, heroStats } = ctx;
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { enabled, set } = useSectionEditor(section, sectionIndex);
 
   // Visitors get sensible fallbacks; the editor shows the real (possibly empty) fields with hints.

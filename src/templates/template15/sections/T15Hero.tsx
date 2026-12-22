@@ -9,6 +9,7 @@ import { buildEmailLink, buildTelLink, buildWhatsAppLink } from "@/templates/sha
 import { chipTone, cityOf, directionsHref, enquireHref, hoursOf, specChips, useT15 } from "../ctx";
 import { IconArrow, IconArrowUpRight, IconChat, IconClock, IconMail, IconPhone, IconPin, IconWheel } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 /** Short spec chips ("1987", "V8", "Available") — sold / under-offer chips get their own tone. */
 export function T15Chips({ chips, className }: { chips: string[]; className?: string }) {
@@ -44,7 +45,8 @@ export default function T15Hero({
 }) {
   const fit = useFitsIndustry();
   const ctx = useT15();
-  const { photos, video, featured, profile, pageKind, pageLabel, baseUrl, pageHasCollection } = ctx;
+  const { photos: sitePhotos, video, featured, profile, pageKind, pageLabel, baseUrl, pageHasCollection } = ctx;
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { enabled, set } = useSectionEditor(section, sectionIndex);
 
   // Visitors get sensible fallbacks; the editor shows the real (possibly empty) fields with hints.
@@ -227,13 +229,15 @@ export default function T15Hero({
   }
 
   const p0 = photos[0];
+  // A picture chosen for the banner wins over a gallery video.
+  const showVideo = !!video && !section.image?.url?.trim();
   const cover = photos[1] ?? photos[0];
   const spec = specChips(featured?.description);
   const eyebrow = city ? `${profile.business_name} · ${city}` : profile.business_name;
   return (
-    <section className="t15-hero t15-hero-home t15-on-dark" data-media={!!(video || p0)}>
+    <section className="t15-hero t15-hero-home t15-on-dark" data-media={!!(showVideo || p0)}>
       <div className="t15-hero-bg" aria-hidden="true">
-        {video ? (
+        {showVideo && video ? (
           <video src={video.url} poster={p0?.url} autoPlay loop muted playsInline preload="metadata" />
         ) : p0 ? (
           // eslint-disable-next-line @next/next/no-img-element

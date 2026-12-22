@@ -122,3 +122,32 @@ span[data-inline-edit="true"]:empty {
 .post-body-editor a { color: #0a3fc4; text-decoration: underline; }
 .post-body-editor img { max-width: 100%; height: auto; border-radius: 12px; }
 .post-body-editor hr { border: 0; border-top: 1px solid rgb(10 15 31 / 0.12); margin: 1.6em 0; }
+
+/* Live editor. Outlines only: nothing here may move the design. */
+[data-inline-edit="true"] {
+  border-radius: 4px;
+  outline: 1px dashed transparent;
+  outline-offset: 3px;
+}
+[data-inline-edit="true"]:hover {
+  outline-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+[data-inline-edit="true"]:focus {
+  outline: 2px solid var(--color-koi-orange);
+}
+[data-live-edit] img,
+[data-live-edit] video {
+  cursor: pointer;
+  pointer-events: auto !important;
+}
+[data-live-edit] [data-section-index][data-selected] > * {
+  outline: 2px solid var(--color-koi-orange);
+  outline-offset: -2px;
+}
+/* Entrance effects would hide a section that was just added. */
+[data-live-edit] [class*="-reveal"]:not([data-visible="true"]) {
+  opacity: 1 !important;
+  transform: none !important;
+  clip-path: none !important;
+  transition: none !important;
+}

@@ -16,6 +16,7 @@ import { sanitizeThemeStyle } from "@/templates/shared/theme";
 
 import T18Section from "./T18Sections";
 import "./template18.css";
+import { mapSections } from "@/templates/shared/sectionMark";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600;700&display=swap";
 
@@ -97,7 +98,7 @@ export default function Template18({
       </header>
 
       <main>
-        {sections.map((section, i) => (
+        {mapSections(sections, (section, i) => (
           <T18Section
             key={`${section.type}-${i}`}
             section={section}

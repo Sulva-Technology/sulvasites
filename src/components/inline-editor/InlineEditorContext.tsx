@@ -5,8 +5,10 @@ import type { PageData, PageKey, Section } from "@/lib/pageSchema";
 
 export type InlineEditorState = {
   enabled: boolean;
-  pageKey: PageKey;
+  pageKey: PageKey | null;
   pageData: PageData;
+  /** Index of the section picked in the live editor. */
+  selected?: number | null;
   updateSection: (sectionIndex: number, next: Section) => void;
   updateSectionField: (sectionIndex: number, field: string, value: unknown) => void;
   // Business profile updates

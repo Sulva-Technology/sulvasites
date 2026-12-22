@@ -132,28 +132,39 @@ before(async () => {
   core = await import("data:text/javascript;base64," + Buffer.from(out.outputFiles[0].text).toString("base64"));
 });
 
-/** One home page, with or without saved edits. Supports only the calls the page editor code makes. */
-function fakeDb(data, draft) {
-  const state = { page: { id: "p1", site_id: SITE, key: "home", status: "published", updated_at: "r0", data }, draft: draft ?? null };
+/** A home page (with or without saved edits) and any extra pages. Supports only the calls the page code makes. */
+function fakeDb(data, draft, extras = []) {
   let rev = 0;
+  const tables = {
+    pages: [{ id: "p1", site_id: SITE, key: "home", status: "published", updated_at: "r0", data }],
+    extra_pages: extras.map((e, i) => ({ id: `x${i}`, site_id: SITE, status: "published", updated_at: "r0", ...e })),
+    pages_drafts: draft ? [{ page_id: "p1", data: draft }] : [],
+    extra_pages_drafts: [],
+  };
   const from = (table) => {
     const where = [];
-    let patch = null;
+    let act = null;
     const run = () => {
-      const isDraft = table === "pages_drafts";
-      const row = isDraft ? state.draft && { page_id: "p1", data: state.draft } : state.page;
-      const hit = row && where.every(([k, v]) => row[k] === v);
-      if (!patch) return { data: hit ? structuredClone({ ...row, draft: state.draft ? { data: state.draft } : null }) : null, error: null };
-      if (hit && isDraft) state.draft = patch.data;
-      else if (hit) Object.assign(state.page, patch, { updated_at: `r${++rev}` });
-      return { data: hit ? [{}] : [], error: null };
+      const rows = tables[table].filter((r) => where.every(([k, v]) => r[k] === v));
+      const isDraft = table.endsWith("_drafts");
+      if (!act) return { data: structuredClone(rows.map((r) => ({ ...r, draft: tables[`${table}_drafts`]?.find((d) => d.page_id === r.id) ?? null }))), error: null };
+      if (act.upsert) {
+        const old = tables[table].find((r) => r.page_id === act.upsert.page_id);
+        if (old) old.data = act.upsert.data;
+        else tables[table].push(structuredClone(act.upsert));
+        return { data: [{}], error: null };
+      }
+      if (act.del) tables[table] = tables[table].filter((r) => !rows.includes(r));
+      else for (const r of rows) Object.assign(r, act.patch, isDraft ? {} : { updated_at: `r${++rev}` });
+      return { data: rows.map(() => ({})), error: null };
     };
     const q = {
-      select: () => q, update: (p) => ((patch = p), q), eq: (k, v) => (where.push([k, v]), q),
-      maybeSingle: async () => run(), then: (ok, no) => Promise.resolve(run()).then(ok, no),
+      select: () => q, update: (patch) => ((act = { patch }), q), upsert: (upsert) => ((act = { upsert }), q), delete: () => ((act = { del: true }), q),
+      eq: (k, v) => (where.push([k, v]), q), then: (ok, no) => Promise.resolve(run()).then(ok, no),
     };
     return q;
   };
+  const state = { get page() { return tables.pages[0]; }, get draft() { return tables.pages_drafts[0]?.data ?? null; }, tables };
   return { from, state };
 }
 
@@ -190,4 +201,52 @@ test("apply refuses a photo from outside this site's own uploads", async () => {
   const { action } = propose(gallerySite(), { page: "home", photo: 1 }, [{ kind: "photo", url: "https://evil.example/x.jpg" }]);
   const r = await core.applyAssistantActionWith(fakeDb(gallerySite().pages[0].data), SITE, action);
   assert.equal(r.ok, false);
+});
+
+test("one change reaches every page that shows the item, live and draft, and undo takes it all back", async () => {
+  const works = (...t) => ({ seo: { title: "", description: "" }, sections: [{ type: "use_cases", title: "Works", description: "", items: t.map((title) => ({ title, description: "" })) }] });
+  const home = works("Duplex", "Clinic");
+  const db = fakeDb(structuredClone(home), null, [
+    { key: "work", data: works("Duplex", "Clinic", "Mall") },
+    { key: "stories", data: works("Duplex") },
+  ]);
+  db.state.tables.extra_pages_drafts.push({ page_id: "x1", data: { ...works("Duplex"), seo: { title: "Unpublished title", description: "" } } });
+  const start = structuredClone(db.state.tables);
+  const after = structuredClone(home.sections[0]);
+  after.items[0].title = "Duplex, Lekki";
+  const done = await core.applyAssistantActionWith(db, SITE, { type: "edit_section", page: "home", pageKind: "core", sectionIndex: 0, before: home.sections[0], after });
+  assert.ok(done.ok, done.error);
+  const names = (d) => d.sections[0].items.map((i) => i.title);
+  const [work, stories] = db.state.tables.extra_pages;
+  assert.deepEqual(names(work.data), ["Duplex, Lekki", "Clinic", "Mall"]);
+  assert.deepEqual(names(stories.data), ["Duplex, Lekki"], "visitors see it");
+  const waiting = db.state.tables.extra_pages_drafts[0].data;
+  assert.deepEqual([names(waiting), waiting.seo.title], [["Duplex, Lekki"], "Unpublished title"], "other saved edits are kept, still unpublished");
+  assert.equal(stories.data.seo.title, "");
+  assert.deepEqual(await core.undoAssistantActionWith(db, SITE, done.undo), { ok: true });
+  const strip = (t) => JSON.parse(JSON.stringify(t, (k, v) => (k === "updated_at" ? undefined : v)));
+  assert.deepEqual(strip(db.state.tables), strip(start));
+});
+
+test("a change saved as an edit waiting to be published stays hidden on other pages too", async () => {
+  const works = (...t) => ({ seo: { title: "", description: "" }, sections: [{ type: "faq", title: "", items: t.map((question) => ({ question, answer: "a" })) }] });
+  const db = fakeDb(works("Q1"), works("Q1"), [{ key: "help", data: works("Q1") }]);
+  const before = works("Q1").sections[0];
+  const after = works("Q1", "Q2").sections[0];
+  const done = await core.applyAssistantActionWith(db, SITE, { type: "edit_section", page: "home", pageKind: "core", sectionIndex: 0, before, after });
+  assert.ok(done.ok, done.error);
+  assert.equal(db.state.tables.extra_pages[0].data.sections[0].items.length, 1);
+  assert.equal(db.state.tables.extra_pages_drafts[0].data.sections[0].items.length, 2);
+});
+
+test("when the banner has its own picture, the new photo replaces that one", async () => {
+  const site = gallerySite();
+  const at = site.pages[0].data.sections.findIndex((s) => s.type === "hero");
+  site.pages[0].data.sections[at].image = { url: "https://example.com/banner.jpg", alt: "" };
+  const { action } = propose(site, { page: "home", photo: 1 });
+  assert.equal(action.target, "hero");
+  const db = fakeDb(structuredClone(site.pages[0].data));
+  const done = await core.applyAssistantActionWith(db, SITE, action);
+  assert.ok(done.ok, done.error);
+  assert.equal(db.state.page.data.sections[at].image.url, url("new"));
 });

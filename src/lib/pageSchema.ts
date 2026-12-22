@@ -5,27 +5,36 @@ export type SeoData = {
   description: string;
 };
 
+/** A picture chosen for one section. Without it, designs borrow one from the site's galleries. */
+export type SectionImage = { url: string; alt: string };
+
+/** On list sections: true keeps this page's list apart from the same list on other pages (see sharedContent.ts). */
+type Shareable = { separate?: boolean };
+
 export type HeroSection = {
   type: "hero";
+  image?: SectionImage;
   headline: string;
   subtext: string;
   ctaText: string;
   ctaHref: string;
 };
 
-export type ServicesSection = {
+export type ServicesSection = Shareable & {
   type: "services";
-  items: Array<{ title: string; desc: string }>;
+  items: Array<{ title: string; desc: string; photoUrl?: string }>;
 };
 
 export type RichTextSection = {
   type: "richtext";
   title: string;
   body: string;
+  image?: SectionImage;
 };
 
-export type ValuesSection = {
+export type ValuesSection = Shareable & {
   type: "values";
+  image?: SectionImage;
   items: Array<{ title: string; desc: string }>;
 };
 
@@ -35,13 +44,13 @@ export type ContactCardSection = {
   mapLink: string;
 };
 
-export type BackedBySection = {
+export type BackedBySection = Shareable & {
   type: "backed_by";
   title: string;
   logos: Array<{ name: string; url: string | null }>;
 };
 
-export type UseCasesSection = {
+export type UseCasesSection = Shareable & {
   type: "use_cases";
   title: string;
   description: string;
@@ -50,18 +59,20 @@ export type UseCasesSection = {
     description: string;
     linkText?: string;
     linkHref?: string;
+    photoUrl?: string;
   }>;
 };
 
-export type GallerySection = {
+export type GallerySection = Shareable & {
   type: "gallery";
   title: string;
   images: Array<{ url: string; alt: string }>;
 };
 
-export type TestimonialsSection = {
+export type TestimonialsSection = Shareable & {
   type: "testimonials";
   title: string;
+  image?: SectionImage;
   items: Array<{
     name: string;
     role: string;
@@ -70,7 +81,7 @@ export type TestimonialsSection = {
   }>;
 };
 
-export type FAQSection = {
+export type FAQSection = Shareable & {
   type: "faq";
   title: string;
   items: Array<{
@@ -79,7 +90,7 @@ export type FAQSection = {
   }>;
 };
 
-export type TeamSection = {
+export type TeamSection = Shareable & {
   type: "team";
   title: string;
   subtitle: string;

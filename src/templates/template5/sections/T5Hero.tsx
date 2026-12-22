@@ -9,6 +9,7 @@ import { buildEmailLink, buildTelLink, buildWhatsAppLink } from "@/templates/sha
 import { bookHref, useT5 } from "../ctx";
 import { IconArrow, IconCalendar, IconSparkle } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 function Photo({ src, fallback }: { src?: string; fallback: string }) {
   return src ? (
@@ -61,7 +62,8 @@ export default function T5Hero({
 }) {
   const fit = useFitsIndustry();
   const ctx = useT5();
-  const { photos, profile, serviceNames, valueTitles, pageKind, pageLabel } = ctx;
+  const { photos: sitePhotos, profile, serviceNames, valueTitles, pageKind, pageLabel } = ctx;
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { set } = useSectionEditor(section, sectionIndex);
   // Dates depend on the visitor's clock/locale, so the server renders none.
   const days = useSyncExternalStore(noSubscribe, clientDays, () => NO_DAYS);

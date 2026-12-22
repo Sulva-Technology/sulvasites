@@ -6,6 +6,7 @@ import { pad2, useSectionEditor } from "@/templates/shared/edit";
 import { joinHref, useT9 } from "../ctx";
 import { IconArrow, IconDumbbell } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { itemPhoto } from "@/templates/shared/photos";
 
 /**
  * Use cases as "Programmes / who it's for" panels: dark photo tiles with a slanted bottom,
@@ -50,7 +51,7 @@ export default function T9UseCases({ section, sectionIndex }: { section: UseCase
 
         <div className="t9-programmes" data-count={Math.min(items.length, 3)}>
           {items.map((it, idx) => {
-            const photo = photos.length ? photos[(idx + offset) % photos.length] : null;
+            const photo = itemPhoto(it, photos.length ? photos[(idx + offset) % photos.length] : null);
             return (
               <article key={idx} className="t9-programme t9-reveal">
                 <div className="t9-programme-media" data-photo={!!photo}>

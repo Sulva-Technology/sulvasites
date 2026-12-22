@@ -205,7 +205,14 @@ const setPhoto: WriteTool = {
       return { ...base, target: "team", sectionIndex: given, slots, slot, summary: summary || `New photo for ${slots[slot].label}` };
     }
 
-    // The banner has no picture of its own: every design shows the page's first gallery photo there.
+    const hero = sections.findIndex((s) => s?.type === "hero" && slotsOf(s).length > 0);
+    if (hero >= 0 && a.add !== true && sections[given]?.type !== "gallery" && !st.takenPhotoSlots.has(`${page.key}:${hero}:0`)) {
+      st.takenPhotoSlots.add(`${page.key}:${hero}:0`);
+      st.editedSections.add(`${page.key}:${hero}`);
+      return { ...base, target: "hero", sectionIndex: hero, slots: slotsOf(sections[hero]), slot: 0, summary: summary || "Replace the main picture with your photo" };
+    }
+
+    // A banner with no picture of its own shows the page's first gallery photo.
     const at = sections[given]?.type === "gallery" ? given : sections.findIndex((s) => s?.type === "gallery");
     if (at < 0) {
       return { ...base, target: "new_gallery", sectionIndex: newGalleryIndex(sections), slots: [], slot: null, summary: summary || "Add your photo" };

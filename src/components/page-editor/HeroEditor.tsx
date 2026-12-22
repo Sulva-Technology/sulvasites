@@ -33,7 +33,7 @@ export default function HeroEditor({
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-medium text-gray-800">CTA text</span>
+          <span className="text-sm font-medium text-gray-800">Button text</span>
           <input
             value={value.ctaText}
             onChange={(e) => onChange({ ...value, ctaText: e.target.value })}
@@ -42,7 +42,7 @@ export default function HeroEditor({
         </label>
 
         <label className="block">
-          <span className="text-sm font-medium text-gray-800">CTA href</span>
+          <span className="text-sm font-medium text-gray-800">Button link</span>
           <input
             value={value.ctaHref}
             onChange={(e) => onChange({ ...value, ctaHref: e.target.value })}

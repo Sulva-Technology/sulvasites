@@ -182,7 +182,7 @@ test("merge: projects -> use_cases, photos appended to gallery without duplicate
     { type: "gallery", title: "", images: [{ url: "https://e.test/1.jpg", alt: "a" }, { url: "", alt: "" }] },
   ]);
   const out = mergeBusinessData(p, items, { templateKey: "t12" });
-  assert.deepEqual(out.sections[0].items, [{ title: "Duplex", description: "Lekki · Completed · Nice" }]);
+  assert.deepEqual(out.sections[0].items, [{ title: "Duplex", description: "Lekki · Completed · Nice", photoUrl: "https://e.test/1.jpg" }]);
   assert.deepEqual(out.sections[1].images, [
     { url: "https://e.test/1.jpg", alt: "a" },
     { url: "https://e.test/2.jpg", alt: "Duplex" },
@@ -201,7 +201,7 @@ test("orderItems and plan for shop templates", () => {
   const a = row({ id: "1", position: 1 });
   const b = row({ id: "2", position: 0 });
   assert.deepEqual(orderItems([a, b], {}).map((r) => r.id), ["2", "1"]);
-  assert.deepEqual(planBusinessData([a], "t13"), { gallery: [] });
+  assert.deepEqual(planBusinessData([a], "t13"), { gallery: [], rows: {} });
 });
 
 test("seedFromPages", () => {

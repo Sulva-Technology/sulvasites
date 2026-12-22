@@ -9,6 +9,7 @@ import { buildEmailLink, buildTelLink } from "@/templates/shared/links";
 import { propertiesHref, useT6 } from "../ctx";
 import { IconArrow } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 const MODES = ["Buy", "Rent", "Sell"] as const;
 const TYPES = ["Any type", "Apartment", "Terrace", "Duplex", "Detached house", "Land", "Commercial"];
@@ -45,7 +46,8 @@ export default function T6Hero({
 }) {
   const fit = useFitsIndustry();
   const ctx = useT6();
-  const { photos, profile, listings, pageKind, pageLabel, baseUrl } = ctx;
+  const { photos: sitePhotos, profile, listings, pageKind, pageLabel, baseUrl } = ctx;
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { set } = useSectionEditor(section, sectionIndex);
   const [mode, setMode] = useState<(typeof MODES)[number]>("Buy");
 

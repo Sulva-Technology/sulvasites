@@ -303,7 +303,7 @@ export default function SiteOverviewPage({
               href={`/admin/sites/${siteId}/preview`}
               className="text-sm font-medium text-koi-deep underline underline-offset-2 hover:text-koi-sea"
             >
-              View preview
+              Preview and edit
             </Link>
           </dd>
         </div>

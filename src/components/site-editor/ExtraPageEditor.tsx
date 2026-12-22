@@ -4,18 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import AiRewriteMenu from "@/components/page-editor/AiRewriteMenu";
-import ContactCardEditor from "@/components/page-editor/ContactCardEditor";
-import HeroEditor from "@/components/page-editor/HeroEditor";
-import RichTextEditor from "@/components/page-editor/RichTextEditor";
-import ServicesEditor from "@/components/page-editor/ServicesEditor";
-import ValuesEditor from "@/components/page-editor/ValuesEditor";
-import BackedByEditor from "@/components/page-editor/BackedByEditor";
-import UseCasesEditor from "@/components/page-editor/UseCasesEditor";
-import GalleryEditor from "@/components/page-editor/GalleryEditor";
-import TestimonialsEditor from "@/components/page-editor/TestimonialsEditor";
-import FAQEditor from "@/components/page-editor/FAQEditor";
-import TeamEditor from "@/components/page-editor/TeamEditor";
 import { SiteImageProvider } from "@/components/page-editor/ImageField";
+import SectionEditor from "@/components/page-editor/SectionEditor";
 import {
   defaultSection,
   validatePageData,
@@ -24,11 +14,14 @@ import {
 } from "@/lib/pageSchema";
 import {
   getExtraPageByKey,
-  publishExtraPage,
   unpublishExtraPage,
   type ExtraPageRow,
 } from "@/lib/extraPages";
-import { savePageDraft } from "@/lib/publishing";
+import { carriedNote, publishPageEverywhere, savePageEverywhere } from "@/lib/publishing";
+import { fillFromSite } from "@/lib/sharedContent";
+import { sectionPlace } from "@/templates/shared/photos";
+import { loadOtherPages } from "@/lib/sitePages";
+import { getAuthenticatedClient } from "@/lib/supabase/browser";
 import { useUnsavedPageGuard } from "./useUnsavedPageGuard";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
 import type { SiteEditorProps } from "./types";
@@ -49,6 +42,9 @@ const sectionOptions: Array<Section["type"]> = [
 
 export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, basePath }: SiteEditorProps) {
   const [pageRow, setPageRow] = useState<ExtraPageRow | null>(null);
+  /** The rest of the site, for lists this page shares with it. */
+  const [others, setOthers] = useState<PageData[]>([]);
+  const [note, setNote] = useState("");
   const [pageDraft, setPageDraft] = useState<PageData | null>(null);
 
   const [tab, setTab] = useState<"form" | "raw">("form");
@@ -94,9 +90,12 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
         }
 
         const valid = validatePageData(row.data);
-        const seed = valid.ok ? (row.data as PageData) : ({ seo: { title: "", description: "" }, sections: [] } as PageData);
+        const rest = await loadOtherPages(await getAuthenticatedClient(), siteId, row.id);
+        const own = valid.ok ? (row.data as PageData) : ({ seo: { title: "", description: "" }, sections: [] } as PageData);
 
+        const seed = fillFromSite(own, rest);
         if (!isMounted) return;
+        setOthers(rest);
         setPageRow({ ...row, data: seed });
         setPageDraft(seed);
         setRawText(JSON.stringify(seed, null, 2));
@@ -144,7 +143,7 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
   function addSection(type: Section["type"]) {
     setPageDraft((prev) => {
       if (!prev) return prev;
-      const nextDraft = { ...prev, sections: [...prev.sections, defaultSection(type)] };
+      const nextDraft = fillFromSite({ ...prev, sections: [...prev.sections, defaultSection(type)] }, others);
       setRawText(JSON.stringify(nextDraft, null, 2));
       return nextDraft;
     });
@@ -159,6 +158,8 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
     });
   }
 
+  const open = (row: ExtraPageRow) => ({ id: row.id, siteId, extra: true, revision: row.updated_at, shown: row.data });
+
   async function onSaveDraft() {
     if (!pageRow || !pageDraft) return;
     if (unappliedJson) return setSaveError("Apply valid Raw JSON before saving.");
@@ -169,7 +170,8 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
     setUnpublishSuccess(false);
 
     try {
-      const revision = await savePageDraft(pageRow.id, pageDraft, pageRow.updated_at, true);
+      const { revision, carried } = await savePageEverywhere(open(pageRow), pageDraft);
+      setNote(carriedNote(carried));
       setPageRow({ ...pageRow, data: pageDraft, updated_at: revision });
       setSaveSuccess(true);
     } catch (err) {
@@ -193,8 +195,9 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
     setUnpublishSuccess(false);
 
     try {
-      const updated = await publishExtraPage(pageRow.id, pageDraft, pageRow.updated_at);
-      setPageRow(updated);
+      const { status, published_at, revision, carried } = await publishPageEverywhere(open(pageRow), pageDraft);
+      setPageRow({ ...pageRow, data: pageDraft, status: status as ExtraPageRow["status"], published_at, updated_at: revision });
+      setNote(carriedNote(carried));
       setPublishSuccess(true);
     } catch (err) {
       setSaveError(formatSupabaseError(err));
@@ -312,12 +315,12 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
       ) : null}
       {saveSuccess ? (
         <div className="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          Draft saved. Visitors still see the last published version.
+          Draft saved. Visitors still see the last published version. {note}
         </div>
       ) : null}
       {publishSuccess ? (
         <div className="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-          Published.
+          Published. {note}
         </div>
       ) : null}
       {unpublishSuccess ? (
@@ -414,72 +417,7 @@ export default function ExtraPageEditor({ siteId, pageKey: key = "", mode, baseP
                 </div>
               </div>
 
-              {section.type === "hero" && (
-                <HeroEditor
-                  value={section}
-                  onChange={(next) => updateSection(idx, next)}
-                />
-              )}
-              {section.type === "services" && (
-                <ServicesEditor
-                  value={section}
-                  onChange={(next) => updateSection(idx, next)}
-                />
-              )}
-              {section.type === "richtext" && (
-                <RichTextEditor
-                  value={section}
-                  onChange={(next) => updateSection(idx, next)}
-                />
-              )}
-              {section.type === "values" && (
-                <ValuesEditor
-                  value={section}
-                  onChange={(next) => updateSection(idx, next)}
-                />
-              )}
-              {section.type === "contact_card" && (
-                <ContactCardEditor
-                  value={section}
-                  onChange={(next) => updateSection(idx, next)}
-                />
-              )}
-              {section.type === "backed_by" && (
-                <BackedByEditor
-                  value={section}
-                  onChange={(next) => updateSection(idx, next)}
-                />
-              )}
-              {section.type === "use_cases" && (
-                <UseCasesEditor
-                  value={section}
-                  onChange={(next) => updateSection(idx, next)}
-                />
-              )}
-              {section.type === "gallery" && (
-                <GalleryEditor
-                  value={section}
-                  onChange={(next) => updateSection(idx, next)}
-                />
-              )}
-              {section.type === "testimonials" && (
-                <TestimonialsEditor
-                  value={section}
-                  onChange={(next) => updateSection(idx, next)}
-                />
-              )}
-              {section.type === "faq" && (
-                <FAQEditor
-                  value={section}
-                  onChange={(next) => updateSection(idx, next)}
-                />
-              )}
-              {section.type === "team" && (
-                <TeamEditor
-                  value={section}
-                  onChange={(next) => updateSection(idx, next)}
-                />
-              )}
+              <SectionEditor section={section} place={sectionPlace(pageRow.key, true, idx)} onChange={(next) => updateSection(idx, next)} />
             </div>
           ))}
         </div>

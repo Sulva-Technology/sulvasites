@@ -15,6 +15,7 @@ import T3Testimonials from "./T3Testimonials";
 import T3UseCases from "./T3UseCases";
 import T3Values from "./T3Values";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { mapSections } from "@/templates/shared/sectionMark";
 
 /**
  * Renders every section type on any page (home/about/contact/extra), so a
@@ -55,7 +56,7 @@ export default function T3Sections({
 
   return (
     <>
-      {sections.map((section, i) => {
+      {mapSections(sections, (section, i) => {
         const key = `${section.type}-${i}`;
         const n = section.type === "hero" ? 0 : ++counter;
 

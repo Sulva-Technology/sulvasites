@@ -2,6 +2,8 @@
 
 import type { BackedBySection } from "@/lib/pageSchema";
 
+import ImageField from "./ImageField";
+
 export default function BackedByEditor({
   value,
   onChange,
@@ -83,20 +85,9 @@ export default function BackedByEditor({
                     placeholder="Company Name"
                   />
                 </label>
-                <label className="block">
-                  <span className="text-sm font-medium text-gray-800">
-                    Logo URL (Optional)
-                  </span>
-                  <input
-                    value={it.url || ""}
-                    onChange={(e) =>
-                      updateLogo(idx, { url: e.target.value || null })
-                    }
-                    className="mt-1 w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-black"
-                    placeholder="https://..."
-                    type="url"
-                  />
-                </label>
+                <div className="sm:col-span-2">
+                  <ImageField label="Logo (optional)" value={it.url || ""} onChange={(url) => updateLogo(idx, { url: url || null })} />
+                </div>
               </div>
             </div>
           ))

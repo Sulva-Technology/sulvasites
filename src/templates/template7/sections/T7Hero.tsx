@@ -8,6 +8,7 @@ import T7Hours from "../components/T7Hours";
 import { cityOf, directionsHref, menuHref, reserveHref, shopHref, useT7 } from "../ctx";
 import { IconArrow, IconClock, IconMail, IconPhone, IconPin, Ornament } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 function Photo({ src, alt, fallback, eager }: { src?: string; alt?: string; fallback: string; eager?: boolean }) {
   return src ? (
@@ -39,7 +40,8 @@ export default function T7Hero({
 }) {
   const fit = useFitsIndustry();
   const ctx = useT7();
-  const { photos, profile, pageKind, pageLabel, hours } = ctx;
+  const { photos: sitePhotos, profile, pageKind, pageLabel, hours } = ctx;
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { enabled, set } = useSectionEditor(section, sectionIndex);
 
   const headline = section.headline || "Good food, warm rooms, long tables";

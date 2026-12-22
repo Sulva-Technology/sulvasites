@@ -8,6 +8,7 @@ import { mergeBusinessData } from "@/lib/businessData/merge";
 import {
   buildStructuredData,
   loadNavPages,
+  loadSharedPages,
   type PublicPage,
   type PublicSiteContext,
 } from "@/lib/publicSite.server";
@@ -29,7 +30,8 @@ export default async function PublicSitePage({
   const Template = getTemplate(siteData.site.template_key);
   if (!Template) notFound();
   const { id: siteId, template_key: templateKey } = siteData.site;
-  const [navPages, shop, blog, items, hiddenSections] = await Promise.all([
+  const [shared, navPages, shop, blog, items, hiddenSections] = await Promise.all([
+    loadSharedPages(ctx),
     loadNavPages(siteId, templateKey),
     templateSupportsShop(templateKey) ? loadPublicShop(siteId) : null,
     templateIsBlogFirst(templateKey) ? loadPublicBlog(siteId, templateKey) : null,
@@ -38,11 +40,11 @@ export default async function PublicSitePage({
   ]);
   const mergeOpts = { templateKey, hiddenSections, homeTeaser: navPages.length > 0 };
   const pages = {
-    home: mergeBusinessData(siteData.pages.home, items, { ...mergeOpts, pageKey: "home" }),
-    about: mergeBusinessData(siteData.pages.about, items, { ...mergeOpts, pageKey: "about" }),
-    contact: mergeBusinessData(siteData.pages.contact, items, { ...mergeOpts, pageKey: "contact" }),
+    home: mergeBusinessData(shared.core.home, items, { ...mergeOpts, pageKey: "home" }),
+    about: mergeBusinessData(shared.core.about, items, { ...mergeOpts, pageKey: "about" }),
+    contact: mergeBusinessData(shared.core.contact, items, { ...mergeOpts, pageKey: "contact" }),
   };
-  const pageOverride = page.kind === "extra" ? mergeBusinessData(page.data, items, { ...mergeOpts, pageKey: null }) : undefined;
+  const pageOverride = page.kind === "extra" ? mergeBusinessData(shared.extra.get(page.key) ?? page.data, items, { ...mergeOpts, pageKey: null }) : undefined;
 
   return (
     <>

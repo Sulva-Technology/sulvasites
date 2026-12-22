@@ -10,6 +10,7 @@ import { useT14 } from "../ctx";
 import { IconClose } from "../icons";
 import { splitTwoTone } from "../lib";
 import { useFocusTrap } from "../shop/useFocusTrap";
+import { ownImage } from "@/templates/shared/photos";
 
 type Review = TestimonialsSection["items"][number];
 
@@ -72,7 +73,7 @@ export default function T14Testimonials({ section, sectionIndex }: { section: Te
       : [{ name: "", role: "", quote: "" }]
     : section.items.filter((t) => t.quote?.trim());
   const real = items.filter((t) => t.quote?.trim());
-  const photo = photos[2]?.url ?? null;
+  const photo = (ownImage(section) ?? photos[2])?.url ?? null;
   const [lead, finish] = splitTwoTone(title);
   const open = (i: number, el: HTMLElement) => {
     const root = el.closest<HTMLElement>(".template14");

@@ -7,6 +7,7 @@ import type { ValuesSection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
 import { useT14 } from "../ctx";
 import { formatStat, parseStat, type Stat } from "../lib";
+import { ownImage } from "@/templates/shared/photos";
 
 // Placeholder hints shown on empty fields while editing (never saved).
 const HINTS = [
@@ -77,7 +78,7 @@ export default function T14Values({ section, sectionIndex }: { section: ValuesSe
       : [{ title: "", desc: "" }]
     : section.items.filter((it) => it.title?.trim());
 
-  const bg = photos[1]?.url ?? null;
+  const bg = (ownImage(section) ?? photos[1])?.url ?? null;
   const lead = (section.items?.[0]?.desc ?? "").replace(/\s+/g, " ").trim();
 
   return (

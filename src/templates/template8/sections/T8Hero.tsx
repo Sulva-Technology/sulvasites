@@ -22,6 +22,7 @@ import {
   IconPin,
 } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 const OTHER = "__other__";
 
@@ -142,7 +143,8 @@ export default function T8Hero({
 }) {
   const fit = useFitsIndustry();
   const ctx = useT8();
-  const { photos, profile, pageKind, pageLabel, hours, baseUrl } = ctx;
+  const { photos: sitePhotos, profile, pageKind, pageLabel, hours, baseUrl } = ctx;
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { enabled, set } = useSectionEditor(section, sectionIndex);
 
   const headline = section.headline || profile.business_name;

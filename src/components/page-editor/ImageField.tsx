@@ -8,12 +8,17 @@ import {
 } from "@/lib/stockPhotos";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
-type Ctx = { siteId: string; category: PhotoCategory };
-const SiteImageCtx = createContext<Ctx>({ siteId: "", category: "general" });
+type Ctx = { siteId: string; category: PhotoCategory; templateKey: string };
+const SiteImageCtx = createContext<Ctx>({ siteId: "", category: "general", templateKey: "" });
+
+/** The site's design, once loaded ("" before that). */
+export function useSiteTemplateKey(): string {
+  return useContext(SiteImageCtx).templateKey;
+}
 
 /** Gives ImageFields the site id (for uploads) and a default photo category (from the template). */
 export function SiteImageProvider({ siteId, children }: { siteId: string; children: React.ReactNode }) {
-  const [category, setCategory] = useState<PhotoCategory>("general");
+  const [templateKey, setTemplateKey] = useState("");
   useEffect(() => {
     if (!siteId) return;
     let cancelled = false;
@@ -23,11 +28,11 @@ export function SiteImageProvider({ siteId, children }: { siteId: string; childr
       .eq("id", siteId)
       .maybeSingle()
       .then(({ data }) => {
-        if (!cancelled) setCategory(categoryForTemplate((data as { template_key?: string } | null)?.template_key));
+        if (!cancelled) setTemplateKey((data as { template_key?: string } | null)?.template_key ?? "");
       });
     return () => { cancelled = true; };
   }, [siteId]);
-  return <SiteImageCtx.Provider value={{ siteId, category }}>{children}</SiteImageCtx.Provider>;
+  return <SiteImageCtx.Provider value={{ siteId, category: templateKey ? categoryForTemplate(templateKey) : "general", templateKey }}>{children}</SiteImageCtx.Provider>;
 }
 
 const label = (c: string) => c.replace(/_/g, " ").replace(/^\w/, (m) => m.toUpperCase());
@@ -91,11 +96,11 @@ export default function ImageField({
             type="url"
           />
           <div className="flex flex-wrap gap-2">
+            <button type="button" className={`${btn} !bg-gray-900 !text-white`} disabled={busy || !siteId} onClick={() => fileRef.current?.click()}>
+              {busy ? "Uploading…" : value ? "Upload a new one" : "Upload"}
+            </button>
             <button type="button" className={btn} onClick={() => setOpen((o) => !o)}>
               {open ? "Close suggestions" : "Suggest"}
-            </button>
-            <button type="button" className={btn} disabled={busy || !siteId} onClick={() => fileRef.current?.click()}>
-              {busy ? "Uploading…" : "Upload"}
             </button>
             {value ? (
               <button type="button" className={btn} onClick={() => onChange("")}>Clear</button>

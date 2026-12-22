@@ -141,12 +141,23 @@ config is `src/lib/templateTheme.ts` (a test checks it matches each CSS file); l
 `src/lib/themeVars.ts`.
 
 **Adding a template:** create `src/templates/templateN/TemplateN.tsx` accepting `TemplateProps`,
-then add one line to `TEMPLATES` in `registry.ts`. Public routes and admin preview pick it up automatically.
+then add one line to `TEMPLATES` in `registry.ts`. Render its sections with `mapSections` so the live editor can find them. Public routes and the live editor pick it up automatically.
 
 **Pages per template:** besides Home / About / Contact, each template ships recommended pages
 (e.g. Portfolio → Work, Services) defined in `src/templates/pagePresets.ts`. New sites get them as
 drafts; existing sites can add them from the site's *Extra pages* panel. Published extra pages
 (`/p/<key>`) appear in the header and footer nav automatically (`navPages` prop).
+
+**Live editor:** `/dashboard/<site>/preview` for owners and `/admin/sites/<site>/preview` for admins both render
+`components/live-editor/LiveEditor.tsx`: the site's own design with every text and picture editable in place, autosaved as
+drafts until Publish. What a tap changes is decided in `lib/liveEditor.ts`.
+
+**Shared content:** projects, services, reviews, FAQs, team, photos and logos are one list per site. A page whose list is
+empty shows the site's list, and a change on one page is made on every page with the same item (`lib/sharedContent.ts`,
+`lib/sitePages.ts`). A section can opt out with "Same on every page".
+
+**Pictures:** which designs show a picture where is listed in `templates/shared/photos.ts` and checked against the designs
+in `tests/ownPictures.test.mjs`. Update both when a design changes.
 
 **Previewing without a database (dev only):** `npm run dev`, then open
 `http://localhost:3000/dev/templates/t3` (or `/t3/about`, `/t3/contact`). Sample content lives in

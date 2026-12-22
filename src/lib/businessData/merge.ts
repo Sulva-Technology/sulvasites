@@ -92,9 +92,11 @@ export function toTeamMember(it: BusinessItemRow) {
 export function toUseCaseItem(it: BusinessItemRow) {
   const d = it.data;
   const price = it.price_kobo != null ? formatKobo(it.price_kobo) : "";
+  const photo = Array.isArray(d.photos) ? d.photos.find((u): u is string => typeof u === "string" && u !== "") : undefined;
   return {
     title: it.name,
     description: join([str(d.location), label(PROJECT_STATUSES, d.status), price, str(d.description)]),
+    ...(photo ? { photoUrl: photo } : {}),
   };
 }
 
@@ -117,13 +119,15 @@ type Plan = {
   team?: ReturnType<typeof toTeamMember>[];
   use_cases?: ReturnType<typeof toUseCaseItem>[];
   gallery: Array<{ url: string; alt: string }>;
+  /** The rows behind each filled section, in the order they are shown. */
+  rows: Partial<Record<SectionTarget, BusinessItemRow[]>>;
 };
 
 /** Group usable items per target section and per gallery. Pure; also used by tests. */
 export function planBusinessData(items: BusinessItemRow[], templateKey: string, hidden: readonly SectionTarget[] = []): Plan {
   const category = categoryForTemplate(templateKey);
   const allowed = kindsForCategory(category);
-  const plan: Plan = { gallery: [] };
+  const plan: Plan = { gallery: [], rows: {} };
   const used = new Set<SectionTarget>();
 
   for (const kind of allowed) {
@@ -133,6 +137,7 @@ export function planBusinessData(items: BusinessItemRow[], templateKey: string, 
     if (used.has(def.target) || hidden.includes(def.target)) continue;
     used.add(def.target);
     const ordered = orderItems(mine, def);
+    plan.rows[def.target] = ordered;
     if (def.target === "services") plan.services = ordered.map(toServiceItem);
     else if (def.target === "team") plan.team = ordered.map(toTeamMember);
     else plan.use_cases = ordered.map(toUseCaseItem);

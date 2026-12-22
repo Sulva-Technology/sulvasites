@@ -6,6 +6,7 @@ import { useSectionEditor } from "@/templates/shared/edit";
 import { enquireHref, specChips, useT15 } from "../ctx";
 import { IconArrowUpRight, IconWheel } from "../icons";
 import { T15Chips } from "./T15Hero";
+import { itemPhoto } from "@/templates/shared/photos";
 
 /**
  * The collection: tall photo cards in a horizontal snap-scroller. Each card borrows a cover
@@ -55,7 +56,7 @@ export default function T15UseCases({
 
       <ul className="t15-rail" data-count={items.length} tabIndex={0} aria-label={title || "Collection"}>
         {items.map((it, idx) => {
-          const cover = photos.length ? photos[(idx + 1) % photos.length] : null;
+          const cover = itemPhoto(it, photos.length ? photos[(idx + 1) % photos.length] : null);
           const spec = specChips(it.description);
           const href = it.linkHref || enquireHref(ctx, it.title);
           const body = (

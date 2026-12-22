@@ -23,6 +23,7 @@ import {
   Mesh,
 } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 type Photo = { url: string; alt: string };
 
@@ -98,7 +99,8 @@ export default function T11Hero({
 }) {
   const fit = useFitsIndustry();
   const ctx = useT11();
-  const { photos, profile, pageKind, pageLabel, hours, baseUrl, packages } = ctx;
+  const { photos: sitePhotos, profile, pageKind, pageLabel, hours, baseUrl, packages } = ctx;
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { enabled, set } = useSectionEditor(section, sectionIndex);
 
   // Visitors get sensible fallbacks; the editor shows the real (possibly empty) fields with hints.

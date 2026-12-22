@@ -5,6 +5,7 @@ import type { UseCasesSection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
 import { useT2 } from "../ctx";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { itemPhoto } from "@/templates/shared/photos";
 
 const FALLBACK: UseCasesSection["items"] = [
   { title: "Rebuilding a heritage brand", description: "Describe the project: the brief, the idea and what it changed." },
@@ -25,7 +26,7 @@ export default function T2UseCases({ section, sectionIndex }: { section: UseCase
     description: it.description || FALLBACK[i % FALLBACK.length].description,
   }));
   const [lead, ...rest] = items;
-  const leadPhoto = photos[1] ?? photos[0];
+  const leadPhoto = itemPhoto(lead, photos[1] ?? photos[0]);
 
   const readLink = (it: (typeof items)[number], idx: number) => (
     <a className="t2-read" href={it.linkHref || `${baseUrl}/contact`}>

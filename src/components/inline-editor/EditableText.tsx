@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type React from "react";
 import { useInlineEditor } from "./InlineEditorContext";
 
@@ -28,6 +28,17 @@ type EditableTextProps = {
   multiline?: boolean;
 };
 
+/** The typed text. Not innerText: that returns "ABOUT US" for a heading the design shows in capitals. */
+function readText(node: Node): string {
+  let out = "";
+  node.childNodes.forEach((n) => {
+    if (n.nodeType === Node.TEXT_NODE) out += n.nodeValue ?? "";
+    else if (n.nodeName === "BR") out += "\n";
+    else out += (/^(DIV|P)$/.test(n.nodeName) && out && !out.endsWith("\n") ? "\n" : "") + readText(n);
+  });
+  return out;
+}
+
 function cleanText(input: string, multiline: boolean) {
   // contentEditable produces weird whitespace/newlines. Keep it predictable.
   let t = input.replace(/\u00A0/g, " "); // nbsp
@@ -35,82 +46,67 @@ function cleanText(input: string, multiline: boolean) {
   return t.trim();
 }
 
-export default function EditableText({
-  as,
-  value,
-  placeholder,
-  sectionIndex,
-  field,
-  onCommit,
-  className,
-  style,
-  multiline = false,
-}: EditableTextProps) {
+export default function EditableText(props: EditableTextProps) {
   const editor = useInlineEditor();
-  const enabled = !!editor?.enabled;
-  const [isFocused, setIsFocused] = useState(false);
-  const [draft, setDraft] = useState("");
+  const Tag: EditableTag = props.as ?? "span";
+  if (!editor?.enabled) return <Tag className={props.className} style={props.style}>{props.value || ""}</Tag>;
+  return <Editing {...props} />;
+}
 
-  const display = useMemo(() => value || "", [value]);
+/** While it has the cursor the element is left alone: re-rendering its text would move the cursor. */
+function Editing({ as, value, placeholder, sectionIndex, field, onCommit, className, style, multiline = false }: EditableTextProps) {
+  const editor = useInlineEditor();
+  const ref = useRef<HTMLElement | null>(null);
+  const [focused, setFocused] = useState(false);
+  const display = value || "";
+  const Tag = (as ?? "span") as "span";
 
-  const Tag: EditableTag = as ?? "span";
+  useLayoutEffect(() => {
+    if (ref.current && !focused && ref.current.textContent !== display) ref.current.textContent = display;
+  }, [display, focused]);
 
-  if (!enabled) {
-    return (
-      <Tag className={className} style={style}>
-        {display}
-      </Tag>
-    );
+  function commit(el: HTMLElement) {
+    setFocused(false);
+    const next = cleanText(readText(el), multiline);
+    // Back to the stored text; a saved change arrives as the new value.
+    el.textContent = display;
+    // Only looking must not turn the design's sample wording into the owner's content.
+    if (next === cleanText(display, multiline)) return;
+    if (onCommit) onCommit(next);
+    else if (sectionIndex != null && field) editor?.updateSectionField(sectionIndex, field, next);
   }
 
   return (
     <Tag
+      ref={ref}
       className={className}
       contentEditable
       suppressContentEditableWarning
       spellCheck
       data-inline-edit="true"
-      onFocus={() => {
-        setIsFocused(true);
-        setDraft(display || "");
-      }}
-      onBlur={(e) => {
-        setIsFocused(false);
-        const raw = cleanText((e.currentTarget as HTMLElement).innerText, multiline);
-        // Defensive: a hint that somehow ended up as text is never saved as content.
-        const next = placeholder && raw === placeholder.trim() ? "" : raw;
-        setDraft("");
-        if (onCommit) {
-          onCommit(next);
-          return;
-        }
-        if (sectionIndex == null || !field) return;
-        editor?.updateSectionField(sectionIndex, field, next);
-      }}
+      onFocus={() => setFocused(true)}
+      onBlur={(e) => commit(e.currentTarget)}
       onKeyDown={(e) => {
         if (e.key === "Enter" && !multiline) {
           e.preventDefault();
-          (e.currentTarget as HTMLElement).blur();
+          e.currentTarget.blur();
+        } else if (e.key === "Escape") {
+          e.currentTarget.textContent = display;
+          e.currentTarget.blur();
         }
       }}
+      onPaste={(e) => {
+        e.preventDefault();
+        document.execCommand("insertText", false, cleanText(e.clipboardData.getData("text/plain"), multiline));
+      }}
       onInput={(e) => {
-        setDraft(cleanText((e.currentTarget as HTMLElement).innerText, multiline));
+        // An emptied element keeps a stray line break, which would hide the hint.
+        if (!readText(e.currentTarget).trim()) e.currentTarget.textContent = "";
       }}
-      style={{
-        ...(style ?? {}),
-        outline: "none",
-        cursor: "text",
-        borderRadius: 6,
-        boxShadow: isFocused ? "0 0 0 3px rgba(17, 24, 39, 0.12)" : undefined,
-        background: isFocused ? "rgba(255,255,255,0.6)" : undefined,
-        padding: isFocused ? "2px 4px" : undefined,
-      }}
-      aria-label="Editable text"
-      // The hint is shown via CSS (globals.css) — never as text content, so it can't be saved.
-      data-placeholder={!(isFocused ? draft : display) && placeholder ? placeholder : undefined}
-    >
-      {(isFocused ? draft : display) || ""}
-    </Tag>
+      style={{ ...(style ?? {}), cursor: "text" }}
+      aria-label={placeholder ? `Edit: ${placeholder}` : "Editable text"}
+      // The hint is shown via CSS (globals.css), never as text content, so it can't be saved.
+      data-placeholder={placeholder || undefined}
+    />
   );
 }
-

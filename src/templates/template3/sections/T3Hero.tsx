@@ -10,6 +10,7 @@ import { buildEmailLink, buildTelLink, buildWhatsAppLink, navPageHref } from "@/
 import { initials, pad2, useSectionEditor } from "../edit";
 import { T3ArrowIcon } from "../ui";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 export type T3PageKind = "home" | "about" | "contact" | "extra";
 export type T3HeroData = {
@@ -87,7 +88,7 @@ export default function T3Hero({
     "Write a clear, benefit-focused description of what you do, who you help, and what outcomes people can expect.";
   const ctaText = section.ctaText || "Start a project";
   const [head, tail] = splitLastWord(headline);
-  const { photos, highlights, projects } = heroData;
+  const { photos: sitePhotos, highlights, projects } = heroData;
 
   const title = (cls: string, Tag: "h1" | "h2" = "h1") =>
     enabled ? (
@@ -111,6 +112,7 @@ export default function T3Hero({
   ) : null;
 
   const variant: T3PageKind | "plain" = available ? pageKind : "plain";
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
 
   if (variant === "about") {
     const words = (highlights.length ? highlights : ["Clarity", "Craft", "Care"]).slice(0, 3);

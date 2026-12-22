@@ -5,6 +5,7 @@ import type { UseCasesSection } from "@/lib/pageSchema";
 import { pad2, useSectionEditor } from "@/templates/shared/edit";
 import { useT1 } from "../ctx";
 import { IconArrow } from "../icons";
+import { itemPhoto } from "@/templates/shared/photos";
 
 const FALLBACK: UseCasesSection["items"] = [
   { title: "Restructuring a regional operation", description: "Describe the client's challenge, your approach and the measurable result." },
@@ -48,7 +49,7 @@ export default function T1UseCases({ section, sectionIndex }: { section: UseCase
 
         <div className="t1-cases">
           {items.map((it, idx) => {
-            const photo = photos.length ? photos[(idx + 1) % photos.length] : null;
+            const photo = itemPhoto(it, photos.length ? photos[(idx + 1) % photos.length] : null);
             return (
               <article key={idx} className="t1-case t1-reveal">
                 <div className="t1-case-media">

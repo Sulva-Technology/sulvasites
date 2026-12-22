@@ -1,0 +1,193 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+import tailwind from "@tailwindcss/postcss";
+import { expect, test } from "@playwright/test";
+import { build } from "esbuild";
+import postcss from "postcss";
+
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+let js;
+let css;
+
+test.beforeAll(async () => {
+  const [bundle, styles] = await Promise.all([
+    build({
+      entryPoints: ["tests/browser/LiveEditorFixture.tsx"],
+      bundle: true,
+      outfile: "live-editor-fixture.js",
+      platform: "browser",
+      write: false,
+      tsconfigRaw: { compilerOptions: { jsx: "react-jsx", baseUrl: ".", paths: { "@/*": ["src/*"] } } },
+      define: { "process.env": '{"NODE_ENV":"production"}', "process.env.NODE_ENV": '"production"' },
+      loader: { ".woff2": "dataurl" },
+      logLevel: "error",
+      plugins: [{
+        name: "fake-supabase",
+        setup(b) {
+          b.onResolve({ filter: /supabase\/browser$/ }, () => ({ path: path.resolve("tests/browser/fakeSupabase.ts") }));
+        },
+      }],
+    }),
+    readFile("src/app/globals.css", "utf8").then((source) => postcss([tailwind()]).process(source, { from: "src/app/globals.css" })),
+  ]);
+  js = bundle.outputFiles.find((f) => f.path.endsWith(".js")).text;
+  css = styles.css + (bundle.outputFiles.find((f) => f.path.endsWith(".css"))?.text ?? "");
+});
+
+const seo = { title: "", description: "" };
+const works = (...titles) => ({ type: "use_cases", title: "Works", description: "", items: titles.map((title) => ({ title, description: `About ${title}` })) });
+
+function site({ template = "t1", items = [], ...over } = {}) {
+  const row = (id, key, sections, status = "published") => ({ id, key, site_id: "s1", status, updated_at: "r0", published_at: null, data: { seo, sections } });
+  return {
+    sites: [{ id: "s1", slug: "demo", template_key: template, status: "published" }],
+    business_profiles: [{ site_id: "s1", business_name: "Demo Works", tagline: "", description: "", address: "", phone: "", email: "", whatsapp: "", socials: null, logo_asset_id: null }],
+    assets: [], business_items: items, hidden_business_sections: [], blog_posts: [], booking_settings: [],
+    pages: [
+      row("home", "home", [
+        { type: "hero", headline: "We build homes", subtext: "In Lagos", ctaText: "Call us", ctaHref: "/contact" },
+        works("Duplex", "Clinic"),
+        { type: "gallery", title: "Photos", images: [{ url: "https://pics.example/1.png", alt: "One" }, { url: "https://pics.example/2.png", alt: "Two" }] },
+      ]),
+      row("about", "about", [{ type: "hero", headline: "About us", subtext: "", ctaText: "", ctaHref: "" }]),
+      row("contact", "contact", [{ type: "hero", headline: "Contact us", subtext: "", ctaText: "", ctaHref: "" }]),
+    ],
+    extra_pages: [row("x1", "work", [works()]), row("x2", "stories", [works("Duplex")], "draft")],
+    pages_drafts: [], extra_pages_drafts: [],
+    ...over,
+  };
+}
+
+async function open(page, db) {
+  await page.route("https://**/*", (route) => {
+    const kind = route.request().resourceType();
+    if (kind === "image") return route.fulfill({ contentType: "image/png", body: PNG });
+    // Designs wait for their web font's stylesheet before they show.
+    return kind === "stylesheet" ? route.fulfill({ contentType: "text/css", body: "" }) : route.abort();
+  });
+  await page.setContent('<meta name="viewport" content="width=device-width"><main id="root"></main>');
+  await page.addStyleTag({ content: css });
+  await page.evaluate((d) => { window.__db = d; }, db);
+  await page.addScriptTag({ content: js });
+  await expect(page.getByLabel("Page", { exact: true })).toBeVisible();
+}
+
+const stored = (page) => page.evaluate(() => window.__db);
+const section = (page, i) => page.locator(`[data-section-index="${i}"]`);
+
+/** Types over a text on the page the way a person does. */
+async function retype(page, text, next) {
+  // Marked first: the text it is found by is about to change.
+  await page.locator("[data-inline-edit]", { hasText: text }).first().evaluate((n) => {
+    document.querySelector("[data-typing]")?.removeAttribute("data-typing");
+    n.setAttribute("data-typing", "");
+  });
+  const el = page.locator("[data-typing]");
+  await el.click();
+  await expect(el).toBeFocused();
+  await el.evaluate((n) => window.getSelection().selectAllChildren(n));
+  await page.keyboard.type(next);
+  await expect(el).toHaveText(next);
+  await el.blur();
+}
+
+test("one edit on the page reaches every page, is saved as a draft and goes live on Publish", async ({ page }) => {
+  await open(page, site());
+  await retype(page, /^Duplex$/, "Duplex, Lekki");
+  await expect(section(page, 1).getByText("Duplex, Lekki", { exact: true })).toBeVisible();
+  await expect.poll(async () => (await stored(page)).pages_drafts.length + (await stored(page)).extra_pages_drafts.length).toBe(3);
+  let db = await stored(page);
+  expect(db.pages[0].data.sections[1].items[0].title).toBe("Duplex");
+  expect(db.extra_pages_drafts.find((d) => d.page_id === "x1").data.sections[0].items.map((i) => i.title)).toEqual(["Duplex, Lekki", "Clinic"]);
+
+  await page.getByLabel("Page", { exact: true }).selectOption("x1");
+  await expect(section(page, 0).getByText("Duplex, Lekki", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: /Not on your website yet/ })).not.toBeChecked();
+  await page.getByRole("button", { name: "Publish 2 pages" }).click();
+  await expect(page.getByText("Visitors see your changes now.")).toBeVisible();
+  db = await stored(page);
+  expect(db.pages[0].data.sections[1].items[0].title).toBe("Duplex, Lekki");
+  expect(db.extra_pages[0].data.sections[0].items[0].title).toBe("Duplex, Lekki");
+  expect([db.extra_pages[1].status, db.extra_pages[1].data.sections[0].items[0].title]).toEqual(["draft", "Duplex"]);
+});
+
+test("looking at a text changes nothing, and Undo takes an edit back everywhere", async ({ page }) => {
+  await open(page, site({ extra_pages: [] }));
+  await page.locator("[data-inline-edit]", { hasText: "We build homes" }).first().click();
+  await page.locator("[data-inline-edit]", { hasText: "In Lagos" }).first().click();
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+  await retype(page, "We build homes", "We build fine homes");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("We build homes").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Published", exact: true })).toBeDisabled();
+});
+
+test("a tapped picture can be uploaded over, and only that picture changes", async ({ page }) => {
+  await open(page, site());
+  await section(page, 1).locator("img").first().click();
+  const sheet = page.getByRole("dialog", { name: "Picture for Duplex" });
+  await sheet.locator('input[type="file"]').setInputFiles({ name: "new.png", mimeType: "image/png", buffer: PNG });
+  await expect(section(page, 1).locator("img").first()).toHaveAttribute("src", /files\.example\/s1\/images\/.*new\.png/);
+  await sheet.getByRole("button", { name: "Done" }).click();
+
+  await section(page, 2).locator("img").first().click();
+  await page.getByRole("dialog").locator('input[type="url"]').fill("https://pics.example/9.png");
+  await expect.poll(async () => (await stored(page)).pages_drafts[0]?.data.sections[2].images.map((i) => i.url)).toEqual(["https://pics.example/9.png", "https://pics.example/2.png"]);
+  const home = (await stored(page)).pages_drafts[0].data;
+  expect(home.sections[1].items[0].photoUrl).toMatch(/new\.png$/);
+  expect(home.sections[1].items[1].photoUrl).toBeUndefined();
+});
+
+test("sections are added with the site's own content, moved and removed", async ({ page }) => {
+  await open(page, site());
+  await page.getByLabel("Page", { exact: true }).selectOption("about");
+  await page.getByRole("toolbar").getByRole("button", { name: "Add" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Projects" }).click();
+  await expect(section(page, 1).getByText("Clinic", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Move up" }).click();
+  await expect(section(page, 0).getByText("Clinic", { exact: true })).toBeVisible();
+  await page.getByRole("toolbar").getByRole("button", { name: "Edit" }).click();
+  await expect(page.getByRole("checkbox", { name: /Same on every page/ })).toBeChecked();
+  await page.getByRole("dialog").getByRole("button", { name: "Done" }).click();
+  await page.getByRole("toolbar").getByRole("button", { name: "Remove" }).click();
+  await expect(section(page, 0).getByText("About us").first()).toBeVisible();
+  await expect(section(page, 1)).toHaveCount(0);
+});
+
+test("menu links switch page here instead of leaving, and View shows the site without editing", async ({ page }) => {
+  await open(page, site());
+  const url = page.url();
+  await page.getByRole("button", { name: "View", exact: true }).click();
+  await expect(page.locator("[data-inline-edit]")).toHaveCount(0);
+  await page.locator('a[href="/contact"]').last().click();
+  await expect(page.getByLabel("Page", { exact: true })).toHaveValue("contact");
+  expect(page.url()).toBe(url);
+});
+
+test("an item kept in Business is changed there, not copied into the page", async ({ page }) => {
+  const items = [{ id: "b1", site_id: "s1", kind: "project", position: 0, name: "Mall", price_kobo: null, active: true, created_at: "", data: { location: "Ikeja", description: "Three floors" } }];
+  await open(page, site({ template: "t12", items }));
+  await retype(page, /^Mall$/, "Ikeja Mall");
+  await expect.poll(async () => (await stored(page)).business_items[0].name).toBe("Ikeja Mall");
+  await expect(section(page, 1).getByText("Ikeja Mall", { exact: true }).first()).toBeVisible();
+  expect((await stored(page)).pages_drafts).toEqual([]);
+});
+
+for (let i = 1; i <= 18; i++) {
+  test(`t${i}: the banner's words and picture can be changed on the page`, async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(String(e)));
+    await open(page, site({ template: `t${i}` }));
+    await retype(page, "We build homes", "Built to last");
+    await expect.poll(async () => (await stored(page)).pages_drafts[0]?.data.sections[0].headline).toBe("Built to last");
+    if (i !== 4 && i !== 17) {
+      await page.getByRole("toolbar").getByRole("button", { name: "Picture" }).click();
+      await page.getByRole("dialog").locator('input[type="url"]').fill("https://pics.example/mine.png");
+      await expect(section(page, 0).locator('img[src="https://pics.example/mine.png"]').first()).toBeAttached();
+    }
+    expect(errors).toEqual([]);
+  });
+}

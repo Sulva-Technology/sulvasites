@@ -151,6 +151,8 @@ export default function SiteShell({ children }: { children: ReactNode }) {
   if (!value) return <NotFound />;
 
   const base = `/dashboard/${siteId}`;
+  // The live editor fills the screen and has its own bar.
+  if (pathname === `${base}/preview`) return <SiteContext.Provider value={value}>{children}</SiteContext.Provider>;
   const tabs = tabsForRole(value.role, {
     shop: templateSupportsShop(value.site.template_key),
     business: kindsForTemplate(value.site.template_key).length > 0,

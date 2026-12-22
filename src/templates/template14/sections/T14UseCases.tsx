@@ -5,6 +5,7 @@ import type { UseCasesSection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
 import { shopHref, useT14 } from "../ctx";
 import { IconArrow, IconStore } from "../icons";
+import { itemPhoto } from "@/templates/shared/photos";
 
 /**
  * Use cases as "Highlights": a two-column bento of paper cards with a cover borrowed from the
@@ -41,7 +42,7 @@ export default function T14UseCases({ section, sectionIndex }: { section: UseCas
 
         <ul className="t14-uc-grid" data-count={items.length}>
           {items.map((it, idx) => {
-            const cover = photos.length ? photos[(idx + 3) % photos.length] : null;
+            const cover = itemPhoto(it, photos.length ? photos[(idx + 3) % photos.length] : null);
             const href = it.linkHref || (shop ? shopHref(baseUrl) : "");
             const linkText = it.linkText || (enabled ? "" : shop ? "Shop now" : "");
             return (

@@ -7,6 +7,7 @@ import { buildEmailLink, buildTelLink } from "@/templates/shared/links";
 import { useT1 } from "../ctx";
 import { IconArrow, IconCheck } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 /** Decorative diagonal ribbons, coloured from the theme accent. */
 function Ribbons() {
@@ -78,7 +79,8 @@ export default function T1Hero({
   primary?: boolean;
 }) {
   const fit = useFitsIndustry();
-  const { baseUrl, photos, profile, valueTitles, serviceNames, pageKind, pageLabel } = useT1();
+  const { baseUrl, photos: sitePhotos, profile, valueTitles, serviceNames, pageKind, pageLabel } = useT1();
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { set } = useSectionEditor(section, sectionIndex);
   const headline = section.headline || "Clear advice. Measurable results.";
   const subtext =

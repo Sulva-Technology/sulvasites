@@ -6,6 +6,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { validatePageData, type PageData, type Section } from "@/lib/pageSchema";
 import { attachmentUrlPrefix } from "@/lib/ai/agent/attachments";
 import { placePhoto } from "@/lib/ai/agent/photoPlacement";
+import { sameData as same } from "@/lib/sharedContent";
+import { carryToOtherPages, editorData, loadSitePages, type PageTable, type SitePage } from "@/lib/sitePages";
 import { slugify } from "@/lib/slugify";
 import { ensureShopEnabled } from "@/lib/shop/autoEnable";
 import { uniquePageKey } from "@/templates/pagePresets";
@@ -30,7 +32,7 @@ import {
 
 /** What to put back if the owner taps Undo. */
 export type UndoRecord =
-  | { kind: "page"; table: "pages" | "extra_pages"; id: string; prev: PageData; written: PageData }
+  | { kind: "page"; table: "pages" | "extra_pages"; id: string; prev: PageData; written: PageData; /** The page as it was shown, with shared lists filled in. */ shown?: PageData }
   | { kind: "new_page"; id: string; written: PageData }
   | { kind: "profile"; before: ProfileFields; after: ProfileFields }
   | { kind: "product"; id: string; categoryId: string | null }
@@ -52,22 +54,6 @@ export type UndoResult = { ok: true } | { ok: false; error: string };
 const STALE =
   "This part of the page changed after I suggested the edit, so I didn't overwrite it. Ask me again to get a fresh suggestion.";
 const UNDO_STALE = "This was edited again after it was applied, so I left it alone. Change it in the editor instead.";
-
-/** JSON with sorted keys: the database does not keep key order, so compare structure, not text. */
-function stable(v: unknown): string {
-  if (Array.isArray(v)) return `[${v.map(stable).join(",")}]`;
-  if (v && typeof v === "object") {
-    return `{${Object.keys(v as object)
-      .sort()
-      .map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`)
-      .join(",")}}`;
-  }
-  return JSON.stringify(v ?? null);
-}
-
-function same(a: unknown, b: unknown) {
-  return stable(a) === stable(b);
-}
 
 /** Where `before` is now: its original slot, else its only exact match (earlier edits may have shifted it). */
 function locate(sections: Section[], before: Section, hint: number): number {
@@ -295,39 +281,45 @@ async function insertDraftPage(db: Db, siteId: string, key: string, data: PageDa
 
 type PageEdit = Extract<AssistantAction, { type: "edit_section" | "add_section" | "remove_section" | "move_section" | "set_photo" | "set_seo" }>;
 
-type PageTable = "pages" | "extra_pages";
-type EditablePage = { id: string; status: string; revision: string; data: PageData; hasDraft: boolean };
+type EditablePage = SitePage & {
+  /** What the editor holds: the owner's saved, unpublished edits when there are any. */
+  data: PageData;
+  /** `data` as it is shown, with lists the page shares with the rest of the site filled in. */
+  shown: PageData;
+  hasDraft: boolean;
+};
 
-/** A page as the editor shows it: the owner's saved, unpublished edits when there are any. */
 async function readPage(db: Db, siteId: string, table: PageTable, by: { id: string } | { key: string }): Promise<{ page: EditablePage | null; error?: string }> {
-  const [column, value] = "id" in by ? ["id", by.id] : ["key", by.key];
-  const { data, error } = await db
-    .from(table)
-    .select(`id, data, status, updated_at, draft:${table}_drafts(data)`)
-    .eq("site_id", siteId)
-    .eq(column, value)
-    .maybeSingle();
-  if (error) return { page: null, error: error.message };
-  if (!data) return { page: null };
-  const row = data as unknown as { id: string; data: PageData | null; status: string; updated_at: string; draft: { data: PageData } | null };
-  return {
-    page: { id: row.id, status: row.status, revision: row.updated_at, data: (row.draft?.data ?? row.data ?? {}) as PageData, hasDraft: Boolean(row.draft) },
-  };
+  let all: SitePage[];
+  try {
+    all = await loadSitePages(db, siteId);
+  } catch (e) {
+    return { page: null, error: (e as { message?: string })?.message ?? "Your pages could not be read." };
+  }
+  const row = all.find((p) => p.table === table && ("id" in by ? p.id === by.id : p.key === by.key));
+  if (!row) return { page: null };
+  return { page: { ...row, data: row.draft ?? row.live, shown: editorData(row, all), hasDraft: Boolean(row.draft) } };
 }
 
 /**
  * Writes where the editor will read it back. With saved edits waiting, the change joins them; writing to the
  * page itself would leave it hidden behind them and lost at the next publish. The page's revision moves
- * either way, so an editor open elsewhere cannot save over this.
+ * either way, so an editor open elsewhere cannot save over this. Shared content then follows on other pages.
  */
-async function writePage(db: Db, siteId: string, table: PageTable, page: EditablePage, next: PageData): Promise<string | null> {
+async function writePage(db: Db, siteId: string, page: EditablePage, next: PageData, change: { before: PageData; after: PageData }): Promise<string | null> {
   const patch = page.hasDraft ? { updated_at: new Date().toISOString() } : { data: next };
-  const { data, error } = await db.from(table).update(patch).eq("id", page.id).eq("site_id", siteId).eq("updated_at", page.revision).select("id");
+  const { data, error } = await db.from(page.table).update(patch).eq("id", page.id).eq("site_id", siteId).eq("updated_at", page.revision).select("id");
   if (error) return error.message;
   if (!data?.length) return STALE;
-  if (!page.hasDraft) return null;
-  const saved = await db.from(`${table}_drafts`).update({ data: next }).eq("page_id", page.id).select("page_id");
-  return saved.error ? saved.error.message : saved.data?.length ? null : STALE;
+  if (page.hasDraft) {
+    const saved = await db.from(`${page.table}_drafts`).update({ data: next }).eq("page_id", page.id).select("page_id");
+    if (saved.error) return saved.error.message;
+    if (!saved.data?.length) return STALE;
+  }
+  const visible = page.status === "published" && !page.hasDraft;
+  const carried = await carryToOtherPages(db, siteId, page.id, { draft: change, ...(visible ? { live: change } : {}) });
+  if (carried.failed.length) console.error("Shared content was not updated on:", carried.failed.join(", "));
+  return null;
 }
 
 async function applyPageEdit(db: Db, siteId: string, action: PageEdit, opts: ApplyOptions): Promise<ApplyResult> {
@@ -336,12 +328,16 @@ async function applyPageEdit(db: Db, siteId: string, action: PageEdit, opts: App
   if (error) return { ok: false, error };
   if (!page) return { ok: false, error: "That page no longer exists." };
 
-  const current = page.data;
+  const current = page.shown;
   const sections = Array.isArray(current.sections) ? [...current.sections] : [];
   let next: PageData;
 
   if (action.type === "edit_section" || action.type === "remove_section" || action.type === "move_section") {
     const at = locate(sections, action.before, action.sectionIndex);
+    if (at < 0 && action.type === "edit_section" && sections.some((s) => same(s, action.after))) {
+      // The same change made on another page already reached this one.
+      return { ok: true, key: action.page, undo: { kind: "page", table, id: page.id, prev: page.data, written: page.data } };
+    }
     if (at < 0) return { ok: false, error: STALE };
     if (action.type === "edit_section") {
       sections[at] = action.after;
@@ -369,9 +365,9 @@ async function applyPageEdit(db: Db, siteId: string, action: PageEdit, opts: App
   const valid = validatePageData(next);
   if (!valid.ok) return { ok: false, error: valid.error ?? "Invalid page." };
 
-  const failed = await writePage(db, siteId, table, page, next);
+  const failed = await writePage(db, siteId, page, next, { before: current, after: next });
   if (failed) return { ok: false, error: failed };
-  return { ok: true, key: action.page, undo: { kind: "page", table, id: page.id, prev: current, written: next } };
+  return { ok: true, key: action.page, undo: { kind: "page", table, id: page.id, prev: page.data, written: next, shown: current } };
 }
 
 type ActionType = AssistantAction["type"];
@@ -490,7 +486,7 @@ async function undoPage(db: Db, siteId: string, undo: Extract<UndoRecord, { kind
   }
 
   if (undo.kind === "page") {
-    const failed = await writePage(db, siteId, table, row, undo.prev);
+    const failed = await writePage(db, siteId, row, undo.prev, { before: undo.written, after: undo.shown ?? undo.prev });
     return failed ? { ok: false, error: failed === STALE ? UNDO_STALE : failed } : { ok: true };
   }
   const { error: writeError } = await db.from("extra_pages").delete().eq("id", undo.id).eq("site_id", siteId);

@@ -5,6 +5,7 @@ import EditableText from "@/components/inline-editor/EditableText";
 import type { RichTextSection } from "@/lib/pageSchema";
 import { initials, useSectionEditor } from "@/templates/shared/edit";
 import { useT5 } from "../ctx";
+import { ownImage } from "@/templates/shared/photos";
 
 /** "Meet the artist": arched photo beside the story, signed with the business name. */
 export default function T5RichText({ section, sectionIndex }: { section: RichTextSection; sectionIndex?: number }) {
@@ -14,7 +15,7 @@ export default function T5RichText({ section, sectionIndex }: { section: RichTex
   const body =
     section.body ||
     "<p>Tell your story: how you started, what you love about this work and how you want clients to feel.</p>";
-  const photo = photos[2] ?? photos[0];
+  const photo = ownImage(section) ?? photos[2] ?? photos[0];
 
   return (
     <section className="t5-section">

@@ -10,6 +10,7 @@ import T9Hours from "../components/T9Hours";
 import { cityOf, directionsHref, joinHref, useT9 } from "../ctx";
 import { IconArrow, IconChat, IconClock, IconDumbbell, IconMail, IconPhone, IconPin, IconStar } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 /** Scrolling band of class names (static when motion is off or reduced). */
 export function T9Marquee({ items }: { items: string[] }) {
@@ -59,7 +60,8 @@ export default function T9Hero({
 }) {
   const fit = useFitsIndustry();
   const ctx = useT9();
-  const { photos, profile, pageKind, pageLabel, hours, baseUrl, classNames } = ctx;
+  const { photos: sitePhotos, profile, pageKind, pageLabel, hours, baseUrl, classNames } = ctx;
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { enabled, set } = useSectionEditor(section, sectionIndex);
 
   // Visitors get sensible fallbacks; the editor shows the real (possibly empty) fields with hints.

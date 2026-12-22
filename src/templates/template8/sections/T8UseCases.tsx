@@ -6,6 +6,7 @@ import { useSectionEditor } from "@/templates/shared/edit";
 import { bookHref, useT8 } from "../ctx";
 import { IconArrow, serviceIcon } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { itemPhoto } from "@/templates/shared/photos";
 
 /**
  * Use cases as "Who we care for" cards (families, children, seniors…): photo or icon header,
@@ -50,7 +51,7 @@ export default function T8UseCases({ section, sectionIndex }: { section: UseCase
 
         <div className="t8-care" data-count={Math.min(items.length, 3)}>
           {items.map((it, idx) => {
-            const photo = photos.length ? photos[(idx + offset) % photos.length] : null;
+            const photo = itemPhoto(it, photos.length ? photos[(idx + offset) % photos.length] : null);
             const Icon = serviceIcon(it.title, idx);
             return (
               <article key={idx} className="t8-care-card t8-reveal">

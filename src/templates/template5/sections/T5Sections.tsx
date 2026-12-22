@@ -12,6 +12,7 @@ import T5Team from "./T5Team";
 import T5Testimonials from "./T5Testimonials";
 import T5UseCases from "./T5UseCases";
 import T5Values from "./T5Values";
+import { mapSections } from "@/templates/shared/sectionMark";
 
 /** Renders every section type on any page, so sections added in the editor always show. */
 export default function T5Sections({ pageData }: { pageData: PageData }) {
@@ -21,7 +22,7 @@ export default function T5Sections({ pageData }: { pageData: PageData }) {
 
   return (
     <>
-      {sections.map((section, i) => {
+      {mapSections(sections, (section, i) => {
         const key = `${section.type}-${i}`;
         switch (section.type) {
           case "hero":

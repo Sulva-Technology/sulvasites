@@ -13,6 +13,7 @@ import { directionsHref, shopHref, useT14 } from "../ctx";
 import { IconArrow, IconChat, IconStore, IconMail, IconPhone, IconPin } from "../icons";
 import { splitTwoTone } from "../lib";
 import { productInStock } from "../shop/helpers";
+import { heroPhotos } from "@/templates/shared/photos";
 
 /**
  * Heroes, one per page kind:
@@ -58,7 +59,8 @@ export default function T14Hero({
   sectionIndex?: number;
   primary?: boolean;
 }) {
-  const { photos, profile, pageKind, pageLabel, hours, baseUrl, shop } = useT14();
+  const { photos: sitePhotos, profile, pageKind, pageLabel, hours, baseUrl, shop } = useT14();
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { enabled, set } = useSectionEditor(section, sectionIndex);
 
   const headline = section.headline || (enabled ? "" : profile.business_name);
