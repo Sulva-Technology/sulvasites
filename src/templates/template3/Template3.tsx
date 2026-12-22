@@ -6,7 +6,9 @@ import { useInlineEditor } from "@/components/inline-editor/InlineEditorContext"
 import { getPublicAssetUrl } from "@/lib/assets";
 import type { PageKey } from "@/lib/pageSchema";
 import { buildTemplateThemeStyle } from "@/lib/themeVars";
+import { siteStartMode } from "@/lib/templateTheme";
 import type { TemplateProps } from "@/templates/registry";
+import { useColorMode } from "@/templates/shared/colorMode";
 import { sanitizeThemeStyle } from "@/templates/shared/theme";
 import TemplateFonts from "@/templates/shared/fonts";
 import T3Footer from "./components/T3Footer";
@@ -43,6 +45,7 @@ export default function Template3({
     "t3",
   );
   const motion = !editor?.enabled;
+  const [mode, toggleMode] = useColorMode(siteStartMode(site.template_key, profile.theme_colors));
 
   const pageKind = currentExtraKey ? "extra" : effectivePage === "about" || effectivePage === "contact" ? effectivePage : "home";
   const extraIndex = navPages.findIndex((p) => p.key === currentExtraKey);
@@ -99,9 +102,11 @@ export default function Template3({
   }, [motion, pageData]);
 
   return (
-    <div ref={rootRef} className="template3" data-page={pageKind} style={themeStyle}>
+    <div ref={rootRef} className="template3" data-mode={mode} data-page={pageKind} style={themeStyle}>
         <TemplateFonts href={FONTS} />
       <T3Header
+        mode={mode}
+        toggleMode={toggleMode}
         businessName={profile.business_name}
         logoUrl={logoUrl}
         currentPage={navPage}

@@ -1,5 +1,6 @@
 "use client";
 
+import { ModeToggle, type ColorMode } from "@/templates/shared/colorMode";
 import { navPageHref } from "@/templates/shared/links";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -21,7 +22,11 @@ export default function T3Header({
   baseUrl,
   profile,
   navPages = [],
+  mode,
+  toggleMode,
 }: {
+  mode: ColorMode;
+  toggleMode: () => void;
   businessName: string;
   logoUrl: string | null;
   currentPage: PageKey | null;
@@ -112,6 +117,7 @@ export default function T3Header({
         </nav>
 
         <div className="t3-header-actions">
+          <ModeToggle mode={mode} onToggle={toggleMode} className="t3-mode" />
           <Link href={`${baseUrl}/contact`} className="t3-btn">
             Let&apos;s talk
             <span className="t3-arrow">

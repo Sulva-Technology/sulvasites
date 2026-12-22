@@ -1,5 +1,5 @@
 // Three template suggestions for the signup wizard, with no AI call. Pure: relative imports only.
-import { scoreTemplates } from "../ai/templateChoice.ts";
+import { scoreTemplates, shopIntentFor } from "../ai/templateChoice.ts";
 import { briefFromAnswers, type SignupAnswers } from "./fallbackSite.ts";
 
 const DEFAULTS = ["t1", "t3", "t4"];
@@ -31,13 +31,15 @@ export const RELATED: Record<string, string[]> = {
 };
 
 export function suggestTemplates(a: SignupAnswers): string[] {
-  const scores = scoreTemplates(briefFromAnswers(a, ""));
+  const brief = briefFromAnswers(a, "");
+  const scores = scoreTemplates(brief);
+  const sells = shopIntentFor(brief) === true;
   const matched = scores
     .filter((s) => s.score > 0)
     .sort((x, y) => y.score - x.score)
     .map((s) => s.key);
   // A related shop design only when they sell online or the design it relates to is a shop itself.
-  const related = matched.flatMap((k) => (RELATED[k] ?? []).filter((r) => !SHOPS.includes(r) || a.sellOnline || SHOPS.includes(k)));
-  const ordered = [...matched, ...(a.sellOnline ? SHOPS : []), ...related, ...DEFAULTS];
+  const related = matched.flatMap((k) => (RELATED[k] ?? []).filter((r) => !SHOPS.includes(r) || sells || SHOPS.includes(k)));
+  const ordered = [...matched, ...(sells ? SHOPS : []), ...related, ...DEFAULTS];
   return [...new Set(ordered)].slice(0, 3);
 }

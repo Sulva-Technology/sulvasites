@@ -263,7 +263,7 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
           {settings.deposit_percent > 0 ? (
             <div className="space-y-3">
               <Notice kind="info">Deposits are paid online through Paystack. Set up where the money goes below. Until then, bookings are taken without a deposit.</Notice>
-              <PaymentSettings siteId={siteId} basePath={`/dashboard/${siteId}/bookings`} role={role} bare />
+              <PaymentSettings siteId={siteId} basePath={role === "admin" ? `/admin/sites/${siteId}/bookings` : `/dashboard/${siteId}/bookings`} role={role} bare />
             </div>
           ) : null}
         </>

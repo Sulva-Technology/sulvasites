@@ -1827,3 +1827,55 @@
 .t3-footer {
   border-radius: 28px 28px 0 0;
 }
+
+/* ---------- Dark mode ---------- */
+
+.template3[data-mode="dark"] {
+  --t3-accent: var(--t3-dark-accent, #7c9bff) !important;
+  --t3-accent2: var(--t3-dark-accent2, #1a1c26) !important;
+  --t3-ink: var(--t3-dark-ink, #f0f0ec) !important;
+  --t3-muted: var(--t3-dark-muted, #a2a4ad) !important;
+  --t3-bg: var(--t3-dark-bg, #0d0e11) !important;
+  --t3-surface: var(--t3-dark-surface, #17181d) !important;
+  --t3-glass-shadow: 0 18px 40px -22px rgb(0 0 0 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  color-scheme: dark;
+}
+
+.t3-mode {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  border-radius: 999px;
+  border: 1px solid var(--t3-line);
+  background: var(--t3-glass);
+  color: var(--t3-ink);
+  cursor: pointer;
+}
+
+/* The footer is ink on paper reversed in light mode; in dark it stays a dark panel. */
+.template3[data-mode="dark"] :is(.t3-footer, .t3-footer-bar) { background: var(--t3-surface); color: var(--t3-ink); }
+.template3[data-mode="dark"] .t3-footer :is(.t3-muted, .t3-index) { color: var(--t3-muted); }
+.template3[data-mode="dark"] .t3-wordmark { color: var(--t3-ink); }
+.template3[data-mode="dark"] .t3-footer-bar { border-top-color: var(--t3-line); }
+
+/* Project covers carry light text in both modes. */
+.template3[data-mode="dark"] .t3-cover { color: #f4f4f2; }
+.template3[data-mode="dark"] .t3-work-item:nth-child(3n + 2) .t3-cover {
+  background: linear-gradient(200deg, color-mix(in srgb, var(--t3-accent) 45%, var(--t3-bg)), var(--t3-surface));
+}
+.template3[data-mode="dark"] .t3-work-item:nth-child(3n) .t3-cover {
+  background: linear-gradient(140deg, var(--t3-surface), color-mix(in srgb, var(--t3-accent) 30%, var(--t3-bg)));
+}
+
+/* Pastel art placeholders and the white photo caption, toned down. */
+.template3[data-mode="dark"] :is(.t3-window-shot, .t3-portrait-img) {
+  background: linear-gradient(145deg, color-mix(in srgb, var(--t3-accent) 35%, var(--t3-bg)), color-mix(in srgb, #ffb38a 25%, var(--t3-bg)));
+}
+.template3[data-mode="dark"] .t3-window-card {
+  background: color-mix(in srgb, var(--t3-bg) 74%, transparent);
+  border-color: var(--t3-line);
+  color: var(--t3-ink);
+}
+.template3[data-mode="dark"] .t3-window-card span { color: var(--t3-muted); }

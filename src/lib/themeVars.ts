@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { carriedDarkAccent, getTemplateThemeConfig, toCssVarMap } from "@/lib/templateTheme";
+import { getTemplateThemeConfig, toCssVarMap } from "./templateTheme.ts";
 
 type BrandColors = {
   dominant: string;
@@ -54,19 +54,87 @@ function getThemeOverride(rawThemeColors: unknown, templateKey: string): Record<
   return Object.keys(out).length > 0 ? out : null;
 }
 
+const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+/** `amount` of `b` mixed into `a`. */
+function mix(a: string, b: string, amount: number): string {
+  const y = rgb(b);
+  return "#" + rgb(a).map((x, i) => Math.round(x + (y[i]! - x) * amount).toString(16).padStart(2, "0")).join("");
+}
+
+function contrast(a: string, b: string): number {
+  const [x, y] = [relativeLuminance(a), relativeLuminance(b)].sort((m, n) => n - m);
+  return (x! + 0.05) / (y! + 0.05);
+}
+
+/** The brand colour, moved toward `target` (white or black) until it reads on `bg`. */
+function readable(colour: string, bg: string, target: string): string {
+  let out = colour;
+  for (let step = 1; step <= 20 && contrast(out, bg) < 3; step++) out = mix(colour, target, step / 20);
+  return out;
+}
+
+function saturation(hex: string): number {
+  const c = rgb(hex);
+  const max = Math.max(...c);
+  return max === 0 ? 0 : (max - Math.min(...c)) / max;
+}
+
 /**
- * CSS variables derived from logo ("Apply logo colors") brand colours.
- * Every template exposes `--tN-accent` and `--tN-accent2`; accent2 drives dark
- * bands with light text, so a logo's second colour is only used there when dark.
+ * CSS variables derived from logo ("Apply logo colors") brand colours: the accent, the dark bands,
+ * and a tint of the logo's hue on page and card backgrounds, in light and dark mode. A logo colour
+ * that would vanish on a background is lightened or darkened until it shows.
  */
 export function brandColorVars(templateKey: string, brand: BrandColors): Record<string, string> {
-  if (!/^t\d+$/.test(templateKey)) return {};
-  const vars: Record<string, string> = { [`--${templateKey}-accent`]: brand.dominant };
-  if (relativeLuminance(brand.accent) < 0.12) vars[`--${templateKey}-accent2`] = brand.accent;
-  const darkAccentVar = getTemplateThemeConfig(templateKey)?.dark?.variables.accent;
-  const carried = carriedDarkAccent(templateKey, { accent: brand.dominant });
-  if (darkAccentVar && carried) vars[darkAccentVar] = carried;
+  const config = getTemplateThemeConfig(templateKey);
+  if (!config) return {};
+  // The logo's most colourful of the two; a white or grey second colour says little about the brand.
+  const main = saturation(brand.accent) > saturation(brand.dominant) + 0.2 ? brand.accent : brand.dominant;
+  const tinted = saturation(main) >= 0.2;
+  const { defaults, variables, dark } = config;
+  const vars: Record<string, string> = {};
+
+  let accent = readable(main, defaults.bg!, "#000000");
+  // Some designs use one accent for both modes, so it has to read on both backgrounds.
+  if (dark && !dark.variables.accent) accent = readable(accent, dark.defaults.bg!, "#ffffff");
+  vars[variables.accent!] = accent;
+
+  const darkest = [brand.accent, brand.dominant].find((c) => relativeLuminance(c) < 0.05 && saturation(c) >= 0.2);
+  const band = darkest ?? (tinted ? mix(main, "#000000", 0.75) : null);
+  if (band) vars[variables.accent2!] = band;
+
+  if (tinted) {
+    // Photo and night stages carry white text, so their version of the hue stays deep.
+    let stage = main;
+    for (let step = 1; step <= 20 && relativeLuminance(stage) > 0.06; step++) stage = mix(main, "#000000", step / 20);
+    vars[`--${templateKey}-stage`] = stage;
+    vars[`--${templateKey}-stage-mid`] = mix(stage, "#000000", 0.55);
+    vars[variables.bg!] = mix(defaults.bg!, main, 0.05);
+    vars[variables.surface!] = mix(defaults.surface!, main, 0.09);
+  }
+
+  if (dark) {
+    const bright = readable(main, dark.defaults.bg!, "#ffffff");
+    if (dark.variables.accent) vars[dark.variables.accent] = bright;
+    if (tinted) {
+      vars[dark.variables.bg!] = mix(dark.defaults.bg!, bright, 0.07);
+      vars[dark.variables.surface!] = mix(dark.defaults.surface!, bright, 0.13);
+      if (dark.variables.accent2) vars[dark.variables.accent2] = mix(main, "#000000", 0.6);
+    }
+  }
   return vars;
+}
+
+/**
+ * Saved palettes hold every colour, mostly untouched defaults. Over logo colours only the ones
+ * somebody actually changed should win.
+ */
+export function paletteOverBrand(templateKey: string, colors: Record<string, string>): Record<string, string> {
+  const config = getTemplateThemeConfig(templateKey);
+  return Object.fromEntries(Object.entries(colors).filter(([key, value]) => {
+    const def = key.startsWith("dark_") ? config?.dark?.defaults[key.slice(5)] : config?.defaults[key];
+    return value.trim().toLowerCase() !== def?.toLowerCase();
+  }));
 }
 
 /**
@@ -84,7 +152,7 @@ export function buildTemplateThemeStyle(
 
   const style: Record<string, string> = {};
   if (brand) Object.assign(style, brandColorVars(templateKey, brand));
-  if (overrides) Object.assign(style, toCssVarMap(templateKey, overrides));
+  if (overrides) Object.assign(style, toCssVarMap(templateKey, brand ? paletteOverBrand(templateKey, overrides) : overrides));
 
   return Object.keys(style).length ? (style as CSSProperties) : undefined;
 }

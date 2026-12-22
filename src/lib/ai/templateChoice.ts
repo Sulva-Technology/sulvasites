@@ -66,10 +66,22 @@ export function industryFor(brief: Brief, templateKey: string): IndustryGuide {
   return best ? getIndustry(best.key) : GENERIC_INDUSTRY;
 }
 
+/**
+ * A photographer or videographer who ticks "sell online" is selling their work, not stocking a shop,
+ * so that tick alone mustn't force a shop design on them. Naming goods (cameras, frames) still does.
+ */
+export function shopIntentFor(brief: Brief): boolean | null {
+  if (brief.shopIntent !== true) return brief.shopIntent;
+  const text = haystack(brief);
+  const imageMaker = /photograph|videograph|photo studio/.test(text);
+  return imageMaker && !/\b(shop|store|equipment|accessories|cameras?|frames?|gear|gadgets)\b/.test(text) ? null : true;
+}
+
 function allowedByShop(key: string, brief: Brief, scores: KeywordScore[]): boolean {
-  if (!isShop(key)) return brief.shopIntent !== true;
-  if (brief.shopIntent === true) return true;
-  if (brief.shopIntent === false) return false;
+  const intent = shopIntentFor(brief);
+  if (!isShop(key)) return intent !== true;
+  if (intent === true) return true;
+  if (intent === false) return false;
   return (scores.find((s) => s.key === key)?.score ?? 0) > 0;
 }
 
@@ -85,9 +97,10 @@ function reasonFor(key: string, matched: string[]): string {
 /** Deterministic pick: best keyword score among allowed templates, else t1 (or t14 for online shops). */
 export function chooseTemplateFallback(brief: Brief): TemplateChoice {
   const scores = scoreTemplates(brief);
-  const wantsShop = brief.shopIntent === true;
+  const intent = shopIntentFor(brief);
+  const wantsShop = intent === true;
   const candidates = scores
-    .filter((s) => (wantsShop ? isShop(s.key) : brief.shopIntent === false ? !isShop(s.key) : true))
+    .filter((s) => (wantsShop ? isShop(s.key) : intent === false ? !isShop(s.key) : true))
     .sort((a, b) => b.score - a.score || TEMPLATE_KEYS.indexOf(a.key) - TEMPLATE_KEYS.indexOf(b.key));
   const best = candidates[0];
   const key = best && best.score > 0 ? best.key : wantsShop ? "t14" : "t1";
@@ -130,7 +143,7 @@ export function resolveTemplateChoice(raw: unknown, brief: Brief, override?: str
   const modelKey = r.templateKey;
   const valid =
     isTemplateKey(modelKey) &&
-    (isShop(modelKey) ? allowedByShop(modelKey, brief, scores) : brief.shopIntent !== true);
+    (isShop(modelKey) ? allowedByShop(modelKey, brief, scores) : shopIntentFor(brief) !== true);
   if (!valid) {
     // Invalid key, or shop/non-shop mismatch: trust the deterministic rule.
     return fallback;
