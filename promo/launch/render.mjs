@@ -1,7 +1,7 @@
 // Renders one launch film. Usage:
 //   node promo/launch/render.mjs <trailer|product|minimal> <wide|square|tall> stills 1.2,3.4
 //   node promo/launch/render.mjs <film> <shape> video [workers]
-// The film "tutorial" lives in promo/tutorial and takes its length from its timeline.json.
+// The films "tutorial" and "admin" live in promo/tutorial and take their length from their timeline.json.
 import { createRequire } from "node:module";
 import { spawn, spawnSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -13,8 +13,9 @@ const require = createRequire(import.meta.url);
 let pw; try { pw = require("playwright"); } catch { pw = require("playwright-core"); }
 const NM = process.env.LAUNCH_NODE_MODULES || join(HERE, "node_modules");
 const FFMPEG = process.env.FFMPEG || "ffmpeg", FPS = 30;
-const TUT = join(HERE, "../tutorial"), TL = join(TUT, "assets/timeline.json");
-export const DUR = { trailer: 44, product: 58, minimal: 32, tutorial: existsSync(TL) ? JSON.parse(readFileSync(TL, "utf8")).total : 0 };
+const TUT = join(HERE, "../tutorial");
+const lengthOf = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")).total : 0);
+export const DUR = { trailer: 44, product: 58, minimal: 32, tutorial: lengthOf(join(TUT, "assets/timeline.json")), admin: lengthOf(join(TUT, "assets/admin/timeline.json")) };
 const SHAPES = { wide: [1920, 1080], square: [1080, 1080], tall: [1080, 1920] };
 const [film, shape, mode = "stills", arg] = process.argv.slice(2);
 const [W, H] = SHAPES[shape], OUT = join(HERE, "../out/launch"); mkdirSync(OUT, { recursive: true });
@@ -26,7 +27,7 @@ const srv = createServer((req, res) => {
   res.writeHead(200, { "content-type": TYPES[extname(f)] || "application/octet-stream" }); res.end(readFileSync(f));
 }).listen(0, "127.0.0.1");
 await new Promise((r) => srv.on("listening", r));
-const url = `http://127.0.0.1:${srv.address().port}/${film === "tutorial" ? "tut/" : ""}${film}.html?w=${W}&h=${H}${shape === "tall" ? "&v=1" : ""}`;
+const url = `http://127.0.0.1:${srv.address().port}/${["tutorial", "admin"].includes(film) ? "tut/tutorial" : film}.html?film=${film}&w=${W}&h=${H}${shape === "tall" ? "&v=1" : ""}`;
 async function open() {
   const b = await pw.chromium.launch({ executablePath: process.env.CHROME || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });

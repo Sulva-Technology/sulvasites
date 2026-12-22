@@ -11,9 +11,10 @@
 </style></head><body><div id="root"></div>
 <script type="module">
 import { W,H,V,el,css,show,seg,out,inn,io,expo,back,lerp,clamp,lockup,finish } from "/lib.js";
-const [D,S]=await Promise.all(["/tut/assets/timeline.json","/tut/assets/shots.json"].map(u=>fetch(u).then(r=>r.json())));
+const ADMIN=new URLSearchParams(location.search).get("film")==="admin",DIR="/tut/assets/"+(ADMIN?"admin/":"");
+const [D,S]=await Promise.all(["timeline.json","shots.json"].map(u=>fetch(DIR+u).then(r=>r.json())));
 const B=D.beats, by=Object.fromEntries(B.map(b=>[b.id,b]));
-const LAB=["","Your business","Pick a look","Your content","Pick a plan","Your account","Building"];
+const LAB=ADMIN?["","Change your site","Take bookings","Confirm bookings","Answer messages","See what's working","Keep it live"]:["","Your business","Pick a look","Your content","Pick a plan","Your account","Building"];
 // background
 const bl=[["#bfe3ff",.8],["#d9e4ff",.9]].map(([c,o])=>el(root,"","",{width:"1500px",height:"1200px",borderRadius:"50%",background:`radial-gradient(closest-side,${c},transparent)`,opacity:o}));
 // phone: K = video pixels per phone pixel
@@ -30,11 +31,11 @@ const spin=el(view,"","",{borderRadius:"50%",border:`${4*K}px solid rgba(10,79,2
 // words
 const txt=el(root,"fill"),TX=V?0:150,TA=V?"center":"left";
 const chip=el(txt,"chip","",{fontSize:(V?34:32)+"px",padding:V?"13px 28px":"13px 28px",top:(V?84:300)+"px",...(V?{left:"50%"}:{left:TX+"px"})});
-const heads=B.filter(b=>b.id!=="end").map(b=>{const[x,y]=b.head.split("|");const e=el(txt,"hd",`${x}${y?`<br><span class="m">${y}</span>`:""}`,{fontSize:(V?(b.id==="hook"?92:96):(b.id==="hook"?70:98))+"px",textAlign:TA,left:TX+"px",width:V?W+"px":"900px",top:(V?176:392)+"px"});return{e,b}});
+const heads=B.filter(b=>b.id!=="end").map(b=>{const[x,y]=b.head.split("|");const e=el(txt,"hd",`${x}${y?`<br><span class="m">${y}</span>`:""}`,{fontSize:(V?(b.id==="hook"?92:96):(b.id==="hook"?(ADMIN?88:70):98))+"px",textAlign:TA,left:TX+"px",width:V?W+"px":"900px",top:(V?176:392)+"px"});return{e,b}});
 const dots=[1,2,3,4,5,6].map((i)=>el(txt,"","",{height:"10px",borderRadius:"9px",width:(V?120:96)+"px",left:(V?(W-6*120-5*14)/2+(i-1)*134:TX+(i-1)*108)+"px",top:(V?40:690)+"px",background:"#d5deee",overflow:"hidden"}));
 const fills=dots.map(d=>el(d,"","",{left:0,top:0,bottom:0,background:"#0a4fe0",borderRadius:"9px"}));
 // where to paste the prompt
-const ais=["ChatGPT","Gemini","Claude"].map((n,i)=>el(root,"card",n,{padding:V?"26px 46px":"24px 42px",fontSize:(V?50:46)+"px",fontWeight:600,whiteSpace:"nowrap",borderRadius:"99px",left:(V?[70,415,730][i]:TX+[0,280,520][i])+"px",top:(V?1500:760)+"px"}));
+const ais=(ADMIN?[]:["ChatGPT","Gemini","Claude"]).map((n,i)=>el(root,"card",n,{padding:V?"26px 46px":"24px 42px",fontSize:(V?50:46)+"px",fontWeight:600,whiteSpace:"nowrap",borderRadius:"99px",left:(V?[70,415,730][i]:TX+[0,280,520][i])+"px",top:(V?1500:760)+"px"}));
 // the link, and where it goes
 const link=el(root,"card","amara-glam.sulvasites.com",{fontSize:(V?62:58)+"px",fontWeight:600,color:"#0a4fe0",padding:V?"40px 0":"38px 0",width:(V?920:900)+"px",textAlign:"center",left:(V?80:W/2-450)+"px",top:(V?560:440)+"px",whiteSpace:"nowrap"});
 const I=(p)=>`<svg viewBox="0 0 24 24" style="width:58px;height:58px;fill:none;stroke:#0a4fe0;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block">${p}</svg>`;
@@ -43,15 +44,15 @@ const live=el(root,"chip","Live",{background:"#12b76a",fontSize:"34px",padding:"
 // end
 const end=el(root,"fill","",{background:"#f4f7fc"});
 const lg=el(end,"",lockup(V?150:160,"#0a0f1f","#0a4fe0"),{left:0,width:W+"px",top:H/2-(V?230:190)+"px"});css(lg.firstChild,{position:"relative",justifyContent:"center"});
-const e1=el(end,"hd","Start free today",{left:0,width:W+"px",textAlign:"center",fontSize:(V?104:100)+"px",top:H/2+(V?0:10)+"px"});
+const e1=el(end,"hd",ADMIN?"You're in charge.":"Start free today",{left:0,width:W+"px",textAlign:"center",fontSize:(V?104:100)+"px",top:H/2+(V?0:10)+"px"});
 const e2=el(end,"chip","sulvasites.com",{background:"#0a4fe0",fontSize:"56px",padding:"26px 60px",left:"50%",top:H/2+(V?180:170)+"px"});
-const e3=el(end,"","7 days free. No card.",{left:0,width:W+"px",textAlign:"center",fontSize:"38px",color:"#6b7387",top:H/2+(V?330:310)+"px"});
+const e3=el(end,"",ADMIN?"Sign in any time.":"7 days free. No card.",{left:0,width:W+"px",textAlign:"center",fontSize:"38px",color:"#6b7387",top:H/2+(V?330:310)+"px"});
 
 // ---------- stills: only the ones near the current time are kept decoded ----------
 const cache=new Map();
-async function pic(f){if(cache.has(f))return cache.get(f);const p=fetch("/tut/assets/shots/"+f).then(r=>r.blob()).then(createImageBitmap);cache.set(f,p);if(cache.size>14){const k=cache.keys().next().value;cache.get(k).then(b=>b.close());cache.delete(k)}return p}
+async function pic(f){if(cache.has(f))return cache.get(f);const p=fetch(DIR+"shots/"+f).then(r=>r.blob()).then(createImageBitmap);cache.set(f,p);if(cache.size>14){const k=cache.keys().next().value;cache.get(k).then(b=>b.close());cache.delete(k)}return p}
 const frameAt=(id,l)=>{const f=S.beats[id].frames;let r=f[0].img;for(const x of f)if(x.t<=l+1e-4)r=x.img;return r};
-const shotOf=(b)=>S.beats[b.id]?b.id:"site";
+const LAST=Object.keys(S.beats).pop(),shotOf=(b)=>S.beats[b.id]?b.id:LAST;
 async function draw(c,id,l){const b=await pic(frameAt(id,l));c.getContext("2d").drawImage(b,0,0,c.width,c.height)}
 const local=(b,t)=>t-b.t0;
 
@@ -65,7 +66,7 @@ const render=async(t)=>{
  if(turn){await draw(cv[1],prev.id,99);const k=out(seg(l,0,.45),4);cv[0].style.transform=`translateX(${(1-k)*PW}px)`;cv[1].style.transform=`translateX(${-k*PW*.3}px)`;cv[1].style.zIndex=0;cv[0].style.zIndex=1}else cv[0].style.transform="none";
  barT.textContent=sb.addr;
  // camera
- const inK=back(seg(t,0,1)),share=by.share,endb=by.end,go=inn(seg(t,share.t0-.05,share.t0+.45),2);
+ const inK=back(seg(t,0,1)),off=by.share||by.end,go=inn(seg(t,off.t0-.05,off.t0+.45),2);
  let fy=0;for(const f of (sb.focus||[]))fy=lerp(fy,clamp((f.y-S.VH*.42)/(S.VH*.42),0,1),io(seg(l,f.t-.35,f.t+.35)));
  if(b.id==="dash")fy=io(seg(l,.5,1.1));
  const over=Math.max(0,PY+PH+BAR+FR+40-H);
@@ -78,10 +79,10 @@ const render=async(t)=>{
  const sp=b.id==="build"&&sb.spin;show(spin,!!sp);if(sp)css(spin,{left:(sp.x-20)*K+"px",top:(sp.y-20)*K+"px",width:40*K+"px",height:40*K+"px",transform:`rotate(${t*360}deg)`,zIndex:2});
  // words
  for(const h of heads){const on=t>=h.b.t0&&t<h.b.t1;show(h.e,on);if(!on)continue;const k=expo(seg(t,h.b.t0+.05,h.b.t0+.65)),x=inn(seg(t,h.b.t1-.22,h.b.t1),2);css(h.e,{opacity:clamp((t-h.b.t0)/.2)*(1-x),transform:`translateY(${(1-k)*46-x*24}px)`})}
- const st=b.step,ch=st>=1&&st<=6?`Step ${st} of 6 · ${LAB[st]}`:st===7?"Done. You are online":"";show(chip,!!ch);chip.textContent=ch;chip.style.background=st===7?"#12b76a":"#0a0f1f";const first=B.find(x=>x.step===st),ck=back(seg(t,first.t0,first.t0+.4));chip.style.transform=`translateX(${V?"-50%":"0"}) scale(${ck})`;chip.style.transformOrigin=V?"50% 50%":"0 50%";
+ const st=b.step,ch=st>=1&&st<=6?`${ADMIN?"":"Step "}${st} of 6 · ${LAB[st]}`:st===7?"Done. You are online":"";show(chip,!!ch);chip.textContent=ch;chip.style.background=st===7?"#12b76a":"#0a0f1f";const first=B.find(x=>x.step===st),ck=back(seg(t,first.t0,first.t0+.4));chip.style.transform=`translateX(${V?"-50%":"0"}) scale(${ck})`;chip.style.transformOrigin=V?"50% 50%":"0 50%";
  dots.forEach((d,i)=>{show(d,st>0);const g=B.filter(x=>x.step===i+1);fills[i].style.width=100*seg(t,g[0].t0,g[g.length-1].t1)+"%"});
  // prompt destinations
- ais.forEach((e,i)=>{const a=by.cont2.t0+2.45+i*.85,z=by.cont2.t1,on=t>=a&&t<z;show(e,on);if(on)css(e,{transform:`translateY(${(1-back(seg(t,a,a+.45)))*70}px)`,opacity:clamp((t-a)/.15)*(1-seg(t,z-.25,z))})});
+ if(by.cont2)ais.forEach((e,i)=>{const a=by.cont2.t0+2.45+i*.85,z=by.cont2.t1,on=t>=a&&t<z;show(e,on);if(on)css(e,{transform:`translateY(${(1-back(seg(t,a,a+.45)))*70}px)`,opacity:clamp((t-a)/.15)*(1-seg(t,z-.25,z))})});
  // share
  {const on=b.id==="share";show(link,on);show(live,on);if(on){const k=back(seg(l,.3,.8));css(link,{transform:`scale(${lerp(.6,1,k)})`,opacity:clamp((l-.3)/.15)});css(live,{left:(V?W/2-60:W/2-60)+"px",top:(V?520:400)+"px",transform:`scale(${Math.max(0,back(seg(l,.7,1.1)))})`})}
  sh.forEach(({e,t:a})=>{const o=on&&l>=a-.15;show(e,o);if(o)css(e,{transform:`translateY(${(1-back(seg(l,a-.15,a+.35)))*80}px)`,opacity:clamp((l-a+.15)/.15)})});

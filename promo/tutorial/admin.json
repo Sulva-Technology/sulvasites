@@ -1,0 +1,19 @@
+[
+  {"id":"hook","step":0,"head":"Your website is live.|Now run it.","say":"Your website is live. Here's how to run it, right from your phone."},
+  {"id":"login","step":0,"head":"Sign in at|sulvasites.com","say":"Go to sulva sites dot com, and tap, Sign in. Enter your email and password."},
+  {"id":"tabs","step":0,"head":"This is your|dashboard","say":"This is your dashboard. Every tool has its own tab. Slide across to see them all."},
+  {"id":"ai1","step":1,"head":"Just ask|for the change","say":"Want to change something on your website? Tap Ask AI, and say it in your own words."},
+  {"id":"ai2","step":1,"head":"You approve it|first","say":"It shows you the change first. Happy with it? Tap Apply, and it goes live. You can always tap Undo."},
+  {"id":"live1","step":1,"head":"Your new words,|live","say":"There it is, on your website."},
+  {"id":"edit1","step":1,"head":"Or change it|yourself","say":"Rather do it yourself? Open Content, pick a page, and tap Edit."},
+  {"id":"edit2","step":1,"head":"Edit, then tap|Publish","say":"Change the words, then tap Publish."},
+  {"id":"svc","step":2,"head":"Add what people|can book","say":"To take bookings, open Bookings, and tap Add service. Type the name, the price, and how long it takes. Then save."},
+  {"id":"open","step":2,"head":"Switch on|online booking","say":"Next, tick, Take bookings online. Set your opening hours, and save."},
+  {"id":"book","step":2,"head":"Customers pick|their own time","say":"Now your website has a Book page. Customers choose a day and a time, day or night."},
+  {"id":"conf","step":3,"head":"Tap Confirm","say":"New bookings show up here, with the name and phone number. Tap Confirm to accept."},
+  {"id":"inbox","step":4,"head":"Every message,|one inbox","say":"Messages from your website land in your Inbox. Open one, then reply by email, WhatsApp, or a phone call."},
+  {"id":"ins","step":5,"head":"See what's|working","say":"Insights shows you how many people visit, and which pages they read. It comes with the Business plan and above."},
+  {"id":"bill","step":6,"head":"Keep your|site live","say":"Before your free trial ends, tap, Keep my site live. Choose a plan, and pay securely."},
+  {"id":"help","step":0,"head":"Lost? Take|the tour","say":"And if you ever feel lost, tap here for a quick tour."},
+  {"id":"end","step":0,"head":"You're in charge.","say":"That's it. Your business, online, and you're in charge."}
+]
