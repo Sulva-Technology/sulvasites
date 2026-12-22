@@ -75,7 +75,7 @@ function Content() {
           href={`/dashboard/${siteId}/preview`}
           className="mt-3 inline-block rounded-full bg-koi-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-koi-orange"
         >
-          Open the live editor
+          Preview and edit
         </Link>
       </section>
 

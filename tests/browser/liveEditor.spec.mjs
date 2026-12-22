@@ -59,7 +59,7 @@ function site({ template = "t1", items = [], ...over } = {}) {
   };
 }
 
-async function open(page, db) {
+async function open(page, db, start) {
   await page.route("https://**/*", (route) => {
     const kind = route.request().resourceType();
     if (kind === "image") return route.fulfill({ contentType: "image/png", body: PNG });
@@ -68,7 +68,7 @@ async function open(page, db) {
   });
   await page.setContent('<meta name="viewport" content="width=device-width"><main id="root"></main>');
   await page.addStyleTag({ content: css });
-  await page.evaluate((d) => { window.__db = d; }, db);
+  await page.evaluate(([d, s]) => { window.__db = d; window.__start = s; }, [db, start]);
   await page.addScriptTag({ content: js });
   await expect(page.getByLabel("Page", { exact: true })).toBeVisible();
 }
@@ -213,4 +213,13 @@ test("Atelier's header turns solid once the page is scrolled", async ({ page }) 
   await expect(header).toHaveAttribute("data-scrolled", "false");
   await page.locator("[data-page-scroller]").evaluate((n) => n.scrollTo(0, 400));
   await expect(header).toHaveAttribute("data-scrolled", "true");
+});
+
+test("a page picked on the dashboard opens first; an unknown one opens home", async ({ page }) => {
+  await open(page, site(), "work");
+  await expect(page.getByLabel("Page", { exact: true })).toHaveValue("x1");
+  await page.getByLabel("Page", { exact: true }).selectOption("about");
+  await expect(section(page, 0).getByText("About us")).toBeVisible();
+  await open(page, site(), "gone");
+  await expect(page.getByLabel("Page", { exact: true })).toHaveValue("home");
 });

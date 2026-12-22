@@ -58,7 +58,7 @@ function saveLabel(s: SaveState): string {
 
 /** The website itself, with every text and picture editable where it stands. Used by owners and by Sulvatech admins. */
 export default function LiveEditor({
-  siteId, backHref, businessPath, pagePath, Tools, tryTemplate = null,
+  siteId, backHref, businessPath, pagePath, Tools, tryTemplate = null, startPage = null,
 }: {
   siteId: string;
   backHref: string;
@@ -69,6 +69,8 @@ export default function LiveEditor({
   Tools?: ComponentType<LiveToolsContext>;
   /** Shows the site in another design. Nothing can be edited or saved meanwhile. */
   tryTemplate?: string | null;
+  /** Key of the page to open first; home when missing or unknown. */
+  startPage?: string | null;
 }) {
   const live = useLiveSite(siteId, tryTemplate);
   const { site, pages, items, hidden, navPages, logoUrl, pending, change, setPage, updateRow, updateProfile, loadBusiness } = live;
@@ -89,7 +91,7 @@ export default function LiveEditor({
     return () => clearTimeout(t);
   }, [toast]);
 
-  const page: EditorPage | undefined = pages.find((p) => p.id === pageId) ?? pages[0];
+  const page: EditorPage | undefined = pages.find((p) => (pageId ? p.id === pageId : p.key === startPage)) ?? pages[0];
   const templateKey = site?.site.template_key ?? "";
   const mergeOpts = useMemo(() => ({ templateKey, hiddenSections: hidden, homeTeaser: navPages.length > 0 }), [templateKey, hidden, navPages.length]);
   const show = useCallback(

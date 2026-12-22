@@ -1,11 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { useSite } from "@/components/dashboard/SiteShell";
 import UpgradeNudge from "@/components/dashboard/UpgradeNudge";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
+import { btnCls } from "@/components/shop-admin/common";
+import { labelForPageKey } from "@/templates/pagePresets";
 
 type PageStatus = { key: string; status: string; extra: boolean };
 
@@ -14,6 +17,8 @@ export default function DashboardOverviewPage() {
   const platformDomain = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site")
     .trim()
     .toLowerCase();
+  const canEdit = role !== "staff";
+  const editor = `/dashboard/${siteId}/preview`;
   const liveUrl = `https://${site.slug}.${platformDomain}`;
 
   const [pages, setPages] = useState<PageStatus[]>([]);
@@ -59,21 +64,34 @@ export default function DashboardOverviewPage() {
         >
           {liveUrl}
         </a>
-        {role !== "staff" ? <div className="mt-3"><UpgradeNudge siteId={siteId} reason="domain" /></div> : null}
+        {canEdit ? (
+          <div className="mt-4">
+            <Link href={editor} className={`${btnCls} inline-block px-5 py-2.5`}>Preview and edit</Link>
+            <p className="mt-2 text-sm text-koi-ink/60">See your website as visitors do, and tap any text or picture to change it.</p>
+          </div>
+        ) : null}
+        {canEdit ? <div className="mt-3"><UpgradeNudge siteId={siteId} reason="domain" /></div> : null}
       </section>
 
       <section className="rounded-3xl bg-white p-5 shadow-[0_1px_0_rgba(10,15,31,.04),0_12px_40px_-20px_rgba(10,63,196,.25)] ring-1 ring-koi-ink/5">
         <div className="text-sm font-medium text-koi-ink">Pages</div>
         {err ? <p className="mt-2 text-sm text-red-700">{err}</p> : null}
         <ul className="mt-2 divide-y divide-koi-ink/5">
-          {pages.map((p) => (
-            <li key={`${p.extra ? "x" : "p"}-${p.key}`} className="flex justify-between py-2 text-sm">
-              <span className="text-koi-ink/80">{p.key}</span>
-              <span className={p.status === "published" ? "text-green-700" : "text-koi-ink/55"}>
-                {p.status}
-              </span>
-            </li>
-          ))}
+          {pages.map((p) => {
+            const name = p.extra ? labelForPageKey(site.template_key, p.key) : p.key.replace(/^\w/, (c) => c.toUpperCase());
+            return (
+              <li key={`${p.extra ? "x" : "p"}-${p.key}`} className="flex items-center justify-between gap-4 text-sm">
+                {canEdit ? (
+                  <Link href={`${editor}?page=${encodeURIComponent(p.key)}`} aria-label={`Preview and edit ${name}`} className="min-w-0 flex-1 truncate py-3 text-koi-ink/80 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-koi-orange">
+                    {name} <span aria-hidden="true" className="text-koi-ink/40">›</span>
+                  </Link>
+                ) : (
+                  <span className="py-3 text-koi-ink/80">{name}</span>
+                )}
+                <span className={p.status === "published" ? "text-green-700" : "text-koi-ink/55"}>{p.status}</span>
+              </li>
+            );
+          })}
           {pages.length === 0 && !err ? (
             <li className="py-2 text-sm text-koi-ink/55">No pages yet.</li>
           ) : null}
