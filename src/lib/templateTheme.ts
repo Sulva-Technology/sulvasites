@@ -212,6 +212,7 @@ export const TEMPLATE_THEME_CONFIGS: Record<string, TemplateThemeConfig> = {
 
 // Dark-mode values — must match each template's `[data-mode="dark"]` fallbacks (test enforces).
 const DARK_DEFAULTS: Record<string, Partial<Record<SemanticKey, string>>> = {
+  t3: { accent: "#7c9bff", accent2: "#1a1c26", ink: "#f0f0ec", muted: "#a2a4ad", bg: "#0d0e11", surface: "#17181d" },
   t4: { accent2: "#12152a", ink: "#eef0fb", muted: "#9aa0ba", bg: "#05060c", surface: "#0e1120" },
   t5: { accent2: "#2a1f26", ink: "#f6eef2", muted: "#b4a7b0", bg: "#120d10", surface: "#1c1519" },
   t6: { accent2: "#1d1d1b", ink: "#f1f0eb", muted: "#a3a29c", bg: "#0f0f0e", surface: "#1a1a18" },
