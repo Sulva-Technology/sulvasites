@@ -238,7 +238,7 @@ export default function BookingWidget({
         <div className="sb-book-row">
           <label>Your name<input name="name" autoComplete="name" required maxLength={120} /></label>
           <label>Phone<input name="phone" type="tel" autoComplete="tel" required maxLength={20} /></label>
-          <label>Email{deposit > 0 ? "" : " (optional)"}<input name="email" type="email" autoComplete="email" required={deposit > 0} maxLength={254} /></label>
+          <label>{deposit > 0 ? "Email" : "Email (optional, for your confirmation)"}<input name="email" type="email" autoComplete="email" required={deposit > 0} maxLength={254} /></label>
         </div>
         <label>Anything we should know? (optional)<textarea name="note" rows={3} maxLength={1000} /></label>
 

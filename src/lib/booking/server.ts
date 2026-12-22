@@ -8,6 +8,7 @@ import { getShopPaymentConfig, ShopPaymentsNotConfiguredError } from "@/lib/shop
 import { isBlockedTestPayment } from "@/lib/shop/testMode";
 import { alertSiteMembers } from "@/lib/whatsapp/runtime.server";
 
+import { emailCustomer } from "./customerEmail.server";
 import { formatNaira, formatWhen, type BookingKind } from "./core";
 
 export async function unitsInUse(db: SupabaseClient, resourceId: string, startsAt: number, endsAt: number): Promise<number> {
@@ -91,8 +92,12 @@ export async function settleBooking(db: SupabaseClient, booking: BookingRow): Pr
   return "unpaid";
 }
 
-/** Puts the booking in the owner's inbox and alerts them. Best-effort: never fails the booking. */
+/** Emails the customer, puts the booking in the owner's inbox and alerts them. Best-effort: never fails the booking. */
 export async function announceBooking(db: SupabaseClient, b: BookingRow): Promise<void> {
+  // Read the status back: paying a deposit can auto-confirm a booking that was only held.
+  const current = await findBooking(db, b.reference).catch(() => null);
+  const stage = b.needs_refund ? "conflict" : (current?.status ?? b.status) === "confirmed" ? "confirmed" : "received";
+  await emailCustomer(db, b, stage);
   try {
     const when = formatWhen(b.kind, b.starts_at, b.ends_at);
     const money = b.payment_status === "paid" ? `Deposit paid: ${formatNaira(b.deposit_kobo)}` : `Total: ${formatNaira(b.total_kobo)}`;

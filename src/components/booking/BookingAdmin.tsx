@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { Badge, btnCls, btnGhostCls, inputCls, Notice, errMsg } from "@/components/shop-admin/common";
+import { apiFetch, Badge, btnCls, btnGhostCls, inputCls, Notice, errMsg } from "@/components/shop-admin/common";
 import PaymentSettings from "@/components/shop-admin/PaymentSettings";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { cleanHours, DAY_KEYS, DEFAULT_SETTINGS, formatNaira, formatWhen, type BookingKind, type BookingSettings, type DayKey } from "@/lib/booking/core";
@@ -116,6 +116,21 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
   const setStatus = (id: string, status: string) =>
     run(() => supabaseBrowser().from("bookings").update({ status }).eq("id", id), "Booking updated.");
 
+  async function confirmBooking(b: Booking) {
+    setError("");
+    setSaved("");
+    const { error: failed } = await supabaseBrowser().from("bookings").update({ status: "confirmed" }).eq("id", b.id);
+    if (failed) return setError(errMsg(failed));
+    let note = `No email on this booking, so call ${b.phone}.`;
+    if (b.email) {
+      const res = await apiFetch<{ sent?: boolean }>(`/api/sites/${siteId}/bookings/${b.reference}/confirmation`, { method: "POST" })
+        .catch(() => null);
+      note = res?.data.sent ? "We've emailed the customer." : `The email didn't send, so call ${b.phone}.`;
+    }
+    setSaved(`Booking confirmed. ${note}`);
+    await load();
+  }
+
   if (loading) return <Card><p className="text-sm text-koi-ink/60">Loading…</p></Card>;
 
   const hasRooms = resources.some((r) => r.kind === "room");
@@ -148,7 +163,7 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
                     <Badge tone={b.status === "confirmed" ? "green" : b.status === "cancelled" ? "red" : b.status === "pending" ? "amber" : "gray"}>
                       {expired ? "payment not made" : b.status === "held" ? "awaiting payment" : b.status}
                     </Badge>
-                    {b.status === "pending" ? <button type="button" className={btnCls} onClick={() => setStatus(b.id, "confirmed")}>Confirm</button> : null}
+                    {b.status === "pending" ? <button type="button" className={btnCls} onClick={() => confirmBooking(b)}>Confirm</button> : null}
                     {b.status === "confirmed" ? <button type="button" className={btnGhostCls} onClick={() => setStatus(b.id, "completed")}>Done</button> : null}
                     {["held", "pending", "confirmed"].includes(b.status) ? (
                       <button type="button" className={btnGhostCls} onClick={() => window.confirm("Cancel this booking?") && setStatus(b.id, "cancelled")}>Cancel</button>
