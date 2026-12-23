@@ -23,8 +23,7 @@ export function isBypassPath(pathname: string) {
     pathname.startsWith("/no-access") ||
     pathname.startsWith("/d/") ||
     pathname.startsWith("/brand/") ||
-    pathname === "/favicon.ico" ||
-    // IndexNow key: one file served on every host. robots.txt / sitemap.xml are per site, so they rewrite.
+    // IndexNow key: one file served on every host. robots.txt / sitemap.xml / favicon.ico are per site, so they rewrite.
     pathname === "/indexnow-key.txt"
   );
 }

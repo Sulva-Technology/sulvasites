@@ -252,7 +252,14 @@ export function buildSiteMetadata(ctx: PublicSiteContext, page: PublicPage): Met
       images: ogImageUrl ? [ogImageUrl] : logoUrl ? [logoUrl] : [],
     },
     icons: iconUrl
-      ? { icon: iconUrl, apple: iconUrl }
+      ? {
+          icon: [
+            // Only on the site's own address: elsewhere /favicon.ico is Sulva's.
+            ...(ctx.baseUrl === "" ? [{ url: `${origin}/favicon.ico`, sizes: "48x48" }] : []),
+            { url: iconUrl, type: "image/png", sizes: "192x192" },
+          ],
+          apple: { url: `${iconUrl}&for=apple`, sizes: "180x180" },
+        }
       : logoUrl
         ? { icon: logoUrl }
         : undefined,
