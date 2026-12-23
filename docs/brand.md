@@ -73,6 +73,13 @@ business from a phone and WhatsApp.
 | t15 | Marque | Automotive |
 | t16 | Circle | Community |
 | t17 | Folio | Blog & publication |
+| t18 | Haven | Hotel & stays |
+| t19 | Sillage | Perfume & beauty shop |
+| t20 | Volt | Phones & gadgets shop |
+| t21 | Basket | Grocery shop |
+| t22 | Loft | Furniture & home shop |
+| t23 | Carat | Jewellery & accessories shop |
+| t24 | Ribbon | Gifts & toys shop |
 
 ---
 

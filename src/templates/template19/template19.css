@@ -1,0 +1,58 @@
+/*
+ * "Sillage" (t19): perfume, skincare and make-up.
+ * Contrast: wine ink on blush glass 9:1 or better, white and blush on wine glass 5:1 or better.
+ */
+.template19 {
+  --t19-accent: #6d1730;
+  --t19-accent2: #2b0811;
+  --t19-ink: #3b0d18;
+  --t19-muted: #633a42;
+  --t19-bg: #fbe9e6;
+  --t19-surface: #fff4f2;
+  --t19-display: "Bodoni Moda", Didot, "Times New Roman", serif;
+
+  --d-accent2: var(--t19-accent2);
+  --d-ink: var(--t19-ink);
+  --d-muted: var(--t19-muted);
+  --d-bg: var(--t19-bg);
+  --d-surface: var(--t19-surface);
+  --d-page: var(--t19-stage, #2b0811);
+  --d-on: #fff;
+  --d-btn: var(--t19-accent);
+  --d-btn-ink: #fff;
+  --d-deep-btn: #fbe9e6;
+  --d-deep-soft: #fbe9e6;
+  --d-deep-edge: rgb(255 220 215 / 0.34);
+  --d-display: var(--t19-display);
+  --d-body: "Jost", "Century Gothic", system-ui, sans-serif;
+  --d-weight: 500;
+  --d-track: -0.015em;
+  --d-hero: clamp(48px, 7.4vw, 100px);
+  --d-hero-lh: 0.97;
+  --d-r: 26px;
+  --d-r-in: 18px;
+  --d-ratio: 5 / 6;
+  --d-card-name: 25px;
+  --d-notes: 26px;
+  --d-shade: rgb(43 8 17 / 0.3);
+}
+.template19[data-mode="dark"] {
+  --t19-accent: var(--t19-dark-accent, #f3a9b8) !important;
+  --t19-accent2: var(--t19-dark-accent2, #1c050b) !important;
+  --t19-ink: var(--t19-dark-ink, #fbe9e6) !important;
+  --t19-muted: var(--t19-dark-muted, #d9b4b6) !important;
+  --t19-bg: var(--t19-dark-bg, #1c050b) !important;
+  --t19-surface: var(--t19-dark-surface, #35101b) !important;
+  --d-btn-ink: #2b0811;
+}
+.template19 em { font-style: italic; }
+.template19 .s19-hero .gx-panel { width: min(640px, 100%); gap: 26px; --d-deep-alpha: 58%; }
+.template19 .s19-hero .gx-panel .gx-lead { color: var(--g-soft); }
+.template19 .s19-mood { --g: rgba(var(--tint), 0.72); }
+.template19 .s19-wears { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; min-height: 720px; padding-block: 64px; margin-top: 40px; }
+.template19 .s19-wears .gx-container { display: flex; justify-content: flex-end; }
+.template19 .gx-notes { width: 100%; }
+@media (max-width: 720px) {
+  .template19 .s19-wears { align-items: flex-end; padding-block: 320px 12px; }
+  .template19 .s19-wears .gx-container { padding-inline: 12px; }
+}

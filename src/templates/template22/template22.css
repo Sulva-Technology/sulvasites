@@ -1,0 +1,88 @@
+/*
+ * "Loft" (t22): furniture and home.
+ * Contrast: ink on white glass 7:1, ink on the yellow button 7:1, white on the teal page 9:1.
+ */
+.template22 {
+  --t22-accent: #f2b705;
+  --t22-accent2: #14302f;
+  --t22-ink: #14302f;
+  --t22-muted: #3c5755;
+  --t22-bg: #f3efe6;
+  --t22-surface: #ffffff;
+  --t22-display: "Bricolage Grotesque", "Trebuchet MS", system-ui, sans-serif;
+
+  --d-accent2: var(--t22-accent2);
+  --d-ink: var(--t22-ink);
+  --d-muted: var(--t22-muted);
+  --d-bg: var(--t22-bg);
+  --d-surface: var(--t22-surface);
+  --d-page: color-mix(in srgb, var(--t22-accent2) 60%, #0c6267);
+  --d-on: #fff;
+  --d-btn: var(--t22-accent2);
+  --d-btn-ink: #fff;
+  --d-pop: var(--t22-accent);
+  --d-pop-ink: #14302f;
+  --d-deep-soft: #dcefec;
+  --d-footer-link: #f2b705;
+  --d-display: var(--t22-display);
+  --d-body: "Bricolage Grotesque", system-ui, sans-serif;
+  --d-weight: 700;
+  --d-track: -0.035em;
+  --d-hero: clamp(44px, 5.4vw, 70px);
+  --d-hero-lh: 0.95;
+  --d-r: 24px;
+  --d-r-in: 16px;
+  --d-card-name: 20px;
+  --d-ambient-blur: 14px;
+  --d-glass: 81%;
+  --d-veil: 62%;
+  --d-shade: rgb(8 30 30 / 0.24);
+}
+/* An owner's own accent may be dark; the words on it follow. */
+@supports (color: oklch(from red l c h)) {
+  .template22 { --d-pop-ink: oklch(from var(--t22-accent) clamp(0.22, (0.66 - l) * 1000, 1) 0.03 195); }
+}
+.template22[data-mode="dark"] {
+  --t22-accent2: var(--t22-dark-accent2, #0a2222) !important;
+  --t22-ink: var(--t22-dark-ink, #eef6f3) !important;
+  --t22-muted: var(--t22-dark-muted, #b0c8c4) !important;
+  --t22-bg: var(--t22-dark-bg, #0b2627) !important;
+  --t22-surface: var(--t22-dark-surface, #143a3a) !important;
+  --d-btn: #eef6f3;
+  --d-btn-ink: #0b2627;
+}
+.template22 .gx-hero-cta { background: var(--d-pop); border-color: var(--d-pop); color: var(--d-pop-ink); }
+.template22 .l22-hero { min-height: min(100svh, 940px); }
+.template22 .l22-hero .gx-hero-img { object-position: var(--photo-at, 50% 74%); }
+.template22 .l22-hero .gx-panel { width: min(430px, 100%); }
+.template22 .l22-pins { position: absolute; inset: 0; z-index: 0; }
+.template22 .l22-hero > .gx-container { pointer-events: none; }
+.template22 .l22-hero > .gx-container > * { pointer-events: auto; }
+.template22 .l22-pins a { position: absolute; display: flex; align-items: center; gap: 10px; padding: 9px 18px 9px 11px; border-radius: 99px; line-height: 1.2; white-space: nowrap; animation: gx-fade 0.5s; transition: transform 0.35s var(--ease); }
+.template22 .l22-pins a:hover { transform: scale(1.05); }
+.template22 .l22-pins b { display: block; }
+.template22 .l22-pins i { width: 18px; height: 18px; border-radius: 50%; background: var(--d-ink); border: 5px solid var(--t22-accent); }
+
+.template22 .l22-rooms { display: flex; flex-wrap: wrap; gap: 18px; }
+.template22 .l22-rooms li { flex: 1 1 200px; }
+.template22 .l22-rooms li:nth-child(4n + 1), .template22 .l22-rooms li:nth-child(4n + 2) { flex: 2 1 320px; }
+.template22 .l22-rooms a { position: relative; display: block; min-height: 340px; border-radius: 28px; overflow: hidden; background: var(--d-accent2); }
+.template22 .l22-rooms img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--photo-at, 50% 60%); transition: transform 0.8s var(--ease); }
+.template22 .l22-rooms a:hover img { transform: scale(1.04); }
+.template22 .l22-rooms span { position: absolute; left: 14px; right: 14px; bottom: 14px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 12px; padding: 14px 18px; border-radius: 20px; }
+.template22 .l22-rooms b { font-size: 21px; letter-spacing: -0.02em; }
+
+/* Dimensions first: the three sizes lead the details, large. */
+.template22 .gx-specs dd { font-size: 19px; }
+.template22 .l22-fit { align-items: flex-start; min-height: clamp(560px, 62vw, 820px); }
+.template22 .l22-fit .gx-band-img { object-position: var(--photo-at, 50% 100%); }
+.template22 .l22-fit .gx-pad { width: 100%; }
+@media (max-width: 720px) {
+  .template22 .l22-rooms { gap: 10px; }
+  .template22 .l22-rooms li, .template22 .l22-rooms li:nth-child(n) { flex: 1 1 44%; }
+  .template22 .l22-rooms a { min-height: 230px; border-radius: 22px; }
+  .template22 .l22-rooms span { left: 8px; right: 8px; bottom: 8px; padding: 10px 14px; border-radius: 16px; }
+  .template22 .l22-rooms b { font-size: 18px; }
+  .template22 .l22-fit { padding-block: 12px 300px; min-height: 0; }
+  .template22 .l22-fit[data-photo="false"] { padding-block: 12px; }
+}

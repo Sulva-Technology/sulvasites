@@ -176,7 +176,7 @@ test("an item kept in Business is changed there, not copied into the page", asyn
   expect((await stored(page)).pages_drafts).toEqual([]);
 });
 
-for (let i = 1; i <= 18; i++) {
+for (let i = 1; i <= 24; i++) {
   test(`t${i}: the banner's words and picture can be changed on the page`, async ({ page }) => {
     const errors = [];
     page.on("pageerror", (e) => errors.push(String(e)));
@@ -192,7 +192,7 @@ for (let i = 1; i <= 18; i++) {
   });
 }
 
-for (const i of [1, 2, 3, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16]) {
+for (const i of [1, 2, 3, 6, 7, 8, 9, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24]) {
   test(`t${i}: a project without a picture gets one with a tap on its card`, async ({ page }) => {
     const db = site({ template: `t${i}` });
     db.pages[0].data.sections = db.pages[0].data.sections.filter((s) => s.type !== "gallery");

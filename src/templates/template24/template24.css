@@ -1,0 +1,71 @@
+/*
+ * "Ribbon" (t24): gifts, toys and children.
+ * Contrast: pink headline on white glass 3.3:1 over a black photo (large type only), purple ink 8:1, white on age tiles 5:1.
+ */
+.template24 {
+  --t24-accent: #b80676;
+  --t24-accent2: #3a0a52;
+  --t24-ink: #3a0a52;
+  --t24-muted: #5b3370;
+  --t24-bg: #f7c9c4;
+  --t24-surface: #ffffff;
+  --t24-display: "Fredoka", "Arial Rounded MT Bold", system-ui, sans-serif;
+
+  --d-accent2: var(--t24-accent2);
+  --d-ink: var(--t24-ink);
+  --d-muted: var(--t24-muted);
+  --d-bg: var(--t24-bg);
+  --d-surface: var(--t24-surface);
+  --d-page: var(--t24-bg);
+  --d-on: var(--t24-ink);
+  --d-btn: var(--t24-accent2);
+  --d-btn-ink: #fff;
+  --d-pop: var(--t24-accent);
+  --d-pop-ink: #fff;
+  --d-deep-soft: #ffe3f5;
+  --d-footer-link: #ffd0ee;
+  --d-display: var(--t24-display);
+  --d-body: "Fredoka", system-ui, sans-serif;
+  --d-weight: 700;
+  --d-track: -0.025em;
+  --d-hero: clamp(52px, 7.4vw, 100px);
+  --d-hero-lh: 0.9;
+  --d-r: 36px;
+  --d-r-in: 26px;
+  --d-r-field: 20px;
+  --d-card-name: 22px;
+  --d-veil: 34%;
+  --d-ambient-blur: 30px;
+  --d-shade: rgb(90 10 90 / 0.18);
+}
+.template24[data-mode="dark"] {
+  --t24-accent: var(--t24-dark-accent, #ff9bd6) !important;
+  --t24-accent2: var(--t24-dark-accent2, #240634) !important;
+  --t24-ink: var(--t24-dark-ink, #fbeaff) !important;
+  --t24-muted: var(--t24-dark-muted, #d9bfe5) !important;
+  --t24-bg: var(--t24-dark-bg, #220632) !important;
+  --t24-surface: var(--t24-dark-surface, #3b1350) !important;
+  --d-btn: #fbeaff;
+  --d-btn-ink: #2b0a3d;
+  --d-pop-ink: #2b0a3d;
+}
+.template24 { font-size: 18px; }
+.template24 :is(.gx-hero-title, .gx-panel .gx-h1, .gx-panel .gx-h2, .r24-wrap .gx-h2) { color: var(--t24-accent); }
+.template24 .gx-card h3 { font-weight: 600; }
+.template24 .r24-hero .gx-panel { width: min(570px, 100%); }
+.template24 .r24-hero .gx-hero-img { object-position: var(--photo-at, 50% 42%); }
+/* Headings ride on a pane of their own, so they read over balloons as well as over plain paper. */
+.template24 .r24-sign, .template24 .gx-related > .gx-h2, .template24 .gx-section > .gx-container > .gx-h2 { justify-self: start; width: fit-content; padding: 13px 30px 15px; border-radius: 99px; font-size: clamp(26px, 3vw, 38px); line-height: 1.1; color: var(--d-ink); background: color-mix(in srgb, var(--d-surface) 74%, transparent); }
+.template24 .gx-section > .gx-container > .gx-head { width: fit-content; max-width: 100%; padding: 20px 30px 22px; border-radius: var(--d-r); color: var(--d-ink); background: color-mix(in srgb, var(--d-surface) 74%, transparent); }
+.template24 .r24-age { --g: rgba(var(--tint), 0.85); --g-edge: rgb(255 255 255 / 0.55); min-height: 190px; }
+.template24 .r24-age b { font-size: clamp(36px, 4.4vw, 58px); line-height: 0.95; }
+.template24 .r24-age span { font-size: 19px; font-weight: 500; }
+.template24 .r24-wrap { padding: clamp(24px, 3.4vw, 48px); margin-bottom: 40px; display: grid; grid-template-columns: 1fr 1fr; gap: 28px clamp(24px, 5vw, 72px); align-items: center; }
+.template24 .r24-wrap > div { display: grid; gap: 16px; }
+.template24 .r24-wrap .gx-h2 { font-size: clamp(38px, 4.4vw, 60px); line-height: 0.98; }
+.template24 .r24-wrap textarea { font-size: 21px; }
+@media (max-width: 900px) { .template24 .r24-wrap { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .template24 { font-size: 17px; --d-r: 28px; --d-r-in: 20px; }
+  .template24 .r24-age { min-height: 140px; }
+}

@@ -228,7 +228,7 @@ const KINDS_BY_CATEGORY: Partial<Record<PhotoCategory, BusinessKind[]>> = {
   automotive: ["project", "service"],
   community: ["project", "service"],
   general: ["service"],
-  // fashion / retail: shop templates, products are managed in the Shop tab.
+  // fashion, retail and the other shop photo sets (perfume, gadgets, groceries, furniture, jewellery, gifts): products are managed in the Shop tab.
 };
 
 type Override = Partial<

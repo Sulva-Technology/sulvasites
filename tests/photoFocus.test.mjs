@@ -27,7 +27,7 @@ test("every position has its crop, and every design crops with it", () => {
     assert.ok(globals.includes(`img[src*="#at-x${n}-"] { --at-x: ${n}%; }`));
     assert.ok(globals.includes(`img[src$="-y${n}"] { --at-y: ${n}%; }`));
   }
-  const files = [...Array.from({ length: 18 }, (_, i) => `src/templates/template${i + 1}/template${i + 1}.css`), ...["blog/blog", "booking/booking"].map((f) => `src/templates/shared/${f}.css`)];
+  const files = [...Array.from({ length: 24 }, (_, i) => `src/templates/template${i + 1}/template${i + 1}.css`), ...["blog/blog", "booking/booking", "glass/glass"].map((f) => `src/templates/shared/${f}.css`)];
   for (const f of files) {
     for (const [, selector, body] of readFileSync(f, "utf8").matchAll(/([^{}]*)\{([^{}]*)\}/g)) {
       if (/object-fit: *cover/.test(body)) assert.match(body, /object-position: var\(--photo-at, /, `${f}: ${selector.trim()}`);

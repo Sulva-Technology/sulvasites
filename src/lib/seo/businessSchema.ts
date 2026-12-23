@@ -22,6 +22,12 @@ const SCHEMA_TYPE: Record<string, string> = {
   t16: "Organization",
   t17: "Organization",
   t18: "LodgingBusiness",
+  t19: "Store",
+  t20: "ElectronicsStore",
+  t21: "GroceryStore",
+  t22: "FurnitureStore",
+  t23: "JewelryStore",
+  t24: "ToyStore",
 };
 
 /** What a searcher would call the business, for default page titles ("Ada Cakes | Restaurant & Food"). */
@@ -44,6 +50,12 @@ const TITLE_NOUN: Record<string, string> = {
   t16: "Community",
   t17: "Blog",
   t18: "Hotel & Stays",
+  t19: "Perfume & Beauty Shop",
+  t20: "Phones & Gadgets",
+  t21: "Groceries Online",
+  t22: "Furniture & Home",
+  t23: "Jewellery & Accessories",
+  t24: "Gifts & Toys",
 };
 
 export function schemaTypeFor(templateKey: string): string {

@@ -278,6 +278,9 @@ function Inner(props: ShopAdminProps & { productId: string }) {
             <label className="text-sm font-medium text-koi-ink/80 md:col-span-2">
               Description
               <textarea className={inputCls} rows={5} value={form.description} maxLength={5000} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <span className="mt-1 block text-xs font-normal text-koi-ink/60">
+                Put details on their own lines, like “Material: Leather” or “Width: 76cm”. Some designs show them as a tidy list and let shoppers filter by them.
+              </span>
             </label>
             <label className="flex items-center gap-2 text-sm text-koi-ink/80">
               <input type="checkbox" checked={form.active} onChange={(e) => setForm({ ...form, active: e.target.checked })} />

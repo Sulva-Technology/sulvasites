@@ -106,7 +106,7 @@ export function buildPlanPrompt(brief: Brief): Prompt {
     "",
     "RULES",
     "- Choose templateKey only from the catalogue keys. Decide by what the business does and how customers use the site, not by the business name.",
-    "- Online-shop templates (t13, t14) are only for businesses that sell products online with a cart. Choose one only when shopIntent is true or the owner clearly sells physical products to ship or deliver. Pick t13 for fashion, t14 for everything else. A restaurant, salon or clinic is NOT a shop.",
+    "- Online-shop templates (t13, t14, t19, t20, t21, t22, t23, t24) are only for businesses that sell products online with a cart. Choose one only when shopIntent is true or the owner clearly sells physical products to ship or deliver. Pick t13 for clothes and shoes, t19 for perfume, skincare and make-up, t20 for phones, laptops and gadgets, t21 for groceries and foodstuff, t22 for furniture and home, t23 for jewellery, watches and handbags, t24 for gifts, toys and children's things, and t14 for a shop that sells anything else or a mix. A restaurant, salon or clinic is NOT a shop.",
     "- Prefer the most specific template for the industry over t1 (generic corporate). Use t1 only for professional services without a closer match.",
     "- reason: one plain sentence, at most 140 characters, that cites something the owner said.",
     "- alternatives: up to 2 other catalogue keys, each with a short reason, never the same as templateKey.",

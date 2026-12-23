@@ -8,7 +8,7 @@ import { render } from "./fixtures/renderDesigns.mjs";
 
 const seo = { title: "", description: "" };
 const profile = { business_name: "Demo", tagline: "", description: "", address: "1 Demo Road, Lagos", phone: "08031112222", email: "a@b.example", whatsapp: "", socials: null, logo_asset_id: null, logo_path: null };
-const designs = Array.from({ length: 18 }, (_, i) => `t${i + 1}`);
+const designs = Array.from({ length: 24 }, (_, i) => `t${i + 1}`);
 const kinds = ["home", "about", "contact", "extra"];
 const draw = (key, page, data, navPages = []) => render(key, {
   site: { id: "s", slug: "s", template_key: key }, profile, baseUrl: "/demo", navPages, pages: { home: data, about: data, contact: data },

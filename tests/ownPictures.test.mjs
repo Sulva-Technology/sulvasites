@@ -18,7 +18,7 @@ const d = () => ({ seo, sections: [
  { type: "hero", headline: "H2", subtext: "s", ctaText: "c", ctaHref: "/contact", image: img("second") },
  { type: "gallery", title: "g", images: [1,2,3,4,5,6].map(img) } ] });
 
-for (let i = 1; i <= 18; i++) {
+for (let i = 1; i <= 24; i++) {
   const key = `t${i}`;
   test(`${key}: pictures can be set where the design shows them, and nowhere else`, () => {
     for (const page of ["home", "about", "contact", "extra"]) {

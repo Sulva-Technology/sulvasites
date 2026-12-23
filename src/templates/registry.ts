@@ -24,6 +24,12 @@ import Template15 from "@/templates/template15/Template15";
 import Template16 from "@/templates/template16/Template16";
 import Template17 from "@/templates/template17/Template17";
 import Template18 from "@/templates/template18/Template18";
+import Template19 from "@/templates/template19/Template19";
+import Template20 from "@/templates/template20/Template20";
+import Template21 from "@/templates/template21/Template21";
+import Template22 from "@/templates/template22/Template22";
+import Template23 from "@/templates/template23/Template23";
+import Template24 from "@/templates/template24/Template24";
 
 /**
  * A navigation entry: a published extra page served at `${baseUrl}/p/${key}`, or a built-in
@@ -71,6 +77,12 @@ export const TEMPLATES: Record<string, ComponentType<TemplateProps>> = {
   t16: Template16,
   t17: Template17,
   t18: Template18,
+  t19: Template19,
+  t20: Template20,
+  t21: Template21,
+  t22: Template22,
+  t23: Template23,
+  t24: Template24,
 };
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATES);

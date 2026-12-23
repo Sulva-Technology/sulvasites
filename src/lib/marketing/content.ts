@@ -8,7 +8,7 @@ export const SHOWCASE_KEYS = ["t5", "t7", "t13", "t1", "t15", "t16"] as const;
 
 export const TEMPLATE_GROUPS: Array<{ id: string; label: string; keys: string[] }> = [
   { id: "services", label: "Services", keys: ["t1", "t5", "t8", "t9", "t12"] },
-  { id: "food-shops", label: "Food & shops", keys: ["t7", "t13", "t14"] },
+  { id: "food-shops", label: "Food & shops", keys: ["t7", "t13", "t14", "t19", "t20", "t21", "t22", "t23", "t24"] },
   { id: "creative", label: "Creative & writing", keys: ["t2", "t3", "t17"] },
   { id: "product", label: "Product & startup", keys: ["t4"] },
   { id: "property-auto", label: "Property & auto", keys: ["t6", "t15"] },
@@ -22,7 +22,7 @@ export const FEATURES: Feature[] = [
   { title: "Sell online", body: "Products, cart and checkout with Paystack cards or WhatsApp orders." },
   { title: "A blog on every site", body: "Share news and tips that help customers find you on Google." },
   { title: "Ask AI", body: "Describe a change in plain words and watch your site update." },
-  { title: "Light and dark looks", body: "Eighteen designs made for Nigerian businesses, each with its own style." },
+  { title: "Light and dark looks", body: "Twenty-four designs made for Nigerian businesses, each with its own style." },
 ];
 
 export const HOW_IT_WORKS: { diy: string[]; dfy: string[] } = {

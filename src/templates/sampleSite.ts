@@ -3,6 +3,7 @@ import { categoryForTemplate, fillSiteImages, PEOPLE_PHOTOS, photoUrl, STOCK_PHO
 import { getPagePresets } from "@/templates/pagePresets";
 import type { ShopData } from "@/lib/shop/types";
 import type { TemplateProps } from "@/templates/registry";
+import { GLASS_SHOPS, glassSite } from "@/templates/sampleGlass";
 
 /** Realistic sample content for previewing templates without a database (dev only). */
 
@@ -2307,7 +2308,7 @@ export function sampleSite(templateKey: string): TemplateProps {
                                 ? journalSite()
                                 : templateKey === "t18"
                                   ? hotelSite()
-                                  : sampleSiteBase(templateKey);
+                                  : (glassSite(templateKey, sampleSiteBase(templateKey)) ?? sampleSiteBase(templateKey));
   return { ...base, pages: fillSiteImages(base.pages, categoryForTemplate(templateKey), `sample-${templateKey}`) };
 }
 
@@ -2436,12 +2437,13 @@ function restaurantShop(): ShopData {
 
 /**
  * Per-template sample catalogues for `/dev/templates/<key>/shop/...` previews. Shop templates
- * (t7 Tavola, t13 Mode, t14 Cartly) register a builder here; anything else gets the empty default.
+ * (t7 Tavola, t13 Mode, t14 Cartly, t19 to t24) register a builder here; anything else gets the empty default.
  */
 export const SHOP_SAMPLES: Record<string, (() => ShopData) | undefined> = {
   t7: restaurantShop,
   t13: fashionShop,
   t14: storeShop,
+  ...GLASS_SHOPS,
 };
 
 /** Generic empty-safe default: no products, so templates must render their empty states. */

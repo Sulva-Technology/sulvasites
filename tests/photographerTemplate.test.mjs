@@ -19,7 +19,8 @@ test("photographers get a showcase design, even after ticking sell online", () =
 });
 
 test("selling camera goods, or anything else, online still gets a shop", () => {
-  for (const what of ["camera and photography equipment store", "we sell phones"]) {
-    assert.ok(["t13", "t14"].includes(chooseTemplateFallback(briefFromAnswers(answers(what, true), "")).templateKey), what);
+  for (const [what, keys] of [["camera and photography equipment store", ["t13", "t14", "t20"]], ["we sell phones", ["t20"]], ["we sell crafts", ["t13", "t14"]]]) {
+    const { templateKey } = chooseTemplateFallback(briefFromAnswers(answers(what, true), ""));
+    assert.ok(keys.includes(templateKey), `${what}: ${templateKey}`);
   }
 });
