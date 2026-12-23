@@ -227,6 +227,8 @@ test("a page picked on the dashboard opens first; an unknown one opens home", as
 test("a gallery takes a video and can be swiped sideways", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await open(page, site({ template: "t3" }));
+  // Firefox and Safari load a photo, and so give it a size, only once it is scrolled near.
+  await section(page, 2).getByText("Photos", { exact: true }).scrollIntoViewIfNeeded();
   await section(page, 2).locator("img").first().click();
   let sheet = page.getByRole("dialog");
   await sheet.locator('input[type="file"]').setInputFiles({ name: "old.mov", mimeType: "video/quicktime", buffer: Buffer.from("....ftypqt  ....hvc1....") });
