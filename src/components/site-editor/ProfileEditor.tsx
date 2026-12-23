@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import LogoSection, { type AssetRow } from "@/components/admin/site/LogoSection";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
+import { SOCIAL_NETWORKS, socialUrl, type SocialNetwork } from "@/lib/socialLinks";
 import type { SiteEditorProps } from "./types";
 
 type ProfileRow = {
@@ -19,6 +20,9 @@ type ProfileRow = {
   socials: Record<string, unknown> | null;
   logo_asset_id: string | null;
 };
+
+const SOCIAL_FIELDS = ["instagram", "facebook", "twitter", "tiktok"] as const;
+const socialProblem = (n: SocialNetwork) => `Use your ${SOCIAL_NETWORKS[n].label} username without spaces, or paste the link to your page.`;
 
 type SocialInputs = {
   instagram: string;
@@ -154,6 +158,8 @@ export default function ProfileEditor({ siteId }: SiteEditorProps) {
     if (!siteId) return;
     setSaveSuccess(false);
     setSaveError(null);
+    const wrong = SOCIAL_FIELDS.find((n) => socials[n].trim() && !socialUrl(n, socials[n]));
+    if (wrong) return setSaveError(socialProblem(wrong));
     setIsSaving(true);
 
     try {
@@ -170,10 +176,10 @@ export default function ProfileEditor({ siteId }: SiteEditorProps) {
         // Keep extra keys templates store in socials (hours, nav_labels, footer_labels…).
         socials: {
           ...((profile?.socials ?? {}) as Record<string, unknown>),
-          instagram: socials.instagram.trim() || null,
-          facebook: socials.facebook.trim() || null,
-          twitter: socials.twitter.trim() || null,
-          tiktok: socials.tiktok.trim() || null,
+          instagram: socialUrl("instagram", socials.instagram),
+          facebook: socialUrl("facebook", socials.facebook),
+          twitter: socialUrl("twitter", socials.twitter),
+          tiktok: socialUrl("tiktok", socials.tiktok),
         },
       };
 
@@ -326,61 +332,37 @@ export default function ProfileEditor({ siteId }: SiteEditorProps) {
   
             <div className="pt-2">
               <h3 className="text-sm font-semibold text-koi-ink">Socials</h3>
+              <p className="mt-1 text-sm text-koi-ink/60">Type your username or paste the link to your page.</p>
               <div className="mt-3 grid gap-4 sm:grid-cols-2">
-                <label className="block">
-                  <span className="text-sm font-medium text-koi-ink/80">
-                    Instagram
-                  </span>
-                  <input
-                    value={socials.instagram}
-                    onChange={(e) =>
-                      setSocials((v) => ({ ...v, instagram: e.target.value }))
-                    }
-                    className="mt-1 w-full rounded-2xl border border-koi-ink/10 bg-white px-4 py-2.5 text-sm text-koi-ink outline-none transition focus:border-koi-sea focus:ring-4 focus:ring-koi-sea/15"
-                    placeholder="https://instagram.com/..."
-                  />
-                </label>
-  
-                <label className="block">
-                  <span className="text-sm font-medium text-koi-ink/80">
-                    Facebook
-                  </span>
-                  <input
-                    value={socials.facebook}
-                    onChange={(e) =>
-                      setSocials((v) => ({ ...v, facebook: e.target.value }))
-                    }
-                    className="mt-1 w-full rounded-2xl border border-koi-ink/10 bg-white px-4 py-2.5 text-sm text-koi-ink outline-none transition focus:border-koi-sea focus:ring-4 focus:ring-koi-sea/15"
-                    placeholder="https://facebook.com/..."
-                  />
-                </label>
-  
-                <label className="block">
-                  <span className="text-sm font-medium text-koi-ink/80">Twitter</span>
-                  <input
-                    value={socials.twitter}
-                    onChange={(e) =>
-                      setSocials((v) => ({ ...v, twitter: e.target.value }))
-                    }
-                    className="mt-1 w-full rounded-2xl border border-koi-ink/10 bg-white px-4 py-2.5 text-sm text-koi-ink outline-none transition focus:border-koi-sea focus:ring-4 focus:ring-koi-sea/15"
-                    placeholder="https://x.com/..."
-                  />
-                </label>
-  
-                <label className="block">
-                  <span className="text-sm font-medium text-koi-ink/80">TikTok</span>
-                  <input
-                    value={socials.tiktok}
-                    onChange={(e) =>
-                      setSocials((v) => ({ ...v, tiktok: e.target.value }))
-                    }
-                    className="mt-1 w-full rounded-2xl border border-koi-ink/10 bg-white px-4 py-2.5 text-sm text-koi-ink outline-none transition focus:border-koi-sea focus:ring-4 focus:ring-koi-sea/15"
-                    placeholder="https://tiktok.com/@..."
-                  />
-                </label>
+                {SOCIAL_FIELDS.map((n) => {
+                  const url = socialUrl(n, socials[n]);
+                  return (
+                    <div key={n}>
+                      <label className="block">
+                        <span className="text-sm font-medium text-koi-ink/80">{SOCIAL_NETWORKS[n].label}</span>
+                        <input
+                          value={socials[n]}
+                          onChange={(e) => setSocials((v) => ({ ...v, [n]: e.target.value }))}
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          className="mt-1 w-full rounded-2xl border border-koi-ink/10 bg-white px-4 py-2.5 text-sm text-koi-ink outline-none transition focus:border-koi-sea focus:ring-4 focus:ring-koi-sea/15"
+                          placeholder="@yourname"
+                        />
+                      </label>
+                      {url ? (
+                        <a href={url} target="_blank" rel="noreferrer" className="mt-1 block truncate text-xs text-koi-deep underline underline-offset-2">
+                          Check it opens your page: {url.replace(/^https:\/\/(www\.)?/, "")}
+                        </a>
+                      ) : socials[n].trim() ? (
+                        <p className="mt-1 text-xs text-red-700">{socialProblem(n)}</p>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             </div>
-  
+
             {saveError ? (
               <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
                 {saveError}

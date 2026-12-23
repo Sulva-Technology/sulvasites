@@ -159,7 +159,7 @@ export default function LiveEditor({
     const [path = ""] = href.split(/[?#]/);
     const to = pages.find((p) => (p.table === "extra_pages" ? path === `/p/${p.key}` : p.key === "home" ? path === "/" : path === `/${p.key}`));
     if (to) openPage(to.id);
-    else say(/^(https?:|mailto:|tel:)/.test(href) ? "This link works on your live website." : "Your shop, blog and booking pages open on your live website.");
+    else say(link.target === "_blank" || /^(https?:|mailto:|tel:)/.test(href) ? "This link works on your live website." : "Your shop, blog and booking pages open on your live website.");
   }
 
   const pictureContext = (index: number | null) => ({

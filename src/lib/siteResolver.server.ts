@@ -1,6 +1,7 @@
 import type { PageData, PageKey } from "@/lib/pageSchema";
 import { defaultPageData, validatePageData } from "@/lib/pageSchema";
 import { normalizeHostname } from "@/lib/domains";
+import { withSocialUrls } from "@/lib/socialLinks";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export interface SiteData {
@@ -145,7 +146,7 @@ export async function resolveSiteBySlug(slug: string): Promise<SiteData | null> 
       phone: getNullableString(profileObj, "phone"),
       email: getNullableString(profileObj, "email"),
       whatsapp: getNullableString(profileObj, "whatsapp"),
-      socials: isRecord(profileObj["socials"]) ? (profileObj["socials"] as Record<string, unknown>) : null,
+      socials: withSocialUrls(isRecord(profileObj["socials"]) ? profileObj["socials"] : null),
       brand_colors: isRecord(profileObj["brand_colors"]) ? (profileObj["brand_colors"] as Record<string, unknown>) : null,
       theme_colors: isRecord(profileObj["theme_colors"]) ? (profileObj["theme_colors"] as Record<string, unknown>) : null,
       logo_asset_id: getNullableString(profileObj, "logo_asset_id"),
@@ -237,7 +238,7 @@ export async function resolveSiteByHostname(hostname: string): Promise<SiteData 
       phone: getNullableString(profileObj, "phone"),
       email: getNullableString(profileObj, "email"),
       whatsapp: getNullableString(profileObj, "whatsapp"),
-      socials: isRecord(profileObj["socials"]) ? (profileObj["socials"] as Record<string, unknown>) : null,
+      socials: withSocialUrls(isRecord(profileObj["socials"]) ? profileObj["socials"] : null),
       brand_colors: isRecord(profileObj["brand_colors"]) ? (profileObj["brand_colors"] as Record<string, unknown>) : null,
       theme_colors: isRecord(profileObj["theme_colors"]) ? (profileObj["theme_colors"] as Record<string, unknown>) : null,
       logo_asset_id: getNullableString(profileObj, "logo_asset_id"),
