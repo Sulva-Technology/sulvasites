@@ -70,6 +70,37 @@ export async function uploadLogo(siteId: string, file: File) {
   };
 }
 
+/** The icon the owner uploaded for the site, or null when it is made from the logo. */
+export async function loadOwnIcon(siteId: string): Promise<string | null> {
+  const supabase = await getAuthenticatedClient();
+  const { data, error } = await supabase.from("assets").select("path").eq("site_id", siteId).eq("meta->>kind", "icon")
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  return data ? getPublicAssetUrl((data as { path: string }).path) : null;
+}
+
+/** Uploads a picture to use as the site's icon instead of the one made from the logo. */
+export async function uploadOwnIcon(siteId: string, file: File): Promise<string> {
+  if (!SITE_IMAGE_TYPES.includes(file.type)) throw new Error("Please choose a PNG, JPG, WebP, GIF, SVG or AVIF image.");
+  if (file.size > 10 * 1024 * 1024) throw new Error("Image must be 10 MB or smaller.");
+  const supabase = await getAuthenticatedClient();
+  const path = `${siteId}/icon/${Date.now()}-${safeFilename(file.name)}`;
+  const { error: uploadError } = await supabase.storage.from("site-assets").upload(path, file, { contentType: file.type, upsert: false });
+  if (uploadError) throw uploadError;
+  const { error } = await supabase.from("assets").insert({
+    site_id: siteId, path, mime_type: file.type, size_bytes: file.size, meta: { originalFilename: file.name, kind: "icon" },
+  });
+  if (error) throw error;
+  return getPublicAssetUrl(path);
+}
+
+/** Goes back to the icon made from the logo. The uploaded pictures stay in storage. */
+export async function clearOwnIcon(siteId: string): Promise<void> {
+  const supabase = await getAuthenticatedClient();
+  const { error } = await supabase.from("assets").delete().eq("site_id", siteId).eq("meta->>kind", "icon");
+  if (error) throw error;
+}
+
 export async function uploadSiteImage(siteId: string, file: File): Promise<string> {
   if (!file) throw new Error("File is required.");
   if (!SITE_IMAGE_TYPES.includes(file.type)) {

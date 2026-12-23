@@ -21,7 +21,7 @@ function query(table: string) {
   const one = async () => ({ data: run()[0] ?? null, error: null });
   const q = {
     select: () => q, order: () => q, limit: () => q, lte: () => q,
-    eq: (k: string, v: unknown) => (tests.push((r) => r[k] === v), q),
+    eq: (k: string, v: unknown) => (tests.push((r) => { const [col, field] = k.split("->>") as [string, string?]; return (field ? (r[col] as Row | undefined)?.[field] : r[col]) === v; }), q),
     in: (k: string, v: unknown[]) => (tests.push((r) => v.includes(r[k])), q),
     update: (patch: Row) => ((action = { patch }), q),
     insert: (insert: Row) => ((action = { insert }), q),

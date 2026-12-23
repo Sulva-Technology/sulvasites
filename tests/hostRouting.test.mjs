@@ -37,9 +37,15 @@ test("shop paths rewrite like any other path (subdomain and custom domain)", () 
 });
 
 test("bypass paths untouched on any host", () => {
-  for (const path of ["/api/ai/generate-site", "/admin", "/login", "/_next/x", "/d/x.com", "/favicon.ico", "/brand/sulva-icon.svg"]) {
+  for (const path of ["/api/ai/generate-site", "/admin", "/login", "/_next/x", "/d/x.com", "/brand/sulva-icon.svg"]) {
     assert.equal(rewritePathForHost("client.com", path, P), null, path);
   }
+});
+
+test("each site answers /favicon.ico with its own icon; the platform keeps its own", () => {
+  assert.equal(rewritePathForHost("bakery.soothecontrols.site", "/favicon.ico", P), "/bakery/favicon.ico");
+  assert.equal(rewritePathForHost("www.client.com", "/favicon.ico", P), "/d/client.com/favicon.ico");
+  assert.equal(rewritePathForHost("soothecontrols.site", "/favicon.ico", P), null);
 });
 
 test("owner back-office paths work on the site's own link (subdomain and custom domain)", () => {
