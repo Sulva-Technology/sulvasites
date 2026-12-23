@@ -29,7 +29,11 @@ export default function PhotoViewer({ images, startAt, onClose }: { images: Gall
     row.current?.querySelectorAll("li").forEach((li, i) => { if (i !== at) li.querySelector("video")?.pause(); });
   }, [at]);
 
-  const close = () => dialog.current?.close();
+  // The browser reports the close a moment later; waiting for it would shut a photo opened in between.
+  const close = () => {
+    dialog.current?.close();
+    onClose();
+  };
   const go = (i: number) => {
     const slides = row.current;
     if (!slides || i < 0 || i >= n) return;
@@ -53,7 +57,7 @@ export default function PhotoViewer({ images, startAt, onClose }: { images: Gall
   });
 
   return (
-    <dialog ref={dialog} className="ss-viewer" aria-label="Photo viewer" onClose={onClose}>
+    <dialog ref={dialog} className="ss-viewer" aria-label="Photo viewer" onCancel={(e) => { e.preventDefault(); close(); }} onClose={() => { if (!dialog.current?.open) onClose(); }}>
       <button type="button" className="ss-viewer-btn ss-viewer-close" aria-label="Close" onClick={close}>✕</button>
       <ul ref={row} className="ss-viewer-row" tabIndex={-1} onScroll={onScroll}>
         {images.map((img, i) => (

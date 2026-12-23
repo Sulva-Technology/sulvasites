@@ -74,6 +74,25 @@ test("the swipe row opens full screen too, and closes with its button or a tap b
   await expect(viewer).toHaveCount(0);
 });
 
+for (const how of ["its button", "Escape"]) {
+  test(`a photo opened the instant the viewer closes with ${how} stays open`, async ({ page }) => {
+    await open(page, "t3", "carousel");
+    const second = page.getByRole("button", { name: "Open Shoot 2" });
+    await second.click();
+    const viewer = page.getByRole("dialog", { name: "Photo viewer" });
+    await expect(viewer.getByText("2 of 6")).toBeVisible();
+    // The browser reports a dialog closed a moment after it closes; open the next photo inside that moment.
+    await page.evaluate((button) => {
+      const dialog = document.querySelector("dialog.ss-viewer");
+      if (button) dialog.querySelector("[aria-label=Close]").click();
+      else if (dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) dialog.close();
+      document.querySelector('[aria-label="Open Shoot 3"]').click();
+    }, how === "its button");
+    await page.waitForTimeout(300);
+    await expect(viewer.getByText("3 of 6")).toBeVisible();
+  });
+}
+
 test("arrow keys still work after the last photo", async ({ page }) => {
   await open(page, "t3");
   const fifth = page.getByRole("button", { name: "Open Shoot 5" });
