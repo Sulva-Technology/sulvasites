@@ -692,9 +692,9 @@ button:hover > .t13-roll .t13-roll-row > span { transform: translateY(-100%); }
 .t13-gallery { list-style: none; margin: 0; padding: 0; columns: 3; column-gap: 14px; }
 .t13-shot { break-inside: avoid; margin-bottom: 14px; }
 .t13-shot figure { margin: 0; }
-.t13-shot a { display: block; border-radius: 16px; overflow: hidden; background: var(--t13-card); }
+.t13-shot figure > div { display: block; border-radius: 16px; overflow: hidden; background: var(--t13-card); }
 .t13-shot :is(img, video) { display: block; width: 100%; height: auto; filter: saturate(.92) contrast(1.04); transition: transform .9s var(--t13-ease); }
-.t13-shot a:hover img { transform: scale(1.03); }
+.t13-shot figure > div:hover img { transform: scale(1.03); }
 .t13-shot figcaption { padding: 8px 2px 0; font-size: 11px; line-height: 1.4; color: var(--t13-muted); }
 .t13-shot-empty figure { display: grid; place-items: center; aspect-ratio: 3 / 4; border-radius: 16px; color: var(--t13-muted); border: 1px dashed var(--t13-line-strong); }
 

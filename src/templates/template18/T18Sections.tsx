@@ -11,7 +11,6 @@ import type { TemplateProps } from "@/templates/registry";
 import { initials, pad2, useSectionEditor } from "@/templates/shared/edit";
 import { InboxHoneypot, InboxStatus, useInboxForm } from "@/templates/shared/inbox";
 import { buildEmailLink, buildTelLink, buildWhatsAppLink } from "@/templates/shared/links";
-import { isVideoUrl } from "@/lib/media";
 import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { ownImage } from "@/templates/shared/photos";
 
@@ -91,9 +90,7 @@ function GalleryBlock({ section, sectionIndex }: Props<GallerySection>) {
           <ul className="t18-gallery">
             {images.map((img, idx) => (
               <li key={idx}>
-                {isVideoUrl(img.url) ? <GalleryMedia img={img} /> : (
-                  <a href={img.url} target="_blank" rel="noreferrer"><GalleryMedia img={img} alt={img.alt || "Photo"} /></a>
-                )}
+                <GalleryMedia img={img} alt={img.alt || "Photo"} />
               </li>
             ))}
           </ul>

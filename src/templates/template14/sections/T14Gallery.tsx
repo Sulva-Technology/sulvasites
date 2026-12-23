@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
 import { isVideoUrl } from "@/lib/media";
 import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
-import T14Lightbox from "../components/T14Lightbox";
+import PhotoViewer from "@/templates/shared/PhotoViewer";
 
 /**
  * "Gallery" as a journal: one big photo on the left, the next four as a list on the right and any
@@ -15,22 +15,15 @@ import T14Lightbox from "../components/T14Lightbox";
  */
 export default function T14Gallery({ section, sectionIndex }: { section: GallerySection; sectionIndex?: number }) {
   const { enabled, set } = useSectionEditor(section, sectionIndex);
-  const [box, setBox] = useState<{ at: number; root: HTMLElement } | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
+  const [box, setBox] = useState<number | null>(null);
   const title = section.title || (enabled ? "" : "Gallery");
   const real = (section.images ?? []).filter((img) => img.url);
   if (!enabled && real.length === 0) return null;
 
   const open = (i: number, el: HTMLElement) => {
-    const root = el.closest<HTMLElement>(".template14");
-    if (!root) return;
-    openerRef.current = el;
-    setBox({ at: i, root });
-  };
-  const close = () => {
-    setBox(null);
-    // Safari does not focus a clicked button, so hand focus back explicitly once the viewer is gone.
-    requestAnimationFrame(() => openerRef.current?.focus());
+    // Safari does not focus a tapped button; the viewer hands focus back to it.
+    el.focus({ preventScroll: true });
+    setBox(i);
   };
   const label = (i: number) =>
     isVideoUrl(real[i]?.url) ? `▶ ${real[i].alt?.trim() || "Video"}` : real[i]?.alt?.trim() || `Photo ${i + 1}`;
@@ -102,7 +95,7 @@ export default function T14Gallery({ section, sectionIndex }: { section: Gallery
           </GalleryLayout>
         )}
       </div>
-      {box ? <T14Lightbox images={real} startAt={box.at} portalTo={box.root} onClose={close} /> : null}
+      {box !== null ? <PhotoViewer images={real} startAt={box} onClose={() => setBox(null)} /> : null}
     </section>
   );
 }

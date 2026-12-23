@@ -5,7 +5,7 @@ import { useRef } from "react";
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
-import { GalleryMedia } from "@/templates/shared/gallery";
+import { GalleryMedia, GalleryViewer } from "@/templates/shared/gallery";
 import { IconArrow, IconArrowLeft } from "../icons";
 
 /**
@@ -34,54 +34,56 @@ export default function T11Gallery({ section, sectionIndex }: { section: Gallery
   };
 
   return (
-    <section className="t11-section t11-gallery-section">
-      <div className="t11-container">
-        <header className="t11-head t11-head-split t11-reveal">
-          <div>
-            <span className="t11-kicker">Gallery</span>
-            <EditableText as="h2" className="t11-h2" value={title} placeholder="Past events" onCommit={(next) => set({ title: next })} />
-          </div>
-          {images.length > 1 ? (
-            <div className="t11-strip-nav">
-              <button type="button" className="t11-icon-btn" aria-controls={id} aria-label="Scroll photos left" onClick={() => scroll(-1)}>
-                <IconArrowLeft />
-              </button>
-              <button type="button" className="t11-icon-btn" aria-controls={id} aria-label="Scroll photos right" onClick={() => scroll(1)}>
-                <IconArrow />
-              </button>
+    <GalleryViewer images={section.images}>
+      <section className="t11-section t11-gallery-section">
+        <div className="t11-container">
+          <header className="t11-head t11-head-split t11-reveal">
+            <div>
+              <span className="t11-kicker">Gallery</span>
+              <EditableText as="h2" className="t11-h2" value={title} placeholder="Past events" onCommit={(next) => set({ title: next })} />
             </div>
-          ) : null}
-        </header>
-      </div>
+            {images.length > 1 ? (
+              <div className="t11-strip-nav">
+                <button type="button" className="t11-icon-btn" aria-controls={id} aria-label="Scroll photos left" onClick={() => scroll(-1)}>
+                  <IconArrowLeft />
+                </button>
+                <button type="button" className="t11-icon-btn" aria-controls={id} aria-label="Scroll photos right" onClick={() => scroll(1)}>
+                  <IconArrow />
+                </button>
+              </div>
+            ) : null}
+          </header>
+        </div>
 
-      <div
-        ref={stripRef}
-        id={id}
-        className="t11-strip t11-reveal"
-        role="region"
-        aria-label={`${title || "Gallery"} — photo strip, scroll sideways`}
-        tabIndex={0}
-      >
-        <ul className="t11-strip-list" data-count={images.length}>
-          {images.map((img, idx) =>
-            img.url ? (
-              <li key={idx} className="t11-shot">
-                <figure>
-                  {/* The description is shown (and read) once, as the figcaption below. */}
-                  <GalleryMedia img={img} alt="" />
-                  {img.alt ? <figcaption>{img.alt}</figcaption> : null}
-                </figure>
-              </li>
-            ) : (
-              <li key={idx} className="t11-shot t11-shot-empty">
-                <figure>
-                  <span>Photo {idx + 1}</span>
-                </figure>
-              </li>
-            ),
-          )}
-        </ul>
-      </div>
-    </section>
+        <div
+          ref={stripRef}
+          id={id}
+          className="t11-strip t11-reveal"
+          role="region"
+          aria-label={`${title || "Gallery"} — photo strip, scroll sideways`}
+          tabIndex={0}
+        >
+          <ul className="t11-strip-list" data-count={images.length}>
+            {images.map((img, idx) =>
+              img.url ? (
+                <li key={idx} className="t11-shot">
+                  <figure>
+                    {/* The description is shown (and read) once, as the figcaption below. */}
+                    <GalleryMedia img={img} alt="" />
+                    {img.alt ? <figcaption>{img.alt}</figcaption> : null}
+                  </figure>
+                </li>
+              ) : (
+                <li key={idx} className="t11-shot t11-shot-empty">
+                  <figure>
+                    <span>Photo {idx + 1}</span>
+                  </figure>
+                </li>
+              ),
+            )}
+          </ul>
+        </div>
+      </section>
+    </GalleryViewer>
   );
 }

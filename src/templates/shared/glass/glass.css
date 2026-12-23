@@ -294,16 +294,6 @@ select.gx-input option { background: var(--d-surface); color: var(--d-ink); }
 .gx-wall button:hover :is(img, video) { transform: scale(1.04); }
 .gx-wall-cap { position: absolute; left: 10px; bottom: 10px; max-width: calc(100% - 20px); padding: 8px 16px; border-radius: var(--pill); font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .gx-wall-empty { aspect-ratio: 1; display: grid; place-items: center; }
-.gx-lb { position: fixed; inset: 0; z-index: 300; display: grid; place-items: center; padding: 16px; background: rgb(0 0 0 / 0.86); animation: gx-fade 0.25s; }
-.gx-lb-box { position: relative; width: min(1100px, 100%); display: grid; justify-items: center; gap: 12px; outline: none; }
-.gx-lb-img { max-height: calc(100svh - 120px); object-fit: contain; border-radius: var(--r-in); }
-.gx-lb-cap { color: #fff; font-size: 15px; text-align: center; }
-.gx-lb-close, .gx-lb-nav { position: absolute; z-index: 2; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #fff; color: #111; }
-.gx-lb-close { top: 8px; right: 8px; }
-.gx-lb-nav { top: calc(50% - 23px); }
-.gx-lb-prev { left: 8px; }
-.gx-lb-prev svg { transform: scaleX(-1); }
-.gx-lb-next { right: 8px; }
 
 .gx-team { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(46%, 250px), 1fr)); gap: 18px; }
 .gx-person { padding: 10px; }

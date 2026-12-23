@@ -1,34 +1,25 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
 import EditableText from "@/components/inline-editor/EditableText";
 import { isVideoUrl } from "@/lib/media";
 import type { GallerySection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
 import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
-import { useGlass } from "../ctx";
-import Lightbox from "../parts/Lightbox";
+import PhotoViewer from "@/templates/shared/PhotoViewer";
 
 /** Photos and videos as an even wall; tapping one opens it full screen. Hidden for visitors when empty. */
 export default function Gallery({ section, sectionIndex }: { section: GallerySection; sectionIndex?: number }) {
-  const { design } = useGlass();
   const { enabled, set } = useSectionEditor(section, sectionIndex);
-  const [box, setBox] = useState<{ at: number; root: HTMLElement } | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
+  const [box, setBox] = useState<number | null>(null);
   const real = (section.images ?? []).filter((img) => img.url);
   if (!enabled && real.length === 0) return null;
 
   const open = (at: number, el: HTMLElement) => {
-    const root = el.closest<HTMLElement>(`.${design.className}`);
-    if (!root) return;
-    openerRef.current = el;
-    setBox({ at, root });
-  };
-  const close = () => {
-    setBox(null);
-    // Safari does not focus a clicked button, so focus is handed back once the viewer is gone.
-    requestAnimationFrame(() => openerRef.current?.focus());
+    // Safari does not focus a tapped button; the viewer hands focus back to it.
+    el.focus({ preventScroll: true });
+    setBox(at);
   };
   const label = (i: number) => real[i]?.alt?.trim() || (isVideoUrl(real[i]?.url) ? "Video" : `Photo ${i + 1}`);
 
@@ -57,7 +48,7 @@ export default function Gallery({ section, sectionIndex }: { section: GallerySec
           </GalleryLayout>
         )}
       </div>
-      {box ? <Lightbox images={real} startAt={box.at} portalTo={box.root} onClose={close} /> : null}
+      {box !== null ? <PhotoViewer images={real} startAt={box} onClose={() => setBox(null)} /> : null}
     </section>
   );
 }
