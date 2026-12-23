@@ -15,6 +15,7 @@ import {
 } from "@/lib/marketing/pricing";
 import type { SignupAnswers } from "@/lib/signup/fallbackSite";
 import { MAX_DETAILS_CHARS } from "@/lib/signup/ownerDetails";
+import { MAX_PRICE_LIST_CHARS } from "@/lib/signup/priceList";
 import { suggestTemplates } from "@/lib/signup/suggest";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { businessFitsTemplate } from "@/lib/templateFit";
@@ -29,6 +30,8 @@ type Saved = {
   interval: Interval;
   /** What the owner pasted from their own AI. */
   detailsText: string;
+  /** What they sell and for how much, as typed. */
+  priceList: string;
   /** Colours read from the logo (or tweaked). */
   color: ColorChoice | null;
 };
@@ -72,7 +75,7 @@ function fromParams(params: Params): Partial<Saved> {
 }
 
 function blankState(params: Params): Saved {
-  return { step: 1, answers: { ...BLANK_ANSWERS }, templateKey: "", tier: "business", interval: "monthly", detailsText: "", color: null, ...fromParams(params) };
+  return { step: 1, answers: { ...BLANK_ANSWERS }, templateKey: "", tier: "business", interval: "monthly", detailsText: "", priceList: "", color: null, ...fromParams(params) };
 }
 
 /** Read stored progress, validating the shape. A saved build step comes back as the plan step (never auto-rebuild). */
@@ -99,6 +102,7 @@ function load(): Saved | null {
       tier: isOfferedTier(v.tier) ? v.tier : "business",
       interval: isInterval(v.interval) ? v.interval : "monthly",
       detailsText: str(v.detailsText).slice(0, MAX_DETAILS_CHARS),
+      priceList: str(v.priceList).slice(0, MAX_PRICE_LIST_CHARS),
       color: c && HEX.test(str(c.accent)) && HEX.test(str(c.accent2)) ? { accent: c.accent!, accent2: c.accent2!, source: c.source === "custom" ? "custom" : "logo" } : null,
     };
   } catch {
@@ -197,9 +201,11 @@ export default function SignupWizard() {
             answers={s.answers}
             templateKey={s.templateKey}
             detailsText={s.detailsText}
+            priceList={s.priceList}
             color={s.color}
             logo={logo}
             onDetails={(detailsText) => set({ detailsText })}
+            onPriceList={(priceList) => set({ priceList })}
             onColor={(color) => set({ color })}
             onLogo={setLogo}
             onBack={() => go(2)}
@@ -504,7 +510,7 @@ function BuildStep({ s, logo, onDone, onError }: { s: Saved; logo: LogoPick | nu
           method: "POST",
           headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}),
             ...(buildKey.current ? { "idempotency-key": buildKey.current } : {}) },
-          body: JSON.stringify({ answers: s.answers, templateKey: s.templateKey, tier: s.tier, interval: s.interval, details: s.detailsText, color: s.color }),
+          body: JSON.stringify({ answers: s.answers, templateKey: s.templateKey, tier: s.tier, interval: s.interval, details: s.detailsText, priceList: s.priceList, color: s.color }),
         });
         const body = (await res.json().catch(() => ({}))) as { siteId?: string; error?: string; warnings?: string[]; usedAi?: boolean; reused?: boolean };
         if (!mounted.current) return;

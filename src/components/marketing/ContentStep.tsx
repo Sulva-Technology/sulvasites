@@ -6,8 +6,11 @@ import { SITE_IMAGE_TYPES } from "@/lib/assets";
 import { choiceFromLogo, type ColorChoice } from "@/lib/ai/setupPalette";
 import { MAX_SETUP_FILE_BYTES } from "@/lib/ai/setupPhotos";
 import { extractLogoColors } from "@/lib/logoColors";
+import { formatKobo } from "@/lib/businessData/price";
 import type { SignupAnswers } from "@/lib/signup/fallbackSite";
+import { MAX_PRICE_LIST_CHARS, parsePriceList, readPrice } from "@/lib/signup/priceList";
 import { MAX_DETAILS_CHARS, buildDetailsPrompt, detailsSummary, parseDetails } from "@/lib/signup/ownerDetails";
+import { templateSupportsShop } from "@/templates/meta";
 
 export type LogoPick = { file: File; previewUrl: string };
 
@@ -21,9 +24,11 @@ type Props = {
   answers: SignupAnswers;
   templateKey: string;
   detailsText: string;
+  priceList: string;
   color: ColorChoice | null;
   logo: LogoPick | null;
   onDetails: (text: string) => void;
+  onPriceList: (text: string) => void;
   onColor: (c: ColorChoice | null) => void;
   onLogo: (l: LogoPick | null) => void;
   onBack: () => void;
@@ -36,7 +41,7 @@ export default function ContentStep(p: Props) {
     [p.answers.businessName, p.answers.whatTheyDo, p.answers.city, p.templateKey],
   );
   const parsed = useMemo(() => parseDetails(p.detailsText), [p.detailsText]);
-  const hasAnything = !!p.logo || parsed.kind !== "empty";
+  const hasAnything = !!p.logo || parsed.kind !== "empty" || !!p.priceList.trim();
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); p.onNext(); }}>
@@ -50,7 +55,23 @@ export default function ContentStep(p: Props) {
       </section>
 
       <section className="mt-8">
-        <h2 className="text-sm font-semibold">2. Let your AI fill in your details</h2>
+        <h2 className="text-sm font-semibold"><label htmlFor="sv-prices">2. What do you sell, and for how much?</label></h2>
+        <p id="sv-prices-hint" className="text-xs text-koi-ink/60">Put each one on its own line, with the price in naira. We&apos;ll add them to your site, so you don&apos;t have to type them again.</p>
+        <textarea
+          id="sv-prices"
+          aria-describedby="sv-prices-hint"
+          rows={5}
+          maxLength={MAX_PRICE_LIST_CHARS}
+          value={p.priceList}
+          onChange={(e) => p.onPriceList(e.target.value)}
+          placeholder={templateSupportsShop(p.templateKey) ? "Party jollof 2,500\nChicken and chips 4k\nZobo ₦800" : "Knotless braids 25k\nWig install ₦15,000\nPedicure 5,000"}
+          className="mt-2 w-full rounded-2xl bg-white px-4 py-3 text-base ring-1 ring-koi-ink/10 focus:outline-none focus:ring-2 focus:ring-koi-deep"
+        />
+        <PriceListPreview text={p.priceList} />
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-sm font-semibold">3. Let your AI fill in the rest</h2>
         <ol className="mt-2 grid gap-1 text-xs text-koi-ink/70">
           <li><span className="font-medium text-koi-deep">a.</span> Copy the prompt below.</li>
           <li>
@@ -84,6 +105,28 @@ export default function ContentStep(p: Props) {
         <button type="submit" className="rounded-full bg-koi-deep px-6 py-3 font-medium text-white">{hasAnything ? "Next" : "Skip for now"}</button>
       </div>
     </form>
+  );
+}
+
+/** What we understood, so a misread price is caught here and not on the live site. */
+function PriceListPreview({ text }: { text: string }) {
+  const { items } = useMemo(() => parsePriceList(text), [text]);
+  if (!items.length) return null;
+  return (
+    <div className="mt-2 rounded-2xl bg-koi-deep/5 px-4 py-3 text-sm">
+      <p className="text-xs font-medium text-koi-deep">Here is what we understood:</p>
+      <ul className="mt-1 divide-y divide-koi-ink/5">
+        {items.map((it) => {
+          const price = readPrice(it.price);
+          return (
+            <li key={it.name} className="flex justify-between gap-4 py-1.5">
+              <span className="min-w-0 break-words">{it.name}</span>
+              <span className={`shrink-0 ${price ? "font-medium" : "text-koi-ink/60"}`}>{price ? `${price.from ? "from " : ""}${formatKobo(price.kobo)}${price.from ? "" : ` ${price.note}`}` : "no price"}</span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
