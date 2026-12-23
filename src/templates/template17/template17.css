@@ -966,7 +966,7 @@
   break-inside: avoid;
   margin-bottom: clamp(14px, 2vw, 24px);
 }
-.t17-plate img {
+.t17-plate :is(img, video) {
   width: 100%;
   border-radius: 3px;
 }

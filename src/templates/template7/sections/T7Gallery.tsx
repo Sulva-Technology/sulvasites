@@ -3,6 +3,7 @@
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
 import { pad2, useSectionEditor } from "@/templates/shared/edit";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { Ornament } from "../icons";
 
 /** Staggered masonry with numbered captions. Hidden for visitors when empty; placeholders while editing. */
@@ -32,26 +33,27 @@ export default function T7Gallery({ section, sectionIndex }: { section: GalleryS
           </span>
         </header>
 
-        <div className="t7-masonry" data-count={Math.min(images.length, 4)}>
-          {images.map((img, idx) =>
-            img.url ? (
-              <figure key={idx} className="t7-shot t7-reveal">
-                <div className="t7-shot-frame">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img.url} alt={img.alt || ""} loading="lazy" />
-                </div>
-                <figcaption>
-                  <b>{pad2(idx + 1)}</b>
-                  {img.alt ? <span>{img.alt}</span> : null}
-                </figcaption>
-              </figure>
-            ) : (
-              <figure key={idx} className="t7-shot t7-shot-empty">
-                <div className="t7-shot-frame">Photo {idx + 1}</div>
-              </figure>
-            ),
-          )}
-        </div>
+        <GalleryLayout section={section}>
+          <div className="t7-masonry" data-count={Math.min(images.length, 4)}>
+            {images.map((img, idx) =>
+              img.url ? (
+                <figure key={idx} className="t7-shot t7-reveal">
+                  <div className="t7-shot-frame">
+                    <GalleryMedia img={img} />
+                  </div>
+                  <figcaption>
+                    <b>{pad2(idx + 1)}</b>
+                    {img.alt ? <span>{img.alt}</span> : null}
+                  </figcaption>
+                </figure>
+              ) : (
+                <figure key={idx} className="t7-shot t7-shot-empty">
+                  <div className="t7-shot-frame">Photo {idx + 1}</div>
+                </figure>
+              ),
+            )}
+          </div>
+        </GalleryLayout>
       </div>
     </section>
   );

@@ -1156,7 +1156,7 @@
   grid-column: span 2;
 }
 
-.t6-bento img {
+.t6-bento :is(img, video) {
   width: 100%;
   height: 100%;
   object-fit: cover;

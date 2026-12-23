@@ -2,6 +2,7 @@
 
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
+import { GalleryMedia } from "@/templates/shared/gallery";
 import { useSectionEditor } from "@/templates/shared/edit";
 
 /** Horizontal scroll of product screenshots. Hidden for visitors when empty. */
@@ -27,8 +28,7 @@ export default function T4Gallery({ section, sectionIndex }: { section: GalleryS
           {images.map((img, idx) =>
             img.url ? (
               <figure key={idx} className="t4-shot">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.url} alt={img.alt || ""} loading="lazy" />
+                <GalleryMedia img={img} />
                 {img.alt ? <figcaption>{img.alt}</figcaption> : null}
               </figure>
             ) : (

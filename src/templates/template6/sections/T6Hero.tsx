@@ -9,6 +9,7 @@ import { buildEmailLink, buildTelLink } from "@/templates/shared/links";
 import { propertiesHref, useT6 } from "../ctx";
 import { IconArrow } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { bookingHref } from "@/lib/booking/links";
 import { heroPhotos } from "@/templates/shared/photos";
 
 const MODES = ["Buy", "Rent", "Sell"] as const;
@@ -216,7 +217,7 @@ export default function T6Hero({
               {lead}
               <span className="t6-plate-actions">
                 {cta}
-                <a className="t6-textlink" href={`${baseUrl}/contact`}>
+                <a className="t6-textlink" href={bookingHref(baseUrl, ctx.navPages) ?? `${baseUrl}/contact`}>
                   Book a private viewing
                 </a>
               </span>

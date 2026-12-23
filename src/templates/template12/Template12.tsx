@@ -15,6 +15,7 @@ import T12Footer from "./components/T12Footer";
 import T12Header from "./components/T12Header";
 import { collectCredentials, collectHours, collectServices, T12Provider } from "./ctx";
 import T12Sections from "./sections/T12Sections";
+import { photosOnly } from "@/lib/media";
 import "./template12.css";
 
 const FONTS =
@@ -26,7 +27,7 @@ function galleryPhotos(pages: Array<PageData | undefined>) {
   for (const page of pages) {
     for (const s of page?.sections ?? []) {
       if (s?.type !== "gallery") continue;
-      for (const img of s.images ?? []) {
+      for (const img of photosOnly(s.images)) {
         const url = img.url?.trim();
         if (url && !seen.has(url)) {
           seen.add(url);

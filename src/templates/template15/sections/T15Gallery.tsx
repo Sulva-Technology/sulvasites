@@ -3,7 +3,8 @@
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
-import { isVideoUrl } from "../ctx";
+import { GalleryLayout } from "@/templates/shared/gallery";
+import { isVideoUrl } from "@/lib/media";
 
 type Item = { url: string; alt: string };
 
@@ -50,35 +51,37 @@ export default function T15Gallery({ section, sectionIndex }: { section: Gallery
           <EditableText as="h2" className="t15-h2" value={title} placeholder="Behind the machines" onCommit={(next) => set({ title: next })} />
         </header>
 
-        {editorial && feature ? (
-          <div className="t15-stories">
-            <figure className="t15-story-feature t15-reveal">
-              <span className="t15-story-photo">{feature.url ? <Media img={feature} /> : empty(0)}</span>
-              {feature.alt ? <figcaption className="t15-story-title">{feature.alt}</figcaption> : null}
-            </figure>
-            <ul className="t15-story-list">
-              {side.map((img, i) => (
-                <li key={i} className="t15-story t15-reveal">
-                  <span className="t15-story-thumb">{img.url ? <Media img={img} /> : empty(i + 1)}</span>
-                  {img.alt ? <span className="t15-story-caption">{img.alt}</span> : null}
+        <GalleryLayout section={section}>
+          {editorial && feature ? (
+            <div className="t15-stories">
+              <figure className="t15-story-feature t15-reveal">
+                <span className="t15-story-photo">{feature.url ? <Media img={feature} /> : empty(0)}</span>
+                {feature.alt ? <figcaption className="t15-story-title">{feature.alt}</figcaption> : null}
+              </figure>
+              <ul className="t15-story-list">
+                {side.map((img, i) => (
+                  <li key={i} className="t15-story t15-reveal">
+                    <span className="t15-story-thumb">{img.url ? <Media img={img} /> : empty(i + 1)}</span>
+                    {img.alt ? <span className="t15-story-caption">{img.alt}</span> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {grid.length ? (
+            <ul className="t15-gallery" data-count={grid.length}>
+              {grid.map((img, i) => (
+                <li key={i} className="t15-shot t15-reveal">
+                  <figure>
+                    {img.url ? <Media img={img} /> : empty(i + (editorial ? 4 : 0))}
+                    {img.alt ? <figcaption>{img.alt}</figcaption> : null}
+                  </figure>
                 </li>
               ))}
             </ul>
-          </div>
-        ) : null}
-
-        {grid.length ? (
-          <ul className="t15-gallery" data-count={grid.length}>
-            {grid.map((img, i) => (
-              <li key={i} className="t15-shot t15-reveal">
-                <figure>
-                  {img.url ? <Media img={img} /> : empty(i + (editorial ? 4 : 0))}
-                  {img.alt ? <figcaption>{img.alt}</figcaption> : null}
-                </figure>
-              </li>
-            ))}
-          </ul>
-        ) : null}
+          ) : null}
+        </GalleryLayout>
       </div>
     </section>
   );

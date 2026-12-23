@@ -1290,7 +1290,7 @@ a.t7-strip-item:hover span {
   background: var(--t7-surface);
 }
 
-.t7-shot-frame img {
+.t7-shot-frame :is(img, video) {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 5;
@@ -1298,20 +1298,20 @@ a.t7-strip-item:hover span {
   transition: transform 0.9s var(--t7-ease);
 }
 
-.t7-shot:nth-child(6n + 2) img,
-.t7-shot:nth-child(6n + 6) img {
+.t7-shot:nth-child(6n + 2) :is(img, video),
+.t7-shot:nth-child(6n + 6) :is(img, video) {
   aspect-ratio: 1 / 1;
 }
 
-.t7-shot:nth-child(6n + 3) img {
+.t7-shot:nth-child(6n + 3) :is(img, video) {
   aspect-ratio: 3 / 4;
 }
 
-.t7-shot:nth-child(6n + 4) img {
+.t7-shot:nth-child(6n + 4) :is(img, video) {
   aspect-ratio: 4 / 3;
 }
 
-.t7-masonry[data-count="1"] .t7-shot img {
+.t7-masonry[data-count="1"] .t7-shot :is(img, video) {
   aspect-ratio: 16 / 10;
 }
 

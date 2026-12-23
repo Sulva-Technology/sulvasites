@@ -5,6 +5,8 @@ import { useRef, useState } from "react";
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
+import { isVideoUrl } from "@/lib/media";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import T14Lightbox from "../components/T14Lightbox";
 
 /**
@@ -30,7 +32,8 @@ export default function T14Gallery({ section, sectionIndex }: { section: Gallery
     // Safari does not focus a clicked button, so hand focus back explicitly once the viewer is gone.
     requestAnimationFrame(() => openerRef.current?.focus());
   };
-  const label = (i: number) => real[i]?.alt?.trim() || `Photo ${i + 1}`;
+  const label = (i: number) =>
+    isVideoUrl(real[i]?.url) ? `▶ ${real[i].alt?.trim() || "Video"}` : real[i]?.alt?.trim() || `Photo ${i + 1}`;
   const chipTitle = section.title?.trim() || "Gallery";
 
   return (
@@ -52,7 +55,7 @@ export default function T14Gallery({ section, sectionIndex }: { section: Gallery
             ))}
           </ul>
         ) : (
-          <>
+          <GalleryLayout section={section}>
             <div className="t14-jr-grid" data-solo={real.length === 1}>
               <button
                 type="button"
@@ -60,8 +63,7 @@ export default function T14Gallery({ section, sectionIndex }: { section: Gallery
                 onClick={(e) => open(0, e.currentTarget)}
                 aria-label={`Open photo 1: ${label(0)}`}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={real[0].url} alt="" loading="lazy" />
+                <GalleryMedia img={real[0]} alt="" still />
                 <span className="t14-chip t14-jr-cap">{label(0)}</span>
                 <span className="t14-chip t14-jr-count">{real.length} photos</span>
               </button>
@@ -73,8 +75,7 @@ export default function T14Gallery({ section, sectionIndex }: { section: Gallery
                     return (
                       <li key={i}>
                         <button type="button" className="t14-jr-row" onClick={(e) => open(i, e.currentTarget)}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={img.url} alt="" loading="lazy" />
+                          <GalleryMedia img={img} alt="" still />
                           <span className="t14-jr-meta">
                             <span className="t14-chip t14-jr-tag">{chipTitle}</span>
                             <span className="t14-jr-alt">{label(i)}</span>
@@ -92,14 +93,13 @@ export default function T14Gallery({ section, sectionIndex }: { section: Gallery
                 {real.slice(5).map((img, k) => (
                   <li key={k}>
                     <button type="button" onClick={(e) => open(k + 5, e.currentTarget)} aria-label={`Open photo ${k + 6}: ${label(k + 5)}`}>
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={img.url} alt="" loading="lazy" />
+                      <GalleryMedia img={img} alt="" still />
                     </button>
                   </li>
                 ))}
               </ul>
             ) : null}
-          </>
+          </GalleryLayout>
         )}
       </div>
       {box ? <T14Lightbox images={real} startAt={box.at} portalTo={box.root} onClose={close} /> : null}

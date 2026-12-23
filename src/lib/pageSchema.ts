@@ -66,7 +66,10 @@ export type UseCasesSection = Shareable & {
 export type GallerySection = Shareable & {
   type: "gallery";
   title: string;
+  /** Photos, and videos (see lib/media.ts). */
   images: Array<{ url: string; alt: string }>;
+  /** One row to swipe; absent means the design's own arrangement. */
+  layout?: "carousel";
 };
 
 export type TestimonialsSection = Shareable & {

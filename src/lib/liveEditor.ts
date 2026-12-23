@@ -6,6 +6,7 @@ import type { SectionTarget } from "./businessData/kinds.ts";
 import type { BusinessItemRow } from "./businessData/types.ts";
 import type { PageData, Section, SectionImage } from "./pageSchema.ts";
 import { carryChanges, fillFromSite, sameData } from "./sharedContent.ts";
+import { isVideoUrl } from "./media.ts";
 import { hasItemPictures, hasSectionPicture, type SectionPlace } from "../templates/shared/photos.ts";
 
 type Rec = Record<string, unknown>;
@@ -202,7 +203,7 @@ export function pictureTarget(
 
   const own = (s as { image?: SectionImage }).image?.url?.trim();
   // A home banner without a picture of its own opens with the first gallery photo on the page, else on the site.
-  const lead = [ctx.shown, ...ctx.pages.map((p) => p.data)].flatMap((p) => p.sections).filter((x) => x?.type === "gallery").flatMap(listOf).find((i) => i.url)?.url;
+  const lead = [ctx.shown, ...ctx.pages.map((p) => p.data)].flatMap((p) => p.sections).filter((x) => x?.type === "gallery").flatMap(listOf).find((i) => i.url && !isVideoUrl(String(i.url)))?.url;
   if (own && own === url && tap.item === undefined) return { kind: "section", section, label: s.type === "hero" ? "Main picture" : "Picture" };
 
   const list = listOf(s);

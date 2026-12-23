@@ -8,6 +8,7 @@ import T7Hours from "../components/T7Hours";
 import { cityOf, directionsHref, menuHref, reserveHref, shopHref, useT7 } from "../ctx";
 import { IconArrow, IconClock, IconMail, IconPhone, IconPin, Ornament } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { bookingHref } from "@/lib/booking/links";
 import { heroPhotos } from "@/templates/shared/photos";
 
 function Photo({ src, alt, fallback, eager }: { src?: string; alt?: string; fallback: string; eager?: boolean }) {
@@ -58,7 +59,7 @@ export default function T7Hero({
       <EditableText as="p" className="t7-lead" value={subtext} placeholder="Hero subtext" multiline onCommit={(next) => set({ subtext: next })} />
     ) : null;
   const cta = (cls = "t7-btn") => (
-    <a className={cls} href={section.ctaHref || reserveHref(ctx)}>
+    <a className={cls} href={(section.ctaText && section.ctaHref) || reserveHref(ctx)}>
       <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow size={16} />
     </a>
@@ -153,7 +154,7 @@ export default function T7Hero({
             ) : (
               <p className="t7-muted">Call or send a request below and we&apos;ll let you know when we&apos;re open.</p>
             )}
-            <a className="t7-btn" href="#reserve">
+            <a className="t7-btn" href={bookingHref(ctx.baseUrl, ctx.navPages) ?? "#reserve"}>
               Request a table <IconArrow size={16} />
             </a>
           </aside>

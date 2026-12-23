@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 
 import type { PageData } from "@/lib/pageSchema";
 import type { NavPage, TemplateProps } from "@/templates/registry";
+import { bookingHref } from "@/lib/booking/links";
 import type { ColorMode } from "@/templates/shared/colorMode";
 
 export type T10Ctx = {
@@ -44,9 +45,11 @@ export type Intent = "apply" | "visit" | "question";
  * programme, so the form arrives already filled in.
  */
 export function applyHref(
-  ctx: Pick<T10Ctx, "baseUrl" | "pageHasForm">,
+  ctx: Pick<T10Ctx, "baseUrl" | "pageHasForm" | "navPages">,
   opts: { intent?: Intent; service?: string } = {},
 ) {
+  const book = opts.intent === "visit" ? bookingHref(ctx.baseUrl, ctx.navPages) : null;
+  if (book) return book;
   const params = new URLSearchParams();
   if (opts.intent && opts.intent !== "apply") params.set("intent", opts.intent);
   if (opts.service) params.set("service", opts.service);

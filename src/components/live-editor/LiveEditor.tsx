@@ -23,6 +23,7 @@ import { labelForPageKey } from "@/templates/pagePresets";
 import { getTemplate } from "@/templates/registry";
 import { hasItemPictures, hasSectionPicture, sectionPlace } from "@/templates/shared/photos";
 import Sheet from "./Sheet";
+import { bookingHref, isBookingLabel } from "@/lib/booking/links";
 import { useLiveSite, type EditorPage, type SaveState } from "./useLiveSite";
 
 const SECTION_NAMES: Record<Section["type"], string> = {
@@ -154,6 +155,10 @@ export default function LiveEditor({
 
   function onLink(e: MouseEvent, link: HTMLAnchorElement) {
     const href = link.getAttribute("href") ?? "";
+    if (isBookingLabel(link.textContent) && link.target !== "_blank" && !/^[a-z]+:/i.test(href) && bookingHref("", navPages)) {
+      e.preventDefault();
+      return say("This button opens your Book page on your live website.");
+    }
     if (href.startsWith("#")) return;
     e.preventDefault();
     const [path = ""] = href.split(/[?#]/);
@@ -397,7 +402,7 @@ export default function LiveEditor({
               <LogoField siteId={siteId} url={panel.url} onSaved={(path) => { live.setLogoPath(path); setPanel(null); say("New logo is on your website."); }} />
             ) : (
               <>
-                <ImageField label="Picture" value={panel.url} onChange={(url) => setPicture(url || null, "")} onPick={(url, alt) => setPicture(url, alt)} />
+                <ImageField label={panel.target.kind === "gallery" ? "Photo or video" : "Picture"} video={panel.target.kind === "gallery"} value={panel.url} onChange={(url) => setPicture(url || null, "")} onPick={(url, alt) => setPicture(url, alt)} />
                 <p className="mt-3 text-sm text-koi-ink/65">{pictureNote(panel.target)}</p>
               </>
             )}

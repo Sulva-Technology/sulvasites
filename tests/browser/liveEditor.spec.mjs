@@ -223,3 +223,28 @@ test("a page picked on the dashboard opens first; an unknown one opens home", as
   await open(page, site(), "gone");
   await expect(page.getByLabel("Page", { exact: true })).toHaveValue("home");
 });
+
+test("a gallery takes a video and can be swiped sideways", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, site({ template: "t3" }));
+  await section(page, 2).locator("img").first().click();
+  let sheet = page.getByRole("dialog");
+  await sheet.locator('input[type="file"]').setInputFiles({ name: "old.mov", mimeType: "video/quicktime", buffer: Buffer.from("....ftypqt  ....hvc1....") });
+  await expect(sheet.getByText(/Most Compatible/)).toBeVisible();
+  await sheet.locator('input[type="file"]').setInputFiles({ name: "IMG_1.MOV", mimeType: "video/quicktime", buffer: Buffer.from("....ftypqt  ....avc1....") });
+  await expect(section(page, 2).locator("video")).toHaveAttribute("src", /files\.example\/s1\/videos\/.*img_1\.mp4$/);
+  await sheet.getByRole("button", { name: "Done" }).click();
+
+  await section(page, 2).getByText("Two", { exact: true }).click();
+  await page.getByRole("toolbar").getByRole("button", { name: "Edit", exact: true }).click();
+  sheet = page.getByRole("dialog");
+  await sheet.getByLabel("How it shows").selectOption("carousel");
+  await expect.poll(async () => (await stored(page)).pages_drafts[0]?.data.sections[2].layout).toBe("carousel");
+  await sheet.getByRole("button", { name: "Done" }).click();
+
+  const row = page.getByRole("list", { name: /swipe sideways/ });
+  await expect(row.getByRole("listitem")).toHaveCount(2);
+  expect(await row.evaluate((n) => n.scrollLeft)).toBe(0);
+  await page.getByRole("button", { name: "Next", exact: true }).click();
+  await expect.poll(() => row.evaluate((n) => n.scrollLeft)).toBeGreaterThan(50);
+});

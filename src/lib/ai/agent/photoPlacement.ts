@@ -3,6 +3,7 @@
 // page, so "replace my homepage picture" means the banner's own picture, else that first one.
 // Works from the file's address alone: no model has to be able to see the photo.
 // Pure; relative imports only (Node test runner).
+import { isVideoUrl } from "../../media.ts";
 import type { PageData, Section } from "../../pageSchema.ts";
 
 /** A picture already on the page that the new photo could replace. */
@@ -25,7 +26,7 @@ export function slotsOf(section: Section | undefined): PhotoSlot[] {
   if (section?.type === "gallery") {
     return (section.images ?? [])
       .map((x, index) => ({ index, url: x?.url?.trim() ?? "", label: x?.alt?.trim() || `Picture ${index + 1}` }))
-      .filter((x) => x.url)
+      .filter((x) => x.url && !isVideoUrl(x.url))
       .slice(0, MAX_SLOTS);
   }
   if (section?.type === "team") {

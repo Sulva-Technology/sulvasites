@@ -5,6 +5,7 @@ import { useRef } from "react";
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
+import { GalleryMedia } from "@/templates/shared/gallery";
 import { IconArrow, IconArrowLeft } from "../icons";
 
 /**
@@ -67,8 +68,7 @@ export default function T11Gallery({ section, sectionIndex }: { section: Gallery
               <li key={idx} className="t11-shot">
                 <figure>
                   {/* The description is shown (and read) once, as the figcaption below. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img.url} alt="" loading="lazy" />
+                  <GalleryMedia img={img} alt="" />
                   {img.alt ? <figcaption>{img.alt}</figcaption> : null}
                 </figure>
               </li>

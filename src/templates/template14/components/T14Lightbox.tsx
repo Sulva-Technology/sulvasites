@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { IconChevron, IconClose } from "../icons";
+import { GalleryMedia } from "@/templates/shared/gallery";
 import { useFocusTrap } from "../shop/useFocusTrap";
 
 export type LightboxImage = { url: string; alt: string };
@@ -46,8 +47,7 @@ export default function T14Lightbox({
         <button type="button" className="t14-lb-close" onClick={onClose} aria-label="Close photo viewer">
           <IconClose size={18} />
         </button>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="t14-lb-img" src={img.url} alt={img.alt || `Photo ${i + 1}`} />
+        <GalleryMedia key={img.url} className="t14-lb-img" img={img} alt={img.alt || `Photo ${i + 1}`} />
         <p className="t14-lb-cap" aria-live="polite">
           {img.alt ? `${img.alt} · ` : ""}
           {i + 1} of {n}

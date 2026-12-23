@@ -82,7 +82,7 @@ export default function T5Hero({
     <EditableText as="p" className={cls} value={subtext} placeholder="Hero subtext" multiline onCommit={(next) => set({ subtext: next })} />
   );
   const cta = (cls = "t5-btn") => (
-    <a className={cls} href={section.ctaHref || bookHref(ctx)}>
+    <a className={cls} href={(section.ctaText && section.ctaHref) || bookHref(ctx)}>
       <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
     </a>
   );

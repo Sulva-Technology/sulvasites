@@ -1730,7 +1730,7 @@
   transform: rotate(0) translateY(-4px);
 }
 
-.t11-shot img {
+.t11-shot :is(img, video) {
   display: block;
   width: 100%;
   aspect-ratio: 4 / 5;
@@ -1738,7 +1738,7 @@
   border-radius: 14px;
 }
 
-.t11-shot:nth-child(3n + 2) img {
+.t11-shot:nth-child(3n + 2) :is(img, video) {
   aspect-ratio: 1;
 }
 

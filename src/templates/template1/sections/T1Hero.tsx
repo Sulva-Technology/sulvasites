@@ -7,6 +7,7 @@ import { buildEmailLink, buildTelLink } from "@/templates/shared/links";
 import { useT1 } from "../ctx";
 import { IconArrow, IconCheck } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { bookingHref } from "@/lib/booking/links";
 import { heroPhotos } from "@/templates/shared/photos";
 
 /** Decorative diagonal ribbons, coloured from the theme accent. */
@@ -79,7 +80,7 @@ export default function T1Hero({
   primary?: boolean;
 }) {
   const fit = useFitsIndustry();
-  const { baseUrl, photos: sitePhotos, profile, valueTitles, serviceNames, pageKind, pageLabel } = useT1();
+  const { baseUrl, navPages, photos: sitePhotos, profile, valueTitles, serviceNames, pageKind, pageLabel } = useT1();
   const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { set } = useSectionEditor(section, sectionIndex);
   const headline = section.headline || "Clear advice. Measurable results.";
@@ -98,7 +99,7 @@ export default function T1Hero({
     <EditableText as="span" className="t1-hero-soft" value={subtext} placeholder="Hero subtext" multiline onCommit={(next) => set({ subtext: next })} />
   );
   const cta = (
-    <a className="t1-btn" href={section.ctaHref || `${baseUrl}/contact`}>
+    <a className="t1-btn" href={(section.ctaText ? section.ctaHref : bookingHref(baseUrl, navPages)) || section.ctaHref || `${baseUrl}/contact`}>
       <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
     </a>
   );

@@ -14,6 +14,7 @@ import TemplateFonts from "@/templates/shared/fonts";
 import T3Footer from "./components/T3Footer";
 import T3Header from "./components/T3Header";
 import T3Sections from "./sections/T3Sections";
+import { photosOnly } from "@/lib/media";
 import "./template3.css";
 
 const FONTS =
@@ -64,7 +65,7 @@ export default function Template3({
     for (const page of [pageData, pages.home, pages.about, pages.contact]) {
       for (const s of page?.sections ?? []) {
         if (s?.type === "gallery") {
-          for (const img of s.images ?? []) {
+          for (const img of photosOnly(s.images)) {
             const url = img.url?.trim();
             if (url && !photos.some((p) => p.url === url)) photos.push({ url, alt: img.alt || "" });
           }

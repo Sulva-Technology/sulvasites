@@ -978,7 +978,7 @@
   min-height: 100%;
 }
 
-.t2-sheet-img img {
+.t2-sheet-img :is(img, video) {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1490,6 +1490,10 @@ textarea.t2-input {
   }
   .t2-sheet {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Nothing stands beside the large picture here, so it needs a height of its own. */
+  .t2-sheet figure:nth-child(5n + 1) .t2-sheet-img {
+    aspect-ratio: 4 / 5;
   }
   .t2-footer-grid {
     grid-template-columns: 1fr 1fr;

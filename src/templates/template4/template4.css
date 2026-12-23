@@ -1307,7 +1307,7 @@
   box-shadow: 0 20px 40px -30px color-mix(in srgb, var(--t4-ink) 55%, transparent);
 }
 
-.t4-shot img {
+.t4-shot :is(img, video) {
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;

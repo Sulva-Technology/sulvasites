@@ -4,6 +4,7 @@ import EditableText from "@/components/inline-editor/EditableText";
 import type { ServicesSection } from "@/lib/pageSchema";
 import { pad2, useSectionEditor } from "@/templates/shared/edit";
 import { joinHref, useT9 } from "../ctx";
+import { bookingHref } from "@/lib/booking/links";
 import { IconArrow } from "../icons";
 
 // Placeholder hints shown on empty fields while editing (never saved).
@@ -66,7 +67,7 @@ export default function T9Services({ section, sectionIndex }: { section: Service
                   />
                 ) : null}
               </div>
-              <a className="t9-btn t9-btn-sm t9-class-book" href={joinHref(ctx, it.title)} aria-label={`Book class: ${it.title || "class"}`}>
+              <a className="t9-btn t9-btn-sm t9-class-book" href={bookingHref(ctx.baseUrl, ctx.navPages) ?? joinHref(ctx, it.title)} aria-label={`Book class: ${it.title || "class"}`}>
                 Book class <IconArrow size={16} />
               </a>
             </li>

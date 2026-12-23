@@ -9,6 +9,7 @@ import EditableText from "@/components/inline-editor/EditableText";
 import { useInlineEditor } from "@/components/inline-editor/InlineEditorContext";
 import type { PageKey } from "@/lib/pageSchema";
 import { useT1 } from "../ctx";
+import { bookingHref } from "@/lib/booking/links";
 import { IconArrow, IconMenu } from "../icons";
 
 type NavItem = { id: string; href: string; label: string; active: boolean; coreKey?: PageKey };
@@ -34,6 +35,7 @@ export default function T1Header({
   currentExtraKey?: string | null;
 }) {
   const { baseUrl, navPages, profile } = useT1();
+  const contact = bookingHref(baseUrl, navPages) ?? `${baseUrl}/contact`;
   const editor = useInlineEditor();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -89,7 +91,7 @@ export default function T1Header({
         </nav>
 
         <div className="t1-header-actions">
-          <Link className="t1-btn t1-btn-ink" href={`${baseUrl}/contact`}>
+          <Link className="t1-btn t1-btn-ink" href={contact}>
             Book a consultation
           </Link>
           <button
@@ -112,7 +114,7 @@ export default function T1Header({
               <IconArrow size={16} />
             </Link>
           ))}
-          <Link className="t1-btn" href={`${baseUrl}/contact`} onClick={() => setOpen(false)}>
+          <Link className="t1-btn" href={contact} onClick={() => setOpen(false)}>
             Book a consultation
           </Link>
         </nav>

@@ -69,8 +69,8 @@
 .t18-prose summary { cursor: pointer; font-weight: 600; }
 .t18-gallery { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .t18-gallery li:first-child { grid-column: 1 / -1; }
-.t18-gallery img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; }
-.t18-gallery li:first-child img { aspect-ratio: 21 / 9; }
+.t18-gallery :is(img, video) { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; }
+.t18-gallery li:first-child :is(img, video) { aspect-ratio: 21 / 9; }
 .t18-logos ul { display: flex; flex-wrap: wrap; gap: 28px; align-items: center; color: var(--t18-muted); font-weight: 700; }
 .t18-logos img { max-height: 40px; width: auto; }
 

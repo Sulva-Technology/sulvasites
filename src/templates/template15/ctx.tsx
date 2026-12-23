@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 
 import type { PageData } from "@/lib/pageSchema";
 import type { NavPage, TemplateProps } from "@/templates/registry";
+import { isVideoUrl } from "@/lib/media";
 import type { ColorMode } from "@/templates/shared/colorMode";
 
 export type Media = { url: string; alt: string };
@@ -38,12 +39,6 @@ export function useT15(): T15Ctx {
   const v = useContext(Ctx);
   if (!v) throw new Error("useT15 must be used inside Template15");
   return v;
-}
-
-const VIDEO = /\.(mp4|webm|mov)(\?.*)?$/i;
-
-export function isVideoUrl(url: string | null | undefined): boolean {
-  return !!url && VIDEO.test(url);
 }
 
 /** Gallery media across pages, de-duplicated, split into photos and videos. */

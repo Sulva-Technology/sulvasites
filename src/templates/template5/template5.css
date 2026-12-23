@@ -1239,7 +1239,7 @@
   border-radius: 18px;
 }
 
-.t5-gallery img {
+.t5-gallery :is(img, video) {
   width: 100%;
   height: 100%;
   object-fit: cover;

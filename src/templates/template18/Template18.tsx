@@ -16,6 +16,7 @@ import { sanitizeThemeStyle } from "@/templates/shared/theme";
 
 import T18Section from "./T18Sections";
 import "./template18.css";
+import { photosOnly } from "@/lib/media";
 import { mapSections } from "@/templates/shared/sectionMark";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Manrope:wght@400;500;600;700&display=swap";
@@ -48,7 +49,7 @@ export default function Template18({
     const out: Array<{ url: string; alt: string }> = [];
     for (const page of [pageData, pages.home, pages.about, pages.contact]) {
       for (const s of page?.sections ?? []) {
-        if (s?.type === "gallery") out.push(...(s.images ?? []).filter((i) => i.url?.trim()));
+        if (s?.type === "gallery") out.push(...photosOnly(s.images).filter((i) => i.url?.trim()));
       }
     }
     return out;

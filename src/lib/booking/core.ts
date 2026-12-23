@@ -2,6 +2,7 @@
  * Pure booking rules: Lagos time, free slots, stays, deposits and request validation.
  * No imports, so the Node test runner can load it. Capacity is enforced in the database (044).
  */
+import { waLinkNumber } from "../whatsapp/phone.ts";
 
 export type BookingKind = "service" | "room";
 export type Hours = Partial<Record<DayKey, Array<[string, string]>>>;
@@ -206,4 +207,14 @@ export function formatWhen(kind: BookingKind, startsAt: string, endsAt: string):
   const day = (v: string) => new Date(v).toLocaleDateString("en-NG", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Lagos" });
   if (kind === "room") return `${day(startsAt)} to ${day(endsAt)}`;
   return `${day(startsAt)}, ${new Date(startsAt).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" })}`;
+}
+
+/** A ready WhatsApp message telling the customer where their booking stands. Null when the number can't be one. */
+export function bookingWhatsAppLink(b: { name: string; phone: string; resource_name: string; kind: BookingKind; starts_at: string; ends_at: string; status: string; reference: string }, business: string): string | null {
+  const number = waLinkNumber(b.phone);
+  const status = { pending: "has been received", confirmed: "is confirmed", cancelled: "has been cancelled" }[b.status];
+  if (!number || !status) return null;
+  const from = business.trim() ? ` with ${business.trim()}` : "";
+  const text = `Hello ${b.name}, your booking${from} ${status}.\n${b.resource_name}, ${formatWhen(b.kind, b.starts_at, b.ends_at)}\nReference: ${b.reference}`;
+  return `https://wa.me/${number}?text=${encodeURIComponent(text)}`;
 }

@@ -11,6 +11,8 @@ import type { TemplateProps } from "@/templates/registry";
 import { initials, pad2, useSectionEditor } from "@/templates/shared/edit";
 import { InboxHoneypot, InboxStatus, useInboxForm } from "@/templates/shared/inbox";
 import { buildEmailLink, buildTelLink, buildWhatsAppLink } from "@/templates/shared/links";
+import { isVideoUrl } from "@/lib/media";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { ownImage } from "@/templates/shared/photos";
 
 type Hero = { photo?: { url: string; alt: string }; bookHref: string; compact: boolean; editing: boolean };
@@ -85,16 +87,17 @@ function GalleryBlock({ section, sectionIndex }: Props<GallerySection>) {
     <section className="t18-section">
       <div className="t18-wrap">
         <Title value={section.title} fallback="Inside" onCommit={(title) => set({ title })} />
-        <ul className="t18-gallery">
-          {images.map((img, idx) => (
-            <li key={idx}>
-              <a href={img.url} target="_blank" rel="noreferrer">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.url} alt={img.alt || "Photo"} loading="lazy" />
-              </a>
-            </li>
-          ))}
-        </ul>
+        <GalleryLayout section={section}>
+          <ul className="t18-gallery">
+            {images.map((img, idx) => (
+              <li key={idx}>
+                {isVideoUrl(img.url) ? <GalleryMedia img={img} /> : (
+                  <a href={img.url} target="_blank" rel="noreferrer"><GalleryMedia img={img} alt={img.alt || "Photo"} /></a>
+                )}
+              </li>
+            ))}
+          </ul>
+        </GalleryLayout>
       </div>
     </section>
   );

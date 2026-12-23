@@ -2,7 +2,8 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
-import { SITE_IMAGE_TYPES, uploadSiteImage } from "@/lib/assets";
+import { SITE_IMAGE_TYPES, SITE_VIDEO_TYPES, uploadSiteImage, uploadSiteVideo } from "@/lib/assets";
+import { isVideoUrl } from "@/lib/media";
 import {
   PEOPLE_PHOTOS, PHOTO_CATEGORIES, STOCK_PHOTOS, categoryForTemplate, photoUrl, type PhotoCategory,
 } from "@/lib/stockPhotos";
@@ -43,12 +44,15 @@ export default function ImageField({
   onChange,
   onPick,
   pool = "category",
+  video = false,
 }: {
   label: string;
   value: string;
   onChange: (url: string) => void;
   onPick?: (url: string, alt: string) => void;
   pool?: "category" | "people";
+  /** Also takes videos (galleries). */
+  video?: boolean;
 }) {
   const { siteId, category } = useContext(SiteImageCtx);
   const [open, setOpen] = useState(false);
@@ -64,7 +68,7 @@ export default function ImageField({
     setBusy(true);
     setError(null);
     try {
-      onChange(await uploadSiteImage(siteId, file));
+      onChange(await (video && file.type.startsWith("video/") ? uploadSiteVideo : uploadSiteImage)(siteId, file));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed.");
     } finally {
@@ -80,7 +84,9 @@ export default function ImageField({
       <span className="text-sm font-medium text-gray-800">{fieldLabel}</span>
       <div className="mt-1 flex items-start gap-3">
         <div className="h-16 w-24 shrink-0 overflow-hidden rounded border border-gray-200 bg-gray-100">
-          {value ? (
+          {video && isVideoUrl(value) ? (
+            <video src={value} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+          ) : value ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={value} alt="" className="h-full w-full object-cover" />
           ) : (
@@ -105,8 +111,9 @@ export default function ImageField({
             {value ? (
               <button type="button" className={btn} onClick={() => onChange("")}>Clear</button>
             ) : null}
-            <input ref={fileRef} type="file" accept={SITE_IMAGE_TYPES.join(",")} className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
+            <input ref={fileRef} type="file" accept={[...SITE_IMAGE_TYPES, ...(video ? SITE_VIDEO_TYPES : [])].join(",")} className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </div>
+          {busy && video ? <div className="text-xs text-gray-600">Keep this page open. A video can take a few minutes.</div> : null}
           {error ? <div className="text-xs text-red-700">{error}</div> : null}
         </div>
       </div>

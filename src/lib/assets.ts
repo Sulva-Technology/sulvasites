@@ -10,7 +10,7 @@ import { supabaseBrowser, getAuthenticatedClient } from "@/lib/supabase/browser"
  *   supabase.storage.from('site-assets').getPublicUrl(path)
  */
 
-/** Matches the site-assets bucket's allowed_mime_types (supabase/migrations/004_site_assets_bucket.sql). */
+/** With SITE_VIDEO_TYPES, the site-assets bucket's allowed_mime_types (supabase/migrations/004 and 045). */
 export const SITE_IMAGE_TYPES = [
   "image/png",
   "image/jpeg",
@@ -19,6 +19,10 @@ export const SITE_IMAGE_TYPES = [
   "image/svg+xml",
   "image/avif",
 ];
+
+/** What the file picker offers. A phone's .mov is stored as MP4: the same kind of file under another name. */
+export const SITE_VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
+const VIDEO_MAX_MB = 50;
 
 export function safeFilename(filename: string) {
   const base = filename.trim().toLowerCase();
@@ -95,6 +99,42 @@ export async function uploadSiteImage(siteId: string, file: File): Promise<strin
     meta: { originalFilename: file.name, kind: "image" },
   });
 
+  return getPublicAssetUrl(path);
+}
+
+/** iPhones can record in a format (HEVC) that many Android phones and computers cannot play. */
+async function isHevc(file: File): Promise<boolean> {
+  const part = 2 * 1024 * 1024;
+  // The label sits in the file's index, at its start or its end.
+  const read = async (blob: Blob) => /hvc1|hev1/.test(new TextDecoder("latin1").decode(await blob.arrayBuffer()));
+  return (await read(file.slice(0, part))) || (await read(file.slice(-part)));
+}
+
+/** Uploads a gallery video next to the site's pictures and returns its public URL. */
+export async function uploadSiteVideo(siteId: string, file: File): Promise<string> {
+  if (!SITE_VIDEO_TYPES.includes(file.type)) throw new Error("Please choose an MP4, MOV or WebM video.");
+  if (file.size > VIDEO_MAX_MB * 1024 * 1024) {
+    throw new Error(`Videos can be up to ${VIDEO_MAX_MB} MB, and this one is ${Math.ceil(file.size / 1024 / 1024)} MB. Trim it, or export it at 720p, then try again.`);
+  }
+  if (file.type !== "video/webm" && (await isHevc(file))) {
+    throw new Error("Many phones can't play this video's format (HEVC). When you pick it on iPhone, tap Options and choose Most Compatible. On a computer, export it as H.264 MP4.");
+  }
+  const webm = file.type === "video/webm";
+  const type = webm ? "video/webm" : "video/mp4";
+  // The ending is how galleries know it is a video.
+  const name = `${safeFilename(file.name).replace(/\.[^.]*$/, "")}.${webm ? "webm" : "mp4"}`;
+  const path = `${siteId}/videos/${Date.now()}-${name}`;
+
+  const supabase = await getAuthenticatedClient();
+  const { error } = await supabase.storage.from("site-assets").upload(path, new File([file], name, { type }), { contentType: type, upsert: false });
+  if (error) {
+    // Migration 045 has not been run on this database yet.
+    if (/mime type|maximum allowed size/i.test(error.message)) throw new Error("Video upload isn't switched on yet. Please contact Sulvatech support.");
+    throw new Error("Your video couldn't be uploaded. Check your connection and try again.");
+  }
+  await supabase.from("assets").insert({
+    site_id: siteId, path, mime_type: type, size_bytes: file.size || null, meta: { originalFilename: file.name, kind: "video" },
+  });
   return getPublicAssetUrl(path);
 }
 

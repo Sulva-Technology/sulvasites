@@ -4,7 +4,9 @@ import JsonLd from "@/components/seo/JsonLd";
 
 import InsightsBeacon from "@/components/site/InsightsBeacon";
 import { loadBusinessItems, loadHiddenBusinessSections } from "@/lib/businessData/load.server";
+import { bookingHref, withBookingLinks } from "@/lib/booking/links";
 import { mergeBusinessData } from "@/lib/businessData/merge";
+import type { PageData } from "@/lib/pageSchema";
 import {
   buildStructuredData,
   loadNavPages,
@@ -39,12 +41,14 @@ export default async function PublicSitePage({
     loadHiddenBusinessSections(siteId),
   ]);
   const mergeOpts = { templateKey, hiddenSections, homeTeaser: navPages.length > 0 };
+  const book = bookingHref(ctx.baseUrl, navPages);
+  const shown = (data: PageData, pageKey: string | null) => withBookingLinks(mergeBusinessData(data, items, { ...mergeOpts, pageKey }), book);
   const pages = {
-    home: mergeBusinessData(shared.core.home, items, { ...mergeOpts, pageKey: "home" }),
-    about: mergeBusinessData(shared.core.about, items, { ...mergeOpts, pageKey: "about" }),
-    contact: mergeBusinessData(shared.core.contact, items, { ...mergeOpts, pageKey: "contact" }),
+    home: shown(shared.core.home, "home"),
+    about: shown(shared.core.about, "about"),
+    contact: shown(shared.core.contact, "contact"),
   };
-  const pageOverride = page.kind === "extra" ? mergeBusinessData(shared.extra.get(page.key) ?? page.data, items, { ...mergeOpts, pageKey: null }) : undefined;
+  const pageOverride = page.kind === "extra" ? shown(shared.extra.get(page.key) ?? page.data, null) : undefined;
 
   return (
     <>

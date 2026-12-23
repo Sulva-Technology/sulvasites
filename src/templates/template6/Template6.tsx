@@ -15,6 +15,7 @@ import T6Footer from "./components/T6Footer";
 import T6Header from "./components/T6Header";
 import { T6Provider } from "./ctx";
 import T6Sections from "./sections/T6Sections";
+import { photosOnly } from "@/lib/media";
 import "./template6.css";
 
 const FONTS =
@@ -26,7 +27,7 @@ function galleryPhotos(pages: PageData[]) {
   for (const page of pages) {
     for (const s of page.sections ?? []) {
       if (s?.type !== "gallery") continue;
-      for (const img of s.images ?? []) {
+      for (const img of photosOnly(s.images)) {
         const url = img.url?.trim();
         if (url && !seen.has(url)) {
           seen.add(url);

@@ -1639,7 +1639,7 @@
   background: #141416;
 }
 
-.t9-shot img {
+.t9-shot :is(img, video) {
   width: 100%;
   height: 100%;
   object-fit: cover;

@@ -135,7 +135,7 @@ const SECTION_TYPES: Section["type"][] = [
   "hero", "services", "richtext", "values", "contact_card", "backed_by", "use_cases", "gallery", "testimonials", "faq", "team",
 ];
 // Never taken from the model: structure, links and images.
-const LOCKED_KEYS = new Set(["type", "url", "photoUrl", "linkedinUrl", "linkHref", "ctaHref", "mapLink", "showForm"]);
+const LOCKED_KEYS = new Set(["type", "url", "photoUrl", "linkedinUrl", "linkHref", "ctaHref", "mapLink", "showForm", "layout"]);
 
 export const DEFAULT_MONTHLY_LIMIT = 50;
 

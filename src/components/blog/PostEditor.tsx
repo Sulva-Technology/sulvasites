@@ -10,7 +10,9 @@ import { excerptOf, RESERVED_POST_SLUGS, SLUG_RE, slugifyTitle } from "@/lib/blo
 import type { BlogPostRow } from "@/lib/blog/types";
 import { notifySearchEngines } from "@/lib/search/notifyClient";
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
-import { isMissingBlogTable, postState, useSitePublicUrl } from "./BlogManager";
+import { useSitePublicUrl } from "@/components/dashboard/useSitePublicUrl";
+
+import { isMissingBlogTable, postState } from "./BlogManager";
 import PostBodyEditor from "./PostBodyEditor";
 
 const COLS =

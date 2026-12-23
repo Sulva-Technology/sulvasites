@@ -1548,7 +1548,7 @@ textarea.t12-input {
   background: var(--t12-accent2);
 }
 
-.t12-shot img {
+.t12-shot :is(img, video) {
   width: 100%;
   height: 100%;
   object-fit: cover;

@@ -6,7 +6,8 @@ import ImageField, { SiteImageProvider } from "@/components/page-editor/ImageFie
 import { apiFetch, Badge, btnCls, btnGhostCls, inputCls, Notice, errMsg } from "@/components/shop-admin/common";
 import PaymentSettings from "@/components/shop-admin/PaymentSettings";
 import { Card, CardHeader } from "@/components/ui/Card";
-import { cleanHours, DAY_KEYS, DEFAULT_SETTINGS, formatNaira, formatWhen, type BookingKind, type BookingSettings, type DayKey } from "@/lib/booking/core";
+import { bookingWhatsAppLink, cleanHours, DAY_KEYS, DEFAULT_SETTINGS, formatNaira, formatWhen, type BookingKind, type BookingSettings, type DayKey } from "@/lib/booking/core";
+import { useSitePublicUrl } from "@/components/dashboard/useSitePublicUrl";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 type Resource = {
@@ -58,18 +59,25 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
   const [error, setError] = useState("");
   const [loadedAt, setLoadedAt] = useState(0);
   const [saved, setSaved] = useState("");
+  const [business, setBusiness] = useState("");
+  /** Whether visitors can book now: what is stored, not what is ticked. */
+  const [live, setLive] = useState(false);
+  const siteUrl = useSitePublicUrl(siteId);
 
   const load = useCallback(async () => {
     const db = supabaseBrowser();
     const since = new Date(Date.now() - 86_400_000).toISOString();
-    const [s, r, b] = await Promise.all([
+    const [s, r, b, p] = await Promise.all([
       db.from("booking_settings").select("*").eq("site_id", siteId).maybeSingle(),
       db.from("booking_resources").select("*").eq("site_id", siteId).order("position").order("created_at"),
       db.from("bookings").select("*").eq("site_id", siteId).gte("ends_at", since).order("starts_at").limit(200),
+      db.from("business_profiles").select("business_name").eq("site_id", siteId).maybeSingle(),
     ]);
+    setBusiness(String(p.data?.business_name ?? ""));
     const failed = s.error || r.error || b.error;
     if (failed) setError(errMsg(failed));
     if (s.data) setSettings({ ...(s.data as BookingSettings), hours: cleanHours(s.data.hours) });
+    setLive(s.data?.enabled === true);
     setResources((r.data as Resource[]) ?? []);
     setBookings((b.data as Booking[]) ?? []);
     setLoadedAt(Date.now());
@@ -90,15 +98,16 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
     await load();
   }
 
-  function saveSettings(e: FormEvent) {
-    e.preventDefault();
-    const { enabled, hours, slot_minutes, notice_hours, window_days, deposit_percent, auto_confirm, check_in_time, check_out_time, policy } = settings;
+  const bookable = resources.some((r) => r.active);
+
+  function saveSettings(enabled: boolean) {
+    const { hours, slot_minutes, notice_hours, window_days, deposit_percent, auto_confirm, check_in_time, check_out_time, policy } = settings;
     void run(
       () => supabaseBrowser().from("booking_settings").upsert({
         site_id: siteId, enabled, hours: cleanHours(hours), slot_minutes, notice_hours, window_days, deposit_percent, auto_confirm, check_in_time, check_out_time, policy,
         updated_at: new Date().toISOString(),
       }),
-      "Booking settings saved.",
+      enabled && !live && bookable ? "Online booking is on. Visitors now see Book in your website menu." : "Booking settings saved.",
     );
   }
 
@@ -123,11 +132,11 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
     setSaved("");
     const { error: failed } = await supabaseBrowser().from("bookings").update({ status: "confirmed" }).eq("id", b.id);
     if (failed) return setError(errMsg(failed));
-    let note = `No email on this booking, so call ${b.phone}.`;
+    let note = "They left no email, so send them the WhatsApp message on their booking below.";
     if (b.email) {
       const res = await apiFetch<{ sent?: boolean }>(`/api/sites/${siteId}/bookings/${b.reference}/confirmation`, { method: "POST" })
         .catch(() => null);
-      note = res?.data.sent ? "We've emailed the customer." : `The email didn't send, so call ${b.phone}.`;
+      note = res?.data.sent ? `We've emailed ${b.email}.` : "The email didn't send, so send them the WhatsApp message on their booking below.";
     }
     setSaved(`Booking confirmed. ${note}`);
     await load();
@@ -144,27 +153,47 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
       {error ? <Notice kind="error">{error}</Notice> : null}
       {saved ? <Notice kind="ok">{saved}</Notice> : null}
 
+      {!canEdit ? null : live && bookable ? (
+        <Notice kind="info">
+          Your Book page is live. Visitors reach it from <b>Book</b> in your website menu.
+          {siteUrl ? <> <a className="font-medium underline" href={`${siteUrl}/book`} target="_blank" rel="noreferrer">See your Book page</a></> : null}
+        </Notice>
+      ) : (
+        <Notice kind="warn">
+          <p className="font-medium">Visitors can&apos;t see your Book page yet.</p>
+          {bookable ? (
+            <>
+              <p className="mt-1">Check your opening hours below, then turn it on. &ldquo;Book&rdquo; then appears in your website menu.</p>
+              <button type="button" className={`${btnCls} mt-3`} onClick={() => saveSettings(true)}>Turn on online booking</button>
+            </>
+          ) : <p className="mt-1">Under &ldquo;What people can book&rdquo;, add a service or room and tick &ldquo;Show on the website&rdquo;.</p>}
+        </Notice>
+      )}
+
       <Card>
         <CardHeader title="Upcoming bookings" description="Confirm or cancel requests. Cancelling frees the time or room." />
         {bookings.length === 0 ? <p className="text-sm text-koi-ink/60">No bookings yet.</p> : (
           <ul className="divide-y divide-koi-ink/10">
             {bookings.map((b) => {
               const expired = b.status === "held" && b.hold_expires_at !== null && Date.parse(b.hold_expires_at) < loadedAt;
+              const whatsapp = expired ? null : bookingWhatsAppLink(b, business);
               return (
                 <li key={b.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
                   <div className="min-w-0">
                     <p className="font-medium text-koi-ink">{b.name} · {b.resource_name}{b.units > 1 ? ` × ${b.units}` : ""}</p>
                     <p className="text-koi-ink/60">{formatWhen(b.kind, b.starts_at, b.ends_at)} · {b.guests} {b.guests === 1 ? "guest" : "guests"} · <a className="underline" href={`tel:${b.phone}`}>{b.phone}</a></p>
+                    <p className="break-words text-koi-ink/60">{b.email ? <a className="underline" href={`mailto:${b.email}`}>{b.email}</a> : "No email given"}</p>
                     <p className="text-koi-ink/60">
                       {formatNaira(Number(b.total_kobo))}
                       {Number(b.deposit_kobo) > 0 ? ` · deposit ${formatNaira(Number(b.deposit_kobo))} ${b.payment_status}` : ""} · {b.reference}
                     </p>
                     {b.needs_refund ? <p className="font-medium text-red-700">Refund needed: paid after the slot was taken.</p> : null}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={b.status === "confirmed" ? "green" : b.status === "cancelled" ? "red" : b.status === "pending" ? "amber" : "gray"}>
                       {expired ? "payment not made" : b.status === "held" ? "awaiting payment" : b.status}
                     </Badge>
+                    {whatsapp ? <a className={btnGhostCls} href={whatsapp} target="_blank" rel="noreferrer">WhatsApp</a> : null}
                     {b.status === "pending" ? <button type="button" className={btnCls} onClick={() => confirmBooking(b)}>Confirm</button> : null}
                     {b.status === "confirmed" ? <button type="button" className={btnGhostCls} onClick={() => setStatus(b.id, "completed")}>Done</button> : null}
                     {["held", "pending", "confirmed"].includes(b.status) ? (
@@ -229,9 +258,9 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
 
           <Card>
             <CardHeader title="Booking settings" description="When online booking is on, your website gets a Book page." />
-            <form onSubmit={saveSettings} className="grid gap-4">
+            <form onSubmit={(e) => { e.preventDefault(); saveSettings(settings.enabled); }} className="grid gap-4">
               <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={settings.enabled} onChange={(e) => patch({ enabled: e.target.checked })} /> Take bookings online</label>
-              {settings.enabled && !resources.some((r) => r.active) ? <Notice kind="warn">Add a service or room above, or the Book page stays hidden.</Notice> : null}
+              {settings.enabled && !bookable ? <Notice kind="warn">Add a service or room above, or the Book page stays hidden.</Notice> : null}
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={settings.auto_confirm} onChange={(e) => patch({ auto_confirm: e.target.checked })} /> Confirm bookings automatically</label>
               {hasServices || !hasRooms ? (
                 <fieldset className="grid gap-2">
