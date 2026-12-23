@@ -1,6 +1,7 @@
 // Pure mapper: business_items rows -> the existing section arrays templates already render.
 // Relative imports (not "@/") so the Node test runner can load this module.
 import type { PageData, Section } from "../pageSchema.ts";
+import { photoKey } from "../photoFocus.ts";
 import { categoryForTemplate } from "../stockPhotos.ts";
 import { DAYS, DIETARY, PROJECT_STATUSES, kindDef, kindsForCategory, type KindDef, type SectionTarget } from "./kinds.ts";
 import { formatKobo } from "./price.ts";
@@ -177,8 +178,8 @@ export function mergeBusinessData(page: PageData, items: BusinessItemRow[], opts
       case "gallery": {
         if (plan.gallery.length === 0) return s;
         const base = (s.images ?? []).filter((i) => i && i.url);
-        const seen = new Set(base.map((i) => i.url));
-        const extra = plan.gallery.filter((g) => !seen.has(g.url) && seen.add(g.url)).slice(0, GALLERY_ADD_MAX);
+        const seen = new Set(base.map((i) => photoKey(i.url)));
+        const extra = plan.gallery.filter((g) => !seen.has(photoKey(g.url)) && seen.add(photoKey(g.url))).slice(0, GALLERY_ADD_MAX);
         return extra.length ? { ...s, images: [...base, ...extra] } : s;
       }
       default:

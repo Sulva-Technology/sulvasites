@@ -281,3 +281,34 @@ test("Atelier's home panel: a tab opens each service, and takes a photo or a vid
   await page.keyboard.press("ArrowRight");
   await expect(panel.getByRole("tab", { name: "Clinic" })).toBeFocused();
 });
+
+test("a photo is positioned by tapping the part to keep, and the page crops around it", async ({ page }) => {
+  const db = site({ template: "t3" });
+  db.pages[0].data.sections[1].items[0].photoUrl = "https://pics.example/face.png";
+  await open(page, db);
+  const cover = section(page, 1).locator('[data-item-photo="0"]');
+  const crop = () => cover.locator("img").evaluate((n) => getComputedStyle(n).objectPosition);
+  expect(await crop()).toBe("50% 10%");
+  await cover.click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: "Position" }).click();
+  const photo = sheet.getByRole("button", { name: /^Position of the photo/ });
+  await photo.evaluate((n) => { n.style.width = "200px"; n.style.height = "200px"; });
+  await photo.click({ position: { x: 60, y: 50 } });
+  await expect.poll(crop).toBe("30% 25%");
+  await expect(sheet.locator('input[type="url"]')).toHaveValue("https://pics.example/face.png");
+  await photo.press("ArrowDown");
+  await expect.poll(crop).toBe("30% 30%");
+  await expect.poll(async () => (await stored(page)).pages_drafts[0]?.data.sections[1].items[0].photoUrl).toBe("https://pics.example/face.png#at-x30-y30");
+  await sheet.getByRole("button", { name: "Back to automatic" }).click();
+  await expect.poll(crop).toBe("50% 10%");
+});
+
+test("the section buttons only cover the page where they are, not beside them", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, site({ template: "t3" }));
+  await section(page, 2).getByText("Two", { exact: true }).click();
+  const bar = await page.getByRole("toolbar").boundingBox();
+  const beside = await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest("[data-page-scroller]"), [bar.x / 2, bar.y + bar.height / 2]);
+  expect(beside).toBe(true);
+});

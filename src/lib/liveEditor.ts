@@ -7,6 +7,7 @@ import type { BusinessItemRow } from "./businessData/types.ts";
 import type { PageData, Section, SectionImage, ServicesSection } from "./pageSchema.ts";
 import { carryChanges, fillFromSite, sameData } from "./sharedContent.ts";
 import { isVideoUrl } from "./media.ts";
+import { photoKey } from "./photoFocus.ts";
 import { hasWorkPanel } from "../templates/shared/workPanel.ts";
 import { hasItemPictures, hasSectionPicture, type SectionPlace } from "../templates/shared/photos.ts";
 
@@ -269,12 +270,13 @@ function panelTarget(name: string, url: string, plan: ReturnType<typeof planBusi
 
 /** Every page with a gallery photo swapped (or taken out when `url` is null). */
 export function replaceGalleryPhoto<P extends LivePage>(pages: P[], old: string, url: string | null, alt = ""): P[] {
+  const same = (u: string | undefined) => !!u && photoKey(u) === photoKey(old);
   return pages.map((p) => {
     let touched = false;
     const sections = p.data.sections.map((s) => {
-      if (s?.type !== "gallery" || !s.images?.some((i) => i?.url === old)) return s;
+      if (s?.type !== "gallery" || !s.images?.some((i) => same(i?.url))) return s;
       touched = true;
-      const images = url ? s.images.map((i) => (i?.url === old ? { ...i, url, alt: alt || i.alt } : i)) : s.images.filter((i) => i?.url !== old);
+      const images = url ? s.images.map((i) => (same(i?.url) ? { ...i, url, alt: alt || i.alt } : i)) : s.images.filter((i) => !same(i?.url));
       return { ...s, images };
     });
     return touched ? { ...p, data: { ...p.data, sections } } : p;

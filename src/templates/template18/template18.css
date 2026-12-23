@@ -47,7 +47,7 @@
 
 .t18-hero { position: relative; display: flex; align-items: flex-end; min-height: min(82vh, 720px); background: var(--t18-accent2); color: #fdfbf6; }
 .t18-hero[data-compact="true"] { min-height: 320px; }
-.t18-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.t18-hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: var(--photo-at, 50% 10%); }
 .t18-hero[data-photo="true"]::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0.15), rgba(0,0,0,0.72)); }
 .t18-hero-copy { position: relative; z-index: 1; width: 100%; padding-top: 64px; padding-bottom: 56px; }
 .t18-hero h1 { max-width: 16ch; margin: 0 0 14px; font-family: var(--t18-serif); font-weight: 600; font-size: clamp(42px, 8vw, 84px); line-height: 1.02; overflow-wrap: anywhere; }
@@ -63,13 +63,13 @@
 .t18-cards p { margin: 0; color: var(--t18-muted); }
 .t18-num { display: block; margin-bottom: 14px; color: var(--t18-accent); font-weight: 700; font-size: 13px; letter-spacing: 0.1em; }
 .t18-quotes blockquote { margin: 0 0 14px; font-family: var(--t18-serif); font-style: italic; font-size: 24px; line-height: 1.35; }
-.t18-face { display: grid; place-items: center; width: 84px; height: 84px; margin-bottom: 14px; object-fit: cover; border-radius: 50%; background: var(--t18-line); font-weight: 700; }
+.t18-face { display: grid; place-items: center; width: 84px; height: 84px; margin-bottom: 14px; object-fit: cover; object-position: var(--photo-at, 50% 10%); border-radius: 50%; background: var(--t18-line); font-weight: 700; }
 .t18-prose { max-width: 780px; }
 .t18-prose details { padding: 16px 0; border-bottom: 1px solid var(--t18-line); }
 .t18-prose summary { cursor: pointer; font-weight: 600; }
 .t18-gallery { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
 .t18-gallery li:first-child { grid-column: 1 / -1; }
-.t18-gallery :is(img, video) { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 4px; }
+.t18-gallery :is(img, video) { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: var(--photo-at, 50% 10%); border-radius: 4px; }
 .t18-gallery li:first-child :is(img, video) { aspect-ratio: 21 / 9; }
 .t18-logos ul { display: flex; flex-wrap: wrap; gap: 28px; align-items: center; color: var(--t18-muted); font-weight: 700; }
 .t18-logos img { max-height: 40px; width: auto; }

@@ -319,7 +319,7 @@ export default function LiveEditor({
             ref={scroller}
             data-page-scroller
             data-live-edit={editing || undefined}
-            className="h-full overflow-y-auto"
+            className="h-full scroll-pb-24 scroll-pt-24 overflow-y-auto"
             onClickCapture={onTap}
             onSubmitCapture={(e: FormEvent) => { e.preventDefault(); e.stopPropagation(); say("Forms work on your live website."); }}
           >
@@ -361,8 +361,8 @@ export default function LiveEditor({
         ) : null}
 
         {editing && !panel ? (
-          <div className="fixed inset-x-0 bottom-0 z-[999] flex justify-center px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] font-sans">
-            <div className="flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-koi-ink p-1 text-white shadow-xl" role="toolbar" aria-label="Section">
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[999] flex justify-center px-2 pb-[max(.5rem,env(safe-area-inset-bottom))] font-sans">
+            <div className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-koi-ink p-1 text-white shadow-xl" role="toolbar" aria-label="Section">
               {section ? (
                 <>
                   <span className="hidden whitespace-nowrap pl-3 pr-1 text-sm text-white/65 sm:inline">{SECTION_NAMES[section.type]}</span>

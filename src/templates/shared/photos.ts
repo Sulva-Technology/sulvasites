@@ -3,6 +3,7 @@
 // Pure; relative imports only (Node test runner).
 import type { Section, SectionImage } from "../../lib/pageSchema.ts";
 import { isVideoUrl } from "../../lib/media.ts";
+import { photoKey } from "../../lib/photoFocus.ts";
 
 export type Photo = { url: string; alt: string };
 
@@ -18,7 +19,7 @@ export function ownImage(section: { image?: SectionImage } | null | undefined): 
 export function heroPhotos(section: { image?: SectionImage }, photos: Photo[], home: boolean): Photo[] {
   const own = ownImage(section);
   if (!own) return photos;
-  return home ? [own, ...photos.filter((p) => p.url !== own.url)] : [own];
+  return home ? [own, ...photos.filter((p) => photoKey(p.url) !== photoKey(own.url))] : [own];
 }
 
 /** An item's own picture (a video, which only Atelier plays, does not count), else the one the design would borrow. */

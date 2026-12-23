@@ -6,6 +6,7 @@
 // A page can opt out per section with `separate: true`.
 // Pure; relative imports only (Node test runner).
 import type { PageData, Section } from "./pageSchema.ts";
+import { photoKey } from "./photoFocus.ts";
 
 type Item = Record<string, unknown>;
 type ListDef = { field: "items" | "members" | "images" | "logos"; key: (item: Item) => string };
@@ -22,7 +23,7 @@ const LISTS: Partial<Record<Section["type"], ListDef>> = {
   testimonials: { field: "items", key: (i) => (text(i.name) || text(i.quote) ? `${text(i.name)}|${text(i.quote)}` : "") },
   faq: { field: "items", key: (i) => text(i.question) || text(i.answer) },
   team: { field: "members", key: (i) => text(i.name) || text(i.bio) },
-  gallery: { field: "images", key: (i) => (typeof i.url === "string" ? i.url.trim() : "") },
+  gallery: { field: "images", key: (i) => (typeof i.url === "string" ? photoKey(i.url) : "") },
   backed_by: { field: "logos", key: (i) => text(i.name) || text(i.url) },
 };
 

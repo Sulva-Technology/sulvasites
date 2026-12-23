@@ -86,7 +86,7 @@ export default function BackedByEditor({
                   />
                 </label>
                 <div className="sm:col-span-2">
-                  <ImageField label="Logo (optional)" value={it.url || ""} onChange={(url) => updateLogo(idx, { url: url || null })} />
+                  <ImageField label="Logo (optional)" position={false} value={it.url || ""} onChange={(url) => updateLogo(idx, { url: url || null })} />
                 </div>
               </div>
             </div>

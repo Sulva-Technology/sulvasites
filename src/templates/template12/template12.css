@@ -687,6 +687,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 .t12-hero-home::before {
@@ -887,6 +888,7 @@ textarea.t12-input {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 .t12-photo-fallback {
@@ -1146,6 +1148,7 @@ textarea.t12-input {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 .t12-page-photo-stripe {
@@ -1458,6 +1461,7 @@ textarea.t12-input {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 0.5s var(--t12-ease);
 }
 
@@ -1552,6 +1556,7 @@ textarea.t12-input {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 0.5s var(--t12-ease);
 }
 
@@ -1805,6 +1810,7 @@ textarea.t12-input {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   filter: grayscale(0.15);
 }
 

@@ -636,6 +636,7 @@
   flex: none;
   border-radius: 11px;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 0.4s var(--t16-ease);
 }
 
@@ -866,6 +867,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 1.4s var(--t16-ease);
 }
 
@@ -940,6 +942,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 1.4s var(--t16-ease);
 }
 
@@ -1096,6 +1099,7 @@ a.t16-tile:hover .t16-tile-go {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 /* ---------- Brand band (stats) ---------- */
@@ -1325,6 +1329,7 @@ a.t16-tile:hover .t16-tile-go {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 1.2s var(--t16-ease);
 }
 
@@ -1549,6 +1554,7 @@ a.t16-circle-join:hover svg {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 1.2s var(--t16-ease);
 }
 
@@ -1833,6 +1839,7 @@ a.t16-circle-join:hover svg {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 1.2s var(--t16-ease);
 }
 

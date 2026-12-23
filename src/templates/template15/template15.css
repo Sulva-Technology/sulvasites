@@ -475,6 +475,7 @@
 
 .t15-brand-logo {
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.15);
 }
 
@@ -597,6 +598,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 .t15-hero-home {
@@ -699,6 +701,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 0.9s var(--t15-ease);
 }
 
@@ -745,6 +748,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 .t15-about-tag {
@@ -885,6 +889,7 @@ a.t15-tile:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 /* Later heroes: glass banner */
@@ -994,6 +999,7 @@ a.t15-tile:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 1.1s var(--t15-ease);
 }
 
@@ -1142,6 +1148,7 @@ a.t15-tile:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 1s var(--t15-ease);
 }
 
@@ -1370,6 +1377,7 @@ a.t15-tile:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 .t15-member-initials {

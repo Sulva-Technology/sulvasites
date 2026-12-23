@@ -4,6 +4,8 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { SITE_IMAGE_TYPES, SITE_VIDEO_TYPES, uploadSiteImage, uploadSiteVideo } from "@/lib/assets";
 import { isVideoUrl, videoSrc } from "@/lib/media";
+import { photoKey } from "@/lib/photoFocus";
+import PhotoPosition from "./PhotoPosition";
 import {
   PEOPLE_PHOTOS, PHOTO_CATEGORIES, STOCK_PHOTOS, categoryForTemplate, photoUrl, type PhotoCategory,
 } from "@/lib/stockPhotos";
@@ -45,6 +47,7 @@ export default function ImageField({
   onPick,
   pool = "category",
   video = false,
+  position = true,
 }: {
   label: string;
   value: string;
@@ -53,9 +56,13 @@ export default function ImageField({
   pool?: "category" | "people";
   /** Also takes videos (galleries). */
   video?: boolean;
+  /** Off for logos, which are never cropped. */
+  position?: boolean;
 }) {
   const { siteId, category } = useContext(SiteImageCtx);
   const [open, setOpen] = useState(false);
+  const [placing, setPlacing] = useState(false);
+  const canPlace = position && !!value && !isVideoUrl(value);
   const [browse, setBrowse] = useState<PhotoCategory>(category);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -95,7 +102,7 @@ export default function ImageField({
         </div>
         <div className="min-w-0 flex-1 space-y-2">
           <input
-            value={value}
+            value={photoKey(value)}
             onChange={(e) => onChange(e.target.value)}
             className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-black"
             placeholder="https://..."
@@ -108,6 +115,9 @@ export default function ImageField({
             <button type="button" className={btn} onClick={() => setOpen((o) => !o)}>
               {open ? "Close suggestions" : "Suggest"}
             </button>
+            {canPlace ? (
+              <button type="button" className={btn} aria-expanded={placing} onClick={() => setPlacing((p) => !p)}>{placing ? "Close position" : "Position"}</button>
+            ) : null}
             {value ? (
               <button type="button" className={btn} onClick={() => onChange("")}>Clear</button>
             ) : null}
@@ -117,6 +127,8 @@ export default function ImageField({
           {error ? <div className="text-xs text-red-700">{error}</div> : null}
         </div>
       </div>
+
+      {placing && canPlace ? <PhotoPosition value={value} onChange={onChange} /> : null}
 
       {open ? (
         <div className="mt-3 rounded border border-gray-200 bg-white p-3">
