@@ -4,9 +4,10 @@
 import { mergeBusinessData, planBusinessData, toServiceItem, toTeamMember, toUseCaseItem, type MergeOptions } from "./businessData/merge.ts";
 import type { SectionTarget } from "./businessData/kinds.ts";
 import type { BusinessItemRow } from "./businessData/types.ts";
-import type { PageData, Section, SectionImage } from "./pageSchema.ts";
+import type { PageData, Section, SectionImage, ServicesSection } from "./pageSchema.ts";
 import { carryChanges, fillFromSite, sameData } from "./sharedContent.ts";
 import { isVideoUrl } from "./media.ts";
+import { hasWorkPanel } from "../templates/shared/workPanel.ts";
 import { hasItemPictures, hasSectionPicture, type SectionPlace } from "../templates/shared/photos.ts";
 
 type Rec = Record<string, unknown>;
@@ -166,8 +167,10 @@ export function rowPhotoPatch(row: BusinessItemRow, url: string | null, old: str
 export type PictureTarget =
   | { kind: "logo"; label: string }
   | { kind: "section"; section: number; label: string }
-  | { kind: "item"; section: number; item: number; field: "photoUrl" | "url"; label: string }
-  | { kind: "row"; rowId: string; label: string }
+  | { kind: "item"; section: number; item: number; field: "photoUrl" | "url"; label: string; video?: boolean; /** When it is not the page on screen. */ page?: string }
+  | { kind: "row"; rowId: string; label: string; video?: boolean }
+  /** A service kept in Business, which has no picture there: the page holds it. */
+  | { kind: "service"; page: string; section: number; rowId: string; label: string; video: true }
   /** A gallery photo used here too: replaced wherever the site shows it. */
   | { kind: "gallery"; url: string; label: string };
 
@@ -181,6 +184,8 @@ export type PictureTap = {
   count: number;
   /** The item whose cover was tapped, when the design marks it (data-item-photo). It may have no picture yet. */
   item?: number;
+  /** The name whose tab is open, when the tap was on the home panel (data-panel-photo). */
+  panel?: string;
 };
 
 /** Which stored picture a tapped one is. Null when the design drew it. */
@@ -204,6 +209,7 @@ export function pictureTarget(
   const own = (s as { image?: SectionImage }).image?.url?.trim();
   // A home banner without a picture of its own opens with the first gallery photo on the page, else on the site.
   const lead = [ctx.shown, ...ctx.pages.map((p) => p.data)].flatMap((p) => p.sections).filter((x) => x?.type === "gallery").flatMap(listOf).find((i) => i.url && !isVideoUrl(String(i.url)))?.url;
+  if (tap.panel !== undefined) return panelTarget(tap.panel, url, plan, ctx);
   if (own && own === url && tap.item === undefined) return { kind: "section", section, label: s.type === "hero" ? "Main picture" : "Picture" };
 
   const list = listOf(s);
@@ -213,8 +219,9 @@ export function pictureTarget(
     if (item < 0 || item >= list.length) return null;
     const name = String(list[item]!.title ?? list[item]!.name ?? list[item]!.alt ?? "").trim();
     const label = name ? `Picture for ${name}` : "Picture";
-    if (rows) return rows[item] && rowPhotoPatch(rows[item]!, "x", "") ? { kind: "row", rowId: rows[item]!.id, label } : null;
-    if (s.type !== "gallery") return { kind: "item", section, item, field, label };
+    const video = hasWorkPanel(ctx.templateKey) && s.type === "use_cases" ? { video: true } : {};
+    if (rows) return rows[item] && rowPhotoPatch(rows[item]!, "x", "") ? { kind: "row", rowId: rows[item]!.id, label, ...video } : null;
+    if (s.type !== "gallery") return { kind: "item", section, item, field, label, ...video };
     // The gallery on screen can end with photos from Business; those are not in the stored list.
     const stored = listOf(ctx.pages.find((p) => p.data.sections[section]?.type === "gallery" && listOf(p.data.sections[section]).some((i) => i.url === url))?.data.sections[section]);
     const at = stored.findIndex((i) => i.url === url);
@@ -237,6 +244,29 @@ export function pictureTarget(
   return elsewhere();
 }
 
+/** Where the picture of a name on the home panel is kept: on that service or project, wherever the site lists it. */
+function panelTarget(name: string, url: string, plan: ReturnType<typeof planBusinessData>, ctx: { pages: LivePage[]; hidden: readonly SectionTarget[] }): PictureTarget | null {
+  const label = `Picture or video for ${name}`;
+  const core = ["home", "about", "contact"].flatMap((key) => ctx.pages.find((p) => p.key === key) ?? []);
+  let first: PictureTarget | null = null;
+  for (const page of core) {
+    for (const [section, s] of page.data.sections.entries()) {
+      if ((s?.type !== "services" && s?.type !== "use_cases") || ctx.hidden.includes(s.type)) continue;
+      const rows = plan.rows[s.type];
+      const item = rows ? rows.findIndex((r) => r.name.trim() === name) : listOf(s).findIndex((i) => String(i.title ?? "").trim() === name);
+      if (item < 0) continue;
+      const row = rows?.[item];
+      const target: PictureTarget = !row ? { kind: "item", page: page.id, section, item, field: "photoUrl", label, video: true }
+        : s.type === "services" ? { kind: "service", page: page.id, section, rowId: row.id, label, video: true }
+        : { kind: "row", rowId: row.id, label, video: true };
+      const has = !row ? listOf(s)[item]!.photoUrl : s.type === "services" ? s.itemPhotos?.[row.id]?.photoUrl : toUseCaseItem(row).photoUrl;
+      if (has && has === url) return target;
+      first ??= target;
+    }
+  }
+  return first;
+}
+
 /** Every page with a gallery photo swapped (or taken out when `url` is null). */
 export function replaceGalleryPhoto<P extends LivePage>(pages: P[], old: string, url: string | null, alt = ""): P[] {
   return pages.map((p) => {
@@ -252,7 +282,7 @@ export function replaceGalleryPhoto<P extends LivePage>(pages: P[], old: string,
 }
 
 /** Sets or clears a picture kept on a page. */
-export function setPagePicture(page: PageData, target: Extract<PictureTarget, { kind: "section" | "item" }>, url: string | null, alt = ""): PageData {
+export function setPagePicture(page: PageData, target: Extract<PictureTarget, { kind: "section" | "item" | "service" }>, url: string | null, alt = ""): PageData {
   const s = page.sections[target.section];
   if (!s) return page;
   if (target.kind === "section") {
@@ -260,6 +290,11 @@ export function setPagePicture(page: PageData, target: Extract<PictureTarget, { 
     if (url) next.image = { url, alt };
     else delete next.image;
     return replaceSection(page, target.section, next);
+  }
+  if (target.kind === "service") {
+    const { [target.rowId]: _old, ...itemPhotos } = (s as ServicesSection).itemPhotos ?? {};
+    if (url) itemPhotos[target.rowId] = { photoUrl: url };
+    return replaceSection(page, target.section, { ...(s as ServicesSection), itemPhotos });
   }
   const field = LIST_FIELD[s.type];
   if (!field) return page;

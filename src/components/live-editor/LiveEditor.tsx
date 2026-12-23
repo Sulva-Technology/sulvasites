@@ -16,12 +16,14 @@ import {
   addSection, displayPage, moveSection, pictureTarget, removeSection, replaceGalleryPhoto, replaceSection, rowPatch, rowPhotoPatch,
   setPagePicture, storeEdit, type PictureTarget,
 } from "@/lib/liveEditor";
+import { storedUrl } from "@/lib/media";
 import { defaultSection, isPageKey, type PageData, type Section, type SectionImage } from "@/lib/pageSchema";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
 import { templateIsBlogFirst, templateSupportsShop } from "@/templates/meta";
 import { labelForPageKey } from "@/templates/pagePresets";
 import { getTemplate } from "@/templates/registry";
 import { hasItemPictures, hasSectionPicture, sectionPlace } from "@/templates/shared/photos";
+import { panelEntries } from "@/templates/shared/workPanel";
 import Sheet from "./Sheet";
 import { bookingHref, isBookingLabel } from "@/lib/booking/links";
 import { useLiveSite, type EditorPage, type SaveState } from "./useLiveSite";
@@ -185,21 +187,25 @@ export default function LiveEditor({
     }
     if (el.closest("button, input, select, textarea, label, summary")) return;
 
-    const cover = index === null ? null : el.closest<HTMLElement>("[data-item-photo]");
+    const cover = index === null ? null : el.closest<HTMLElement>("[data-item-photo], [data-panel-photo]");
     const picture = cover ? cover.querySelector("img, video") : pictureAt(e, el, box ?? e.currentTarget);
     const hit = cover ?? picture;
     if (link && !(hit && link.contains(hit))) return onLink(e, link);
     if (link) e.preventDefault();
     if (cover) {
-      const url = picture?.getAttribute("src") ?? "";
-      const target = pictureTarget({ url, shownIndex: index, nth: 0, count: 1, item: Number(cover.dataset.itemPhoto) }, pictureContext(index));
+      const src = storedUrl(picture?.getAttribute("src") ?? "");
+      const { itemPhoto, panelPhoto } = cover.dataset;
+      const target = pictureTarget({ url: src, shownIndex: index, nth: 0, count: 1, ...(panelPhoto === undefined ? { item: Number(itemPhoto) } : { panel: panelPhoto }) }, pictureContext(index));
+      if (!target && panelPhoto !== undefined) return say("Add your services or projects to the page first. Each one gets its own tab here.");
+      // The panel fills a name without a picture from the gallery; that photo is not this name's own.
+      const url = panelPhoto === undefined || panelEntries([shown.page, ...Object.values(corePages)]).some((x) => x.title === panelPhoto && x.photoUrl === src) ? src : "";
       // Sample cards stand in for an empty list: the form is where the first one is added.
       setPanel(target ? { kind: "picture", target, url, alt: "" } : { kind: "details" });
       return;
     }
     if (!picture) return;
     const all = [...(box ?? e.currentTarget).querySelectorAll("img, video")];
-    const url = picture.getAttribute("src") ?? "";
+    const url = storedUrl(picture.getAttribute("src") ?? "");
     if (!url || url.startsWith("data:")) return;
     const target = pictureTarget(
       { url, shownIndex: index, nth: all.indexOf(picture), count: all.length },
@@ -223,7 +229,8 @@ export default function LiveEditor({
       setPanel({ ...panel, url: url ?? "" });
       void updateRow(target.rowId, patch).then(() => say("Changed on your website."), fail);
     } else if (target.kind !== "logo") {
-      setPage(page!.id, setPagePicture(page!.data, target, url, alt));
+      const on = pages.find((p) => p.id === ("page" in target ? target.page : undefined)) ?? page!;
+      setPage(on.id, setPagePicture(on.data, target, url, alt));
       setPanel({ ...panel, url: url ?? "" });
     }
   }
@@ -402,7 +409,7 @@ export default function LiveEditor({
               <LogoField siteId={siteId} url={panel.url} onSaved={(path) => { live.setLogoPath(path); setPanel(null); say("New logo is on your website."); }} />
             ) : (
               <>
-                <ImageField label={panel.target.kind === "gallery" ? "Photo or video" : "Picture"} video={panel.target.kind === "gallery"} value={panel.url} onChange={(url) => setPicture(url || null, "")} onPick={(url, alt) => setPicture(url, alt)} />
+                <ImageField label={takesVideo(panel.target) ? "Photo or video" : "Picture"} video={takesVideo(panel.target)} value={panel.url} onChange={(url) => setPicture(url || null, "")} onPick={(url, alt) => setPicture(url, alt)} />
                 <p className="mt-3 text-sm text-koi-ink/65">{pictureNote(panel.target)}</p>
               </>
             )}
@@ -436,6 +443,8 @@ function pictureAt(e: MouseEvent, el: HTMLElement, scope: HTMLElement): Element 
   if ([...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.nodeValue?.trim())) return null;
   return document.elementsFromPoint(e.clientX, e.clientY).find((x) => x.matches("img, video") && scope.contains(x)) ?? null;
 }
+
+const takesVideo = (target: PictureTarget) => target.kind === "gallery" || ("video" in target && !!target.video);
 
 function pictureNote(target: PictureTarget): string {
   if (target.kind === "gallery") return "This photo is in your gallery. Changing it here changes it everywhere it shows on your site.";

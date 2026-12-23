@@ -164,7 +164,12 @@ export function mergeBusinessData(page: PageData, items: BusinessItemRow[], opts
   const sections = page.sections.filter((s) => !hidden.has(s.type)).map((s): Section => {
     switch (s.type) {
       case "services":
-        return plan.services ? { ...s, items: cap(plan.services, "services") } : s;
+        return plan.services
+          ? { ...s, items: cap(plan.services, "services").map((it, i) => {
+              const photoUrl = s.itemPhotos?.[plan.rows.services![i]!.id]?.photoUrl;
+              return photoUrl ? { ...it, photoUrl } : it;
+            }) }
+          : s;
       case "team":
         return plan.team ? { ...s, members: cap(plan.team, "team") } : s;
       case "use_cases":

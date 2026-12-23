@@ -23,6 +23,7 @@ export default function T3Services({
 }) {
   const { setItem } = useSectionEditor(section, sectionIndex);
   const items = (section.items?.length ? section.items : FALLBACK).map((it, i) => ({
+    ...it,
     title: it.title || FALLBACK[i % FALLBACK.length].title,
     desc: it.desc || FALLBACK[i % FALLBACK.length].desc,
   }));

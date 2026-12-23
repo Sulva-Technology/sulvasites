@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { SITE_IMAGE_TYPES, SITE_VIDEO_TYPES, uploadSiteImage, uploadSiteVideo } from "@/lib/assets";
-import { isVideoUrl } from "@/lib/media";
+import { isVideoUrl, videoSrc } from "@/lib/media";
 import {
   PEOPLE_PHOTOS, PHOTO_CATEGORIES, STOCK_PHOTOS, categoryForTemplate, photoUrl, type PhotoCategory,
 } from "@/lib/stockPhotos";
@@ -84,8 +84,8 @@ export default function ImageField({
       <span className="text-sm font-medium text-gray-800">{fieldLabel}</span>
       <div className="mt-1 flex items-start gap-3">
         <div className="h-16 w-24 shrink-0 overflow-hidden rounded border border-gray-200 bg-gray-100">
-          {video && isVideoUrl(value) ? (
-            <video src={value} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+          {isVideoUrl(value) ? (
+            <video src={videoSrc(value)} muted playsInline preload="metadata" className="h-full w-full object-cover" />
           ) : value ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={value} alt="" className="h-full w-full object-cover" />

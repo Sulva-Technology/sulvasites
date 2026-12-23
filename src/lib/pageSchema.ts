@@ -23,6 +23,8 @@ export type HeroSection = {
 export type ServicesSection = Shareable & {
   type: "services";
   items: Array<{ title: string; desc: string; photoUrl?: string }>;
+  /** Pictures for services kept in Business, by the item's id. */
+  itemPhotos?: Record<string, { photoUrl: string }>;
 };
 
 export type RichTextSection = {

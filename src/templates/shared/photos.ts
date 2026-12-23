@@ -2,6 +2,7 @@
 // so the owner had no way to choose the banner picture or a project's picture directly.
 // Pure; relative imports only (Node test runner).
 import type { Section, SectionImage } from "../../lib/pageSchema.ts";
+import { isVideoUrl } from "../../lib/media.ts";
 
 export type Photo = { url: string; alt: string };
 
@@ -20,10 +21,10 @@ export function heroPhotos(section: { image?: SectionImage }, photos: Photo[], h
   return home ? [own, ...photos.filter((p) => p.url !== own.url)] : [own];
 }
 
-/** An item's own picture, else the one the design would borrow. */
+/** An item's own picture (a video, which only Atelier plays, does not count), else the one the design would borrow. */
 export function itemPhoto(item: { photoUrl?: string } | undefined, borrowed: Photo | null | undefined): Photo | null {
   const url = item?.photoUrl?.trim();
-  return url ? { url, alt: "" } : (borrowed ?? null);
+  return url && !isVideoUrl(url) ? { url, alt: "" } : (borrowed ?? null);
 }
 
 /** Where a section stands: heroes only show a picture on some pages, and mostly only at the top. */

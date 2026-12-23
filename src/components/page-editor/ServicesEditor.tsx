@@ -2,6 +2,7 @@
 
 import type { ServicesSection } from "@/lib/pageSchema";
 import { hasItemPictures } from "@/templates/shared/photos";
+import { hasWorkPanel } from "@/templates/shared/workPanel";
 
 import ImageField, { useSiteTemplateKey } from "./ImageField";
 
@@ -66,9 +67,9 @@ export default function ServicesEditor({
               </div>
 
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                {hasItemPictures(templateKey, "services", idx) ? (
+                {hasItemPictures(templateKey, "services", idx) || hasWorkPanel(templateKey) ? (
                   <div className="sm:col-span-2">
-                    <ImageField label="Picture" value={it.photoUrl || ""} onChange={(url) => updateItem(idx, { photoUrl: url || undefined })} />
+                    <ImageField label={hasWorkPanel(templateKey) ? "Photo or video for the panel on your home page" : "Picture"} video={hasWorkPanel(templateKey)} value={it.photoUrl || ""} onChange={(url) => updateItem(idx, { photoUrl: url || undefined })} />
                   </div>
                 ) : null}
                 <label className="block">

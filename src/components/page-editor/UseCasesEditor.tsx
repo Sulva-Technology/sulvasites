@@ -2,6 +2,7 @@
 
 import type { UseCasesSection } from "@/lib/pageSchema";
 import { hasItemPictures } from "@/templates/shared/photos";
+import { hasWorkPanel } from "@/templates/shared/workPanel";
 
 import ImageField, { useSiteTemplateKey } from "./ImageField";
 
@@ -93,7 +94,7 @@ export default function UseCasesEditor({
               </div>
 
               <div className="mt-3 space-y-3">
-                {hasItemPictures(templateKey, "use_cases", idx) ? <ImageField label="Picture" value={it.photoUrl || ""} onChange={(url) => updateItem(idx, { photoUrl: url || undefined })} /> : null}
+                {hasItemPictures(templateKey, "use_cases", idx) ? <ImageField label={hasWorkPanel(templateKey) ? "Photo or video" : "Picture"} video={hasWorkPanel(templateKey)} value={it.photoUrl || ""} onChange={(url) => updateItem(idx, { photoUrl: url || undefined })} /> : null}
                 <label className="block">
                   <span className="text-sm font-medium text-gray-800">
                     Title

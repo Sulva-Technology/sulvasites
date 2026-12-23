@@ -212,7 +212,7 @@ function shapeValue(template: unknown, value: unknown, original: unknown, key: s
   if (Array.isArray(template)) {
     const origArr = Array.isArray(original) ? original : [];
     const itemTemplate = template[0] ?? origArr[0];
-    const fixed = hasLockedKey(itemTemplate) || hasLockedKey(origArr[0]);
+    const fixed = hasLockedKey(itemTemplate) || origArr.some(hasLockedKey);
     const aiArr = Array.isArray(value) ? value.slice(0, MAX_LIST_ITEMS) : null;
     const count = fixed || !aiArr || aiArr.length === 0 ? origArr.length : aiArr.length;
     return Array.from({ length: count }, (_, i) =>

@@ -2,22 +2,23 @@
 
 import { useRef, useState, type ReactNode } from "react";
 
-import { isVideoUrl } from "@/lib/media";
+import { isVideoUrl, videoSrc } from "@/lib/media";
 import type { GallerySection } from "@/lib/pageSchema";
 
 import "./gallery.css";
 
 type Item = GallerySection["images"][number];
 
-/** One gallery entry. `still` shows a video as a silent first frame, for designs that open it on tap; `soon` loads a picture before it is in view. */
-export function GalleryMedia({ img, alt = img.alt || "", className, still, soon }: { img: Item; alt?: string; className?: string; still?: boolean; soon?: boolean }) {
+/** One gallery entry. `still` shows a video as a silent first frame, for designs that open it on tap; `soon` loads a picture before it is in view; `autoPlay` starts a video, silently as phones require. */
+export function GalleryMedia({ img, alt = img.alt || "", className, still, soon, autoPlay }: { img: Item; alt?: string; className?: string; still?: boolean; soon?: boolean; autoPlay?: boolean }) {
   if (isVideoUrl(img.url)) {
     return (
       <video
         className={className ? `ss-video ${className}` : "ss-video"}
-        src={img.url}
+        src={videoSrc(img.url)}
         controls={!still}
-        muted={still}
+        muted={still || autoPlay}
+        autoPlay={autoPlay}
         playsInline
         preload="metadata"
         aria-label={img.alt || "Video"}

@@ -89,3 +89,28 @@ for (const key of designs) {
     }
   });
 }
+
+test("Atelier's home panel has a tab for each service and project, with its own picture or video", () => {
+  const home = { seo, sections: [
+    { type: "hero", headline: "H", subtext: "s", ctaText: "c", ctaHref: "/contact" },
+    { type: "services", items: [{ title: "Photography", desc: "Shoots", photoUrl: "https://p.example/shoot.jpg" }, { title: "Videography", desc: "Films" }] },
+    { type: "use_cases", title: "Works", description: "", items: [{ title: "Videography", description: "", photoUrl: "https://p.example/film.mp4" }, { title: "Weddings", description: "" }] },
+    { type: "gallery", title: "g", images: [{ url: "https://p.example/gallery.jpg", alt: "" }] },
+  ] };
+  const html = draw("t3", "home", home);
+  const panes = html.split('role="tabpanel"').slice(1).map((p) => p.split("t3-window-card")[0]);
+  assert.deepEqual([...html.matchAll(/role="tab"[^>]*>.*?<\/span>([^<]*)</g)].map((m) => m[1]), ["Photography", "Videography", "Weddings"]);
+  assert.match(panes[0], /shoot\.jpg/);
+  assert.doesNotMatch(html.split("t3-section")[0], /film\.mp4/, "a video waits until its tab is opened");
+  assert.match(panes[2], /gallery\.jpg/, "a name without a picture shows the gallery photo");
+  assert.match(html.split('id="work"')[1], /<video[^>]*film\.mp4/, "the project's card plays it too");
+});
+
+for (const key of designs.filter((k) => k !== "t3")) {
+  test(`${key}: a project's video, which only Atelier plays, never sits where a picture goes`, () => {
+    for (const page of kinds) {
+      const html = draw(key, page, { seo, sections: [{ type: "use_cases", title: "t", description: "", items: [{ title: "a", description: "a", photoUrl: "https://p.example/film.mp4" }] }, { type: "services", items: [{ title: "a", desc: "a", photoUrl: "https://p.example/film.mp4" }] }] });
+      assert.doesNotMatch(html, /film\.mp4/, page);
+    }
+  });
+}

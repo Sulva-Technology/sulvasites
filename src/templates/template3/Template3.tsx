@@ -15,6 +15,7 @@ import T3Footer from "./components/T3Footer";
 import T3Header from "./components/T3Header";
 import T3Sections from "./sections/T3Sections";
 import { photosOnly } from "@/lib/media";
+import { panelEntries } from "@/templates/shared/workPanel";
 import "./template3.css";
 
 const FONTS =
@@ -57,7 +58,6 @@ export default function Template3({
   const heroData = useMemo(() => {
     const photos: Array<{ url: string; alt: string }> = [];
     const highlights: string[] = [];
-    const projects: string[] = [];
     const push = (list: string[], v?: string) => {
       const t = v?.trim();
       if (t && !list.includes(t)) list.push(t);
@@ -71,12 +71,10 @@ export default function Template3({
           }
         } else if (s?.type === "values") {
           for (const it of s.items ?? []) push(highlights, it.title);
-        } else if (s?.type === "use_cases" || s?.type === "services") {
-          for (const it of s.items ?? []) push(projects, it.title);
         }
       }
     }
-    return { photos, highlights, projects };
+    return { photos, highlights, projects: panelEntries([pageData, pages.home, pages.about, pages.contact]) };
   }, [pageData, pages]);
 
   // Scroll-reveal: mark elements visible as they enter the viewport.

@@ -232,7 +232,7 @@ test("a gallery takes a video and can be swiped sideways", async ({ page }) => {
   await sheet.locator('input[type="file"]').setInputFiles({ name: "old.mov", mimeType: "video/quicktime", buffer: Buffer.from("....ftypqt  ....hvc1....") });
   await expect(sheet.getByText(/Most Compatible/)).toBeVisible();
   await sheet.locator('input[type="file"]').setInputFiles({ name: "IMG_1.MOV", mimeType: "video/quicktime", buffer: Buffer.from("....ftypqt  ....avc1....") });
-  await expect(section(page, 2).locator("video")).toHaveAttribute("src", /files\.example\/s1\/videos\/.*img_1\.mp4$/);
+  await expect(section(page, 2).locator("video")).toHaveAttribute("src", /files\.example\/s1\/videos\/.*img_1\.mp4#t=0\.001$/);
   await sheet.getByRole("button", { name: "Done" }).click();
 
   await section(page, 2).getByText("Two", { exact: true }).click();
@@ -247,4 +247,37 @@ test("a gallery takes a video and can be swiped sideways", async ({ page }) => {
   expect(await row.evaluate((n) => n.scrollLeft)).toBe(0);
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect.poll(() => row.evaluate((n) => n.scrollLeft)).toBeGreaterThan(50);
+});
+
+test("Atelier's home panel: a tab opens each service, and takes a photo or a video", async ({ page }) => {
+  const db = site({ template: "t3", items: [{ id: "r1", site_id: "s1", kind: "service", position: 0, name: "Videography", price_kobo: null, active: true, data: { description: "Films" } }] });
+  db.pages[0].data.sections.splice(1, 0, { type: "services", items: [{ title: "Old", desc: "" }] });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await open(page, db);
+  const panel = section(page, 0).locator(".t3-window-body");
+  const upload = async (name, mimeType, buffer) => {
+    const sheet = page.getByRole("dialog");
+    await sheet.locator('input[type="file"]').setInputFiles({ name, mimeType, buffer });
+    return sheet;
+  };
+  // A project's picture is kept on the project, so its card shows it too.
+  await panel.getByRole("tab", { name: "Clinic" }).click();
+  await expect(panel.locator(".t3-window-card b:visible")).toHaveText("Clinic");
+  await panel.locator("[data-panel-photo]:visible").click({ position: { x: 150, y: 60 } });
+  await expect(page.getByRole("dialog").locator('input[type="url"]')).toHaveValue("");
+  let sheet = await upload("clinic.png", "image/png", PNG);
+  await expect(panel.locator("img:visible")).toHaveAttribute("src", /clinic\.png/);
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(section(page, 2).locator('[data-item-photo="1"] img')).toHaveAttribute("src", /clinic\.png/);
+  // A service kept in Business has no picture there: the page keeps it by the service's id.
+  await panel.getByRole("tab", { name: "Videography" }).click();
+  await panel.locator("[data-panel-photo]:visible").click({ position: { x: 150, y: 60 } });
+  sheet = await upload("film.mp4", "video/mp4", Buffer.from("....ftypisom....avc1...."));
+  await expect(panel.locator("video")).toHaveAttribute("src", /film\.mp4/);
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect.poll(async () => (await stored(page)).pages_drafts[0]?.data.sections[1].itemPhotos?.r1?.photoUrl).toMatch(/film\.mp4$/);
+  await panel.getByRole("tab", { name: "Duplex" }).click();
+  await expect(panel.locator("video")).toHaveCount(0);
+  await page.keyboard.press("ArrowRight");
+  await expect(panel.getByRole("tab", { name: "Clinic" })).toBeFocused();
 });
