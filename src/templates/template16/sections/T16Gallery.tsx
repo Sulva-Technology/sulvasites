@@ -2,20 +2,14 @@
 
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
-import { isVideoUrl } from "@/lib/media";
-import { GalleryLayout, useOpenPhoto } from "@/templates/shared/gallery";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { useSectionEditor } from "@/templates/shared/edit";
 
 type Item = { url: string; alt: string };
 
+/** The caption (when there is one) names the photo, so the image itself stays unlabelled. */
 function Media({ img }: { img: Item }) {
-  const opens = useOpenPhoto(img);
-  if (isVideoUrl(img.url)) {
-    return <video src={img.url} autoPlay loop muted playsInline preload="metadata" aria-label={img.alt || "Video"} {...opens} />;
-  }
-  // The caption (when there is one) names the photo, so the image itself stays unlabelled.
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={img.url} alt={img.alt ? "" : "Gallery photo"} loading="lazy" {...opens} />;
+  return <GalleryMedia img={img} alt={img.alt ? "" : "Gallery photo"} />;
 }
 
 /** "Moments": a rounded mosaic — the first photo spans two rows and columns; captions fade up from the bottom. */

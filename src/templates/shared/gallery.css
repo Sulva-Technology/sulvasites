@@ -43,7 +43,7 @@
 }
 
 /* Captions laid over a picture would cover a video's play controls. */
-.ss-video ~ figcaption { display: none; }
+.ss-video[controls] ~ figcaption { display: none; }
 .t17-plate .ss-video ~ figcaption, .t4-shot .ss-video ~ figcaption { display: block; }
 
 /* A picture that opens full screen. Words laid over it let the tap through. */

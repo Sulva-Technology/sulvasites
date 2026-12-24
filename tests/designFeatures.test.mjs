@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { bookingWhatsAppLink } from "../src/lib/booking/core.ts";
 import { bookingHref, isBookingLabel, withBookingLinks } from "../src/lib/booking/links.ts";
-import { isVideoUrl, photosOnly } from "../src/lib/media.ts";
+import { isVideoUrl, photosOnly, videoPoster } from "../src/lib/media.ts";
 import { render } from "./fixtures/renderDesigns.mjs";
 
 const seo = { title: "", description: "" };
@@ -20,6 +20,12 @@ test("videos are told apart from pictures by their address", () => {
   for (const u of ["https://x/a.jpg", "https://x/mp4", "", null, undefined]) assert.ok(!isVideoUrl(u), String(u));
   assert.deepEqual(photosOnly([{ url: "a.mp4" }, { url: "b.jpg" }]), [{ url: "b.jpg" }]);
   assert.deepEqual(photosOnly(undefined), []);
+});
+
+test("a video's cover is found from its name", () => {
+  assert.equal(videoPoster("https://x/s1/videos/1-film.poster.mp4#t=0.001"), "https://x/s1/videos/1-film.poster.jpg");
+  assert.equal(videoPoster("https://x/1-film.poster.webm"), "https://x/1-film.poster.jpg");
+  for (const u of ["https://x/film.mp4", "https://x/poster.mp4", "https://x/film.poster.jpg", ""]) assert.equal(videoPoster(u), undefined, u);
 });
 
 test("booking buttons are recognised by what they say", () => {

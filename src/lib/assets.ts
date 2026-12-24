@@ -23,6 +23,8 @@ export const SITE_IMAGE_TYPES = [
 /** What the file picker offers. A phone's .mov is stored as MP4: the same kind of file under another name. */
 export const SITE_VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 const VIDEO_MAX_MB = 50;
+/** What may be picked: the browser makes it smaller before it is uploaded. */
+const VIDEO_PICK_MAX_MB = 500;
 
 export function safeFilename(filename: string) {
   const base = filename.trim().toLowerCase();
@@ -141,30 +143,45 @@ async function isHevc(file: File): Promise<boolean> {
   return (await read(file.slice(0, part))) || (await read(file.slice(-part)));
 }
 
-/** Uploads a gallery video next to the site's pictures and returns its public URL. */
-export async function uploadSiteVideo(siteId: string, file: File): Promise<string> {
+/** Every upload has an address of its own, so browsers may keep it for a year. */
+const KEEP = "31536000";
+
+/**
+ * Uploads a gallery video next to the site's pictures and returns its public URL. The browser first makes it lighter
+ * and takes a cover from it, where it can. `onProgress` hears how far that is, from 0 to 1, and then 1 while it uploads.
+ */
+export async function uploadSiteVideo(siteId: string, file: File, onProgress?: (done: number) => void): Promise<string> {
   if (!SITE_VIDEO_TYPES.includes(file.type)) throw new Error("Please choose an MP4, MOV or WebM video.");
-  if (file.size > VIDEO_MAX_MB * 1024 * 1024) {
-    throw new Error(`Videos can be up to ${VIDEO_MAX_MB} MB, and this one is ${Math.ceil(file.size / 1024 / 1024)} MB. Trim it, or export it at 720p, then try again.`);
+  const mb = (size: number) => Math.ceil(size / 1024 / 1024);
+  if (file.size > VIDEO_PICK_MAX_MB * 1024 * 1024) {
+    throw new Error(`This video is ${mb(file.size)} MB, which is too big to prepare here. Trim it, then try again.`);
   }
-  if (file.type !== "video/webm" && (await isHevc(file))) {
+  const { prepareVideo } = await import("@/lib/prepareVideo");
+  const { video, type, poster } = await prepareVideo(file, onProgress);
+  if (video === file && type !== "video/webm" && (await isHevc(file))) {
     throw new Error("Many phones can't play this video's format (HEVC). When you pick it on iPhone, tap Options and choose Most Compatible. On a computer, export it as H.264 MP4.");
   }
-  const webm = file.type === "video/webm";
-  const type = webm ? "video/webm" : "video/mp4";
-  // The ending is how galleries know it is a video.
-  const name = `${safeFilename(file.name).replace(/\.[^.]*$/, "")}.${webm ? "webm" : "mp4"}`;
-  const path = `${siteId}/videos/${Date.now()}-${name}`;
+  if (video.size > VIDEO_MAX_MB * 1024 * 1024) {
+    throw new Error(`Videos can be up to ${VIDEO_MAX_MB} MB, and this one is ${mb(video.size)} MB${video === file ? "" : " even after we made it smaller"}. Trim it, or export it at 720p, then try again.`);
+  }
+  onProgress?.(1);
 
   const supabase = await getAuthenticatedClient();
-  const { error } = await supabase.storage.from("site-assets").upload(path, new File([file], name, { type }), { contentType: type, upsert: false });
+  const bucket = supabase.storage.from("site-assets");
+  const base = `${siteId}/videos/${Date.now()}-${safeFilename(file.name).replace(/\.[^.]*$/, "").replace(/\./g, "-")}`;
+  // The video's name says whether it has a cover (videoPoster in lib/media.ts), so the cover goes up first.
+  const covered = !!poster && !(await bucket.upload(`${base}.poster.jpg`, poster, { contentType: "image/jpeg", cacheControl: KEEP, upsert: false })).error;
+  // The ending is how galleries know it is a video.
+  const path = `${base}${covered ? ".poster" : ""}.${type === "video/webm" ? "webm" : "mp4"}`;
+  const { error } = await bucket.upload(path, new File([video], path.split("/").pop()!, { type }), { contentType: type, cacheControl: KEEP, upsert: false });
   if (error) {
+    if (covered) await bucket.remove([`${base}.poster.jpg`]);
     // Migration 045 has not been run on this database yet.
     if (/mime type|maximum allowed size/i.test(error.message)) throw new Error("Video upload isn't switched on yet. Please contact Sulvatech support.");
     throw new Error("Your video couldn't be uploaded. Check your connection and try again.");
   }
   await supabase.from("assets").insert({
-    site_id: siteId, path, mime_type: type, size_bytes: file.size || null, meta: { originalFilename: file.name, kind: "video" },
+    site_id: siteId, path, mime_type: type, size_bytes: video.size || null, meta: { originalFilename: file.name, kind: "video" },
   });
   return getPublicAssetUrl(path);
 }

@@ -24,9 +24,14 @@ export default function PhotoViewer({ images, startAt, onClose }: { images: Gall
     slides.scrollLeft = startAt * slides.clientWidth;
   }, [startAt]);
 
-  // A video left behind stops talking.
+  // The video on show plays, with sound: someone tapped to see it. One left behind stops talking.
   useEffect(() => {
-    row.current?.querySelectorAll("li").forEach((li, i) => { if (i !== at) li.querySelector("video")?.pause(); });
+    row.current?.querySelectorAll("li").forEach((li, i) => {
+      const video = li.querySelector("video");
+      if (i !== at) video?.pause();
+      // Where the browser wants another tap first, the controls are there for it.
+      else video?.play().catch(() => {});
+    });
   }, [at]);
 
   // The browser reports the close a moment later; waiting for it would shut a photo opened in between.
@@ -63,7 +68,7 @@ export default function PhotoViewer({ images, startAt, onClose }: { images: Gall
         {images.map((img, i) => (
           // A tap beside the photo closes the viewer; the ✕ does the same for keyboards.
           <li key={i} inert={i !== at} onClick={(e) => { if (e.target === e.currentTarget) close(); }}>
-            <GalleryMedia img={{ ...img, url: photoKey(img.url) }} alt={img.alt || `Photo ${i + 1}`} soon={Math.abs(i - at) <= 1} />
+            <GalleryMedia img={{ ...img, url: photoKey(img.url) }} alt={img.alt || `Photo ${i + 1}`} soon={Math.abs(i - at) <= 1} loop />
           </li>
         ))}
       </ul>

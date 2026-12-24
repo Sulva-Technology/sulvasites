@@ -22,7 +22,16 @@ export default function T3WorkPanel({ entries, fallback, line, businessName }: {
   const tabs = useRef<HTMLDivElement>(null);
   const active = Math.min(picked, entries.length - 1);
 
+  const panes = useRef<HTMLDivElement>(null);
+
   function pick(i: number) {
+    if (i === active) {
+      // Its video is already on show: start it, silently like the others, unless it is playing.
+      const video = panes.current?.children[i]?.querySelector("video");
+      if (!video?.paused) return;
+      video.muted = true;
+      return void video.play().catch(() => {});
+    }
     setPicked(i);
     setTapped(true);
   }
@@ -55,7 +64,7 @@ export default function T3WorkPanel({ entries, fallback, line, businessName }: {
           </button>
         ))}
       </div>
-      <div className="t3-window-panes">
+      <div ref={panes} className="t3-window-panes">
         {entries.map((entry, i) => {
           const own = entry.photoUrl ? { url: entry.photoUrl, alt: entry.title } : null;
           const media = own ?? fallback;

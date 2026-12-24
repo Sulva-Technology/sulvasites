@@ -251,6 +251,21 @@ test("a gallery takes a video and can be swiped sideways", async ({ page }) => {
   await expect.poll(() => row.evaluate((n) => n.scrollLeft)).toBeGreaterThan(50);
 });
 
+test("an uploaded video gets a cover made from it", async ({ page, browserName }) => {
+  test.skip(browserName !== "chromium", "the test builds of Firefox and Safari cannot read video files");
+  // Browsers only read and write video for pages at a secure address.
+  await page.route("https://app.example/", (route) => route.fulfill({ contentType: "text/html", body: "" }));
+  await page.goto("https://app.example/");
+  await open(page, site({ template: "t3" }));
+  await section(page, 2).getByText("Photos", { exact: true }).scrollIntoViewIfNeeded();
+  await section(page, 2).locator("img").first().click();
+  await page.getByRole("dialog").locator('input[type="file"]').setInputFiles({ name: "My film.v2.webm", mimeType: "video/webm", buffer: await readFile("tests/browser/clip.webm") });
+  const video = section(page, 2).locator("video");
+  // MP4 where the browser can write one with its sound, else the file as it was picked.
+  await expect(video).toHaveAttribute("src", /files\.example\/s1\/videos\/\d+-my-film-v2\.poster\.(mp4|webm)#t=0\.001$/);
+  await expect(video).toHaveAttribute("poster", /my-film-v2\.poster\.jpg$/);
+});
+
 test("Atelier's home panel: a tab opens each service, and takes a photo or a video", async ({ page }) => {
   const db = site({ template: "t3", items: [{ id: "r1", site_id: "s1", kind: "service", position: 0, name: "Videography", price_kobo: null, active: true, data: { description: "Films" } }] });
   db.pages[0].data.sections.splice(1, 0, { type: "services", items: [{ title: "Old", desc: "" }] });

@@ -3,19 +3,13 @@
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
-import { GalleryLayout, useOpenPhoto } from "@/templates/shared/gallery";
-import { isVideoUrl } from "@/lib/media";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 
 type Item = { url: string; alt: string };
 
-function Media({ img, eager }: { img: Item; eager?: boolean }) {
-  const opens = useOpenPhoto(img);
-  if (isVideoUrl(img.url)) {
-    return <video src={img.url} autoPlay loop muted playsInline preload="metadata" aria-label={img.alt || "Video"} {...opens} />;
-  }
-  // The caption (when there is one) names the photo, so the image itself stays unlabelled.
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src={img.url} alt={img.alt ? "" : "Gallery photo"} loading={eager ? "eager" : "lazy"} {...opens} />;
+/** The caption (when there is one) names the photo, so the image itself stays unlabelled. */
+function Media({ img }: { img: Item }) {
+  return <GalleryMedia img={img} alt={img.alt ? "" : "Gallery photo"} />;
 }
 
 /**
