@@ -6,6 +6,7 @@
 </style></head><body><div id="root"></div>
 <script type="module">
 import { W,H,el,img,css,show,seg,out,inn,io,expo,back,lerp,clamp,rnd,mark,lockup,finish } from "/lib.js";
+import { person, cloth } from "/people.js";
 const film=new URLSearchParams(location.search).get("film"), E=(await(await fetch("/shorts.json")).json())[film];
 const FILMS={};
 // ================= 1. the receipt =================
@@ -104,11 +105,6 @@ FILMS.danfo=()=>{
   const near=strip(2,(e,k)=>{for(let i=0;i<8;i++){const h=170+rnd(i+20)*190,x=k*2000+i*250;const b=el(e,"","",{left:x+"px",top:1300-h+"px",width:"236px",height:h+"px",background:["#9b3f4a","#7c3550","#a9553f","#6b3a5c"][i%4]});el(b,"","",{left:"-8px",right:"-8px",top:"-14px",height:"26px",background:"#5b2b41"});for(let j=0;j<3;j++)el(b,"","",{left:24+j*70+"px",top:"44px",width:"44px",height:"58px",background:j%2?"#ffd98a":"#4d2540"});const u=el(b,"","",{left:"20px",bottom:0,width:"196px",height:"66px",background:["#f7c12d","#39a36b","#2f7de0","#e4573d"][i%4]});el(u,"","",{left:0,right:0,top:"-22px",height:"26px",background:"repeating-linear-gradient(90deg,#fff 0 20px,#d8432f 20px 40px)"})}});
   el(cam,"","",{left:0,top:"1296px",width:W+"px",height:"40px",background:"#b89a7a"}); el(cam,"","",{left:0,top:"1336px",width:W+"px",height:"800px",background:"#3b3a42"});
   const dash=el(cam,"","",{left:"-400px",top:"1628px",width:"2400px",height:"18px",background:"repeating-linear-gradient(90deg,#f4e9c8 0 150px,transparent 150px 300px)"});
-  const skin=["#5a3420","#7a4a2c","#40261a","#8a5632","#6a3d24"],cloth=["#2f7de0","#e4573d","#39a36b","#f3efe6","#a44bd0","#ff8fb1","#17324f"];
-  const person=(par,i,s=1)=>{const p=el(par,"","",{width:110*s+"px",height:150*s+"px"});const c=skin[i%5],h=i%4;el(p,"","",{left:5*s+"px",top:96*s+"px",width:100*s+"px",height:70*s+"px",borderRadius:`${46*s}px ${46*s}px 0 0`,background:cloth[(i*3)%7]});
-    if(h===0)el(p,"","",{left:14*s+"px",top:0,width:82*s+"px",height:82*s+"px",borderRadius:"50%",background:"#15100e"});if(h===2)el(p,"","",{left:8*s+"px",top:-4*s+"px",width:94*s+"px",height:60*s+"px",borderRadius:"50% 50% 30% 30%",background:cloth[(i+2)%7]});
-    const f=el(p,"","",{left:22*s+"px",top:18*s+"px",width:66*s+"px",height:80*s+"px",borderRadius:"46%",background:c});if(h===1||h===3)el(p,"","",{left:20*s+"px",top:10*s+"px",width:70*s+"px",height:34*s+"px",borderRadius:"50% 50% 20% 20%",background:"#15100e"});
-    [18,40].forEach(x=>el(f,"","",{left:x*s+"px",top:34*s+"px",width:9*s+"px",height:11*s+"px",borderRadius:"50%",background:"#fff"}));const m=el(f,"","",{left:22*s+"px",top:58*s+"px",width:22*s+"px",height:10*s+"px",borderBottom:`${5*s}px solid #2a120b`,borderRadius:"0 0 50% 50%"});return{p,m}};
   const bus=(body,stripe,txt,board)=>{const b=el(cam,"","",{left:"70px",top:"960px",width:"960px",height:"640px"});
     el(b,"","",{left:"40px",top:"596px",width:"880px",height:"40px",borderRadius:"50%",background:"rgba(0,0,0,.35)"});
     const s=el(b,"","",{left:0,top:0,width:"960px",height:"560px",borderRadius:"70px 150px 40px 40px",background:body,boxShadow:"inset 0 -26px 0 rgba(0,0,0,.16), inset 0 14px 0 rgba(255,255,255,.28)"});

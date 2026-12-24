@@ -1,5 +1,5 @@
 // Renders one launch film. Usage:
-//   node promo/launch/render.mjs <trailer|product|minimal|viral|receipt|wall|danfo|flyer> <wide|square|tall> stills 1.2,3.4
+//   node promo/launch/render.mjs <trailer|product|minimal|viral|receipt|wall|danfo|flyer|calculator|airport|var|shutter> <wide|square|tall> stills 1.2,3.4
 //   node promo/launch/render.mjs <film> <shape> video [workers]
 // The films "tutorial" and "admin" live in promo/tutorial and take their length from their timeline.json.
 import { createRequire } from "node:module";
@@ -30,7 +30,7 @@ const srv = createServer((req, res) => {
   res.writeHead(200, { "content-type": TYPES[extname(f)] || "application/octet-stream" }); res.end(readFileSync(f));
 }).listen(0, "127.0.0.1");
 await new Promise((r) => srv.on("listening", r));
-const url = `http://127.0.0.1:${srv.address().port}/${["tutorial", "admin"].includes(film) ? "tut/tutorial" : film in SHORTS ? "shorts" : film}.html?film=${film}&w=${W}&h=${H}${shape === "tall" ? "&v=1" : ""}`;
+const url = `http://127.0.0.1:${srv.address().port}/${["tutorial", "admin"].includes(film) ? "tut/tutorial" : film in SHORTS ? SHORTS[film].page || "shorts" : film}.html?film=${film}&w=${W}&h=${H}${shape === "tall" ? "&v=1" : ""}`;
 async function open() {
   const b = await pw.chromium.launch({ executablePath: process.env.CHROME || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });

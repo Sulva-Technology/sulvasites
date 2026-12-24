@@ -12,6 +12,10 @@ Three launch videos for Sulva Sites, each in a different style. Pictures, motion
 | `wall` | Short: THIS HOUSE IS NOT FOR SALE, corrected with a paintbrush. | 14 s | tall |
 | `danfo` | Short: your customer's journey to pay you, by danfo. Everybody gets down. | 17 s | tall |
 | `flyer` | Short: a customer keeps tapping the BOOK NOW on a flyer. | 15 s | tall |
+| `calculator` | Shop short: how vendors calculate price, then the same perfume with its price on the page. | 17 s | tall |
+| `shutter` | Shop short: "Back in 5 minutes", until the shutter opens on a real shop at 2am. | 16 s | tall |
+| `var` | Shop short: two people paid for the last bottle. VAR check. | 17 s | tall |
+| `airport` | Shop short: customers' questions on a delayed departures board. | 17 s | tall |
 
 Finished files go to `promo/out/launch/sulva-<film>-<shape>.mp4` (not in git).
 
@@ -38,6 +42,9 @@ The `viral` film is timed to its voiceover. Its words are in `viral.json`; after
 `python promo/launch/viral.py <kokoro.onnx> <voices.bin>` (voice, timing and sound), then render. It reuses the booking
 page filmed by `promo/tutorial/capture-admin.mjs`, by frame number, so check those pictures after refilming.
 
-The four shorts share `shorts.html`; their timings are in `shorts.json`. `python promo/launch/shorts.py` mixes their sound
-from real recordings in `promo/audio/src`. Two of the songs need a credit in the caption: see `promo/audio/src/CREDITS.md`
+The shorts share `shorts.html`, and the shop ones `shopshorts.html` (their shop pictures come from `capture-shop.mjs`); their timings are in `shorts.json`. `python promo/launch/shorts.py` mixes their sound
+from real recordings in `promo/audio/src`. Some of the songs need a credit in the caption: see `promo/audio/src/CREDITS.md`
 and the ready-made captions in `shorts-captions.md`.
+
+`var` must not suggest that two people paying at the same moment is prevented: stock drops when a payment is confirmed, and a
+clash is only flagged on the order. That is why its two payments are four hours apart.

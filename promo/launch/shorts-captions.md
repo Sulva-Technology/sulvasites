@@ -1,4 +1,4 @@
-# Captions for the four shorts
+# Captions for the shorts
 
 Post the caption, then the pinned comment as the first comment. Check each hashtag in the app's search before posting.
 
@@ -51,3 +51,57 @@ Cover text: **WHAT "DM FOR PRICE" COST YOU TODAY**
 > #DMForPrice #LagosVendor #SmallBusinessNigeria #NaijaTok #SulvaSites
 
 Pinned comment: *Customers, confess: what did you almost buy this week before they said "DM for price"?*
+
+# E-commerce set
+
+These four show the online shop, which is on the Commerce plan.
+
+## 5. `calculator`
+
+Cover text: **HOW VENDORS CALCULATE PRICE**
+
+> Real price: ₦54,000. Then she sent "hi dear" with an iPhone. 😭
+> Which button has a vendor pressed on YOU?
+> Write the price once and let everybody see the same one: sulvasites.com, 7 days free.
+> Music: Ijego by Ugo Mbaise (Free Music Archive), CC BY 4.0, edited.
+>
+> #PerfumeVendorLagos #LagosVendor #NaijaTok #OnlineShoppingNigeria #SulvaSites
+
+Pinned comment: *Which button is missing from this calculator? Best answer goes in part 2.*
+
+## 6. `shutter`
+
+Cover text: **BACK IN 5 MINUTES**
+
+> Back in 5 minutes. Since 8am. 😭
+> What is the best excuse you have ever seen on a locked shop?
+> Open one that takes orders at 2am: sulvasites.com, 7 days free.
+> Music: Ogo Di Mma by Ugo Mbaise (Free Music Archive), CC BY 4.0, edited.
+>
+> #LagosBusiness #NaijaTok #ShopOwner #FurnitureLagos #SulvaSites
+
+Pinned comment: *Finish it: "Back in 5 minutes, I just went to..."*
+
+## 7. `var`
+
+Cover text: **VAR CHECK: POSSIBLE DOUBLE SALE**
+
+> 90+4. One bottle. Two alerts. The vendor is still posting "available". 📺
+> Refund Emeka, or find another bottle by force? You be the referee.
+> A shop that marks itself sold out: sulvasites.com, 7 days free.
+>
+> #FoodstuffVendor #LagosVendor #NaijaTok #SmallBusinessNigeria #SulvaSites
+
+Pinned comment: *Vendors: have you ever sold one item to two people? What happened next?*
+
+## 8. `airport`
+
+Cover text: **DM INTERNATIONAL AIRPORT**
+
+> Flight "How much?" is delayed by 5 hours. We apologise for nothing. ✈️
+> Send this to the vendor whose DM you are still sitting inside.
+> Price, stock, size and delivery, answered on the page: sulvasites.com, 7 days free.
+>
+> #InstagramVendor #ThriftNigeria #LagosVendor #NaijaTok #SulvaSites
+
+Pinned comment: *What is the longest a vendor has kept you waiting for a price?*

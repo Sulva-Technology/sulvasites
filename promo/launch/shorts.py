@@ -1,4 +1,4 @@
-"""Sound for the four shorts: real recordings only (see audio/src/CREDITS.md).
+"""Sound for the shorts: real recordings only (see audio/src/CREDITS.md).
 
   python3 shorts.py            writes ../audio/launch_<film>.wav
 Event times come from shorts.json, which the pictures read too.
@@ -120,6 +120,41 @@ def flyer():
     for t, q in zip([e[k] for k in ev] + [e["open"] - .1, e["price"] + .45, e["time"] - .1, e["book"]], hits):
         a = max(0, q * 240 - 960); x = tp[a:a + int(.16 * SR)].copy(); m.add(t - .02, edges(x / np.abs(x).max() * (.5 if t < e["cant"] else .32), .002, .05))
     m.save("flyer")
+
+
+def fx(name, start, dur, db, fade=0.03): return edges(bright(load(name, start, dur), db), 0.004, fade)
+
+
+def calculator():
+    e = E["calculator"]; m = Mix(e["dur"]); s0 = hit("ijego", 12 + e["site"]) - e["site"]
+    music(m, "ijego", s0, 0, e["eq"], -19); music(m, "ijego", s0, e["site"], e["dur"], -16, out=0.3)
+    c = load("calculator", 0, .5); c = c[max(0, int(np.abs(c).max(1).argmax()) - 480):][: int(.18 * SR)]; c = edges(c / np.abs(c).max() * .6, .002, .06)
+    for k in ("k1", "k2", "k3", "k4", "k5", "k6", "k7", "eq"): m.add(e[k] - .01, c.copy())
+    for k in ("size", "add"): m.add(e[k] - .01, c.copy(), -6)
+    m.add(e["eq"] + .35, edges(level(load("stadium", 2.6, 1.5), -21), .1, .5)); m.save("calculator")
+
+
+def airport():
+    e = E["airport"]; m = Mix(e["dur"]); s0 = hit("panama-lounge", 10 + e["flip"]) - e["flip"]
+    music(m, "panama-lounge", s0, 0, e["call"], -20, "highpass=f=250,lowpass=f=3500"); music(m, "panama-lounge", s0, e["flip"], e["dur"], -16, out=0.3)
+    for i, k in enumerate(("r1", "r2", "r3", "r4", "r5")): m.add(e[k], fx("split-flap", 2 + i * 1.3, .7, -30, .12))
+    m.add(e["call"], edges(level(load("chime", 0, 2.4), -17), .01, .5)); m.add(e["flip"], fx("split-flap", 12, 1.5, -29, .3)); m.add(e["end"], fx("split-flap", 15, .9, -32, .3)); m.save("airport")
+
+
+def var():
+    e = E["var"]; m = Mix(e["dur"]); s0 = hit("the-brass-brigade", 24 + e["site"]) - e["site"]
+    music(m, "the-brass-brigade", s0, e["cards"], e["dec"], -20); music(m, "the-brass-brigade", s0, e["site"], e["dur"], -16, out=0.3)
+    m.add(0, edges(level(load("stadium", 0, 5), -19), .01, .8)); m.add(e["dec"], edges(level(load("stadium", 2.6, 3.7), -16), .02, .8))
+    m.add(e["whistle"], edges(level(load("whistle", 0, .57), -15))); m.add(e["dec"] - .35, edges(level(load("whistle", 0, .57), -17)))
+    m.save("var")
+
+
+def shutter():
+    e = E["shutter"]; m = Mix(e["dur"]); s0 = hit("ogo-di-mma", 9 + e["open"] + 1.1) - e["open"] - 1.1
+    music(m, "ogo-di-mma", s0, 0, e["open"], -23, "highpass=f=220,lowpass=f=3000"); music(m, "ogo-di-mma", s0, e["open"] + 1.1, e["dur"], -16, out=0.3)
+    for k in ("c1", "c2", "c3", "c4"): m.add(e[k] - .05, edges(level(load("knock", .08, .5), -15), .003, .1))
+    roll = load("shutter"); n = int(1.3 * SR); q = max(range(0, len(roll) - n, SR // 20), key=lambda k: min(np.abs(roll[k + j * n // 6:k + (j + 1) * n // 6]).mean() for j in range(6)))
+    m.add(e["open"], edges(level(roll[q + int(.35 * SR):][:n], -14), .02, .25))  # the steadiest stretch of the shutter rolling; m.add(e["cycle"], edges(level(load("chime", 0, 1.4), -22), .01, .5)); m.save("shutter")
 
 
 for f in sys.argv[1:] or list(E): globals()[f]()
