@@ -19,6 +19,7 @@ import { collectHours, findSizeGuideHtml, T13Provider } from "./ctx";
 import T13Sections from "./sections/T13Sections";
 import CartDrawer from "./shop/CartDrawer";
 import ShopViews from "./shop/ShopViews";
+import { photosOnly } from "@/lib/media";
 import "./template13.css";
 
 const FONTS =
@@ -30,7 +31,7 @@ function galleryPhotos(pages: Array<PageData | undefined>) {
   for (const page of pages) {
     for (const s of page?.sections ?? []) {
       if (s?.type !== "gallery") continue;
-      for (const img of s.images ?? []) {
+      for (const img of photosOnly(s.images)) {
         const url = img.url?.trim();
         if (url && !seen.has(url)) {
           seen.add(url);

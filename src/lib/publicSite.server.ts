@@ -3,12 +3,13 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 
 import { getPublicAssetUrl } from "@/lib/assets";
-import { BLOG_NAV_KEY, blogLabelFor } from "@/lib/blog/blogPath";
+import { navPagesFrom } from "@/lib/navPages";
 import { hasPublishedPosts } from "@/lib/blog/load.server";
 import { normalizeHostname } from "@/lib/domains";
 import { primaryHostFor } from "@/lib/search/siteHosts.server";
 import type { PageData, PageKey } from "@/lib/pageSchema";
 import { validatePageData } from "@/lib/pageSchema";
+import { fillPages } from "@/lib/sharedContent";
 import {
   resolveSiteByHostname,
   resolveSiteBySlug,
@@ -16,7 +17,6 @@ import {
 } from "@/lib/siteResolver.server";
 import { supabaseServer } from "@/lib/supabase/server";
 import { businessJsonLd, fallbackDescription, fallbackTitle } from "@/lib/seo/businessSchema";
-import { labelForPageKey, sortPageKeys } from "@/templates/pagePresets";
 import type { NavPage } from "@/templates/registry";
 import { loadBookingConfig } from "@/lib/booking/config.server";
 import { requireServiceClient } from "@/lib/shop/serviceClient.server";
@@ -116,6 +116,36 @@ export const loadPublicSite = cache(
   },
 );
 
+/** Every published extra page with its content, in the order shared lists are borrowed in. */
+const loadPublishedExtras = cache(async (siteId: string): Promise<Array<{ key: string; data: PageData }>> => {
+  const { data, error } = await supabaseServer().from("extra_pages").select("key, data").eq("site_id", siteId).eq("status", "published");
+  if (error || !data) return [];
+  return (data as Array<{ key: string; data: unknown }>)
+    .map(({ key, data }) => ({ key, data: validatePageData(data).ok ? (data as PageData) : EMPTY_PAGE }))
+    .sort((a, b) => (a.key < b.key ? -1 : 1));
+});
+
+const EMPTY_PAGE: PageData = { seo: { title: "", description: "" }, sections: [] };
+
+/**
+ * The site's pages as visitors see them: a list left empty on one page (works, services, reviews...) shows
+ * the one the site already has on another, so owners add things once. See lib/sharedContent.ts.
+ */
+export const loadSharedPages = cache(async (ctx: PublicSiteContext): Promise<{ core: SiteData["pages"]; extra: Map<string, PageData> }> => {
+  const { pages, site } = ctx.siteData;
+  const extras = await loadPublishedExtras(site.id);
+  const filled = fillPages([
+    { key: "home", data: pages.home },
+    { key: "about", data: pages.about },
+    { key: "contact", data: pages.contact },
+    ...extras.map((e) => ({ key: `p/${e.key}`, data: e.data })),
+  ]);
+  return {
+    core: { home: filled.get("home")!, about: filled.get("about")!, contact: filled.get("contact")! },
+    extra: new Map(extras.map((e) => [e.key, filled.get(`p/${e.key}`)!])),
+  };
+});
+
 /**
  * Published extra pages for the site's navigation, in template-preset order, then "Blog" once a
  * post is published (it replaces any extra page keyed "blog").
@@ -123,20 +153,13 @@ export const loadPublicSite = cache(
 export const loadNavPages = cache(
   async (siteId: string, templateKey: string): Promise<NavPage[]> => {
     const db = requireServiceClient();
-    const [{ data, error }, blog, booking] = await Promise.all([
-      supabaseServer().from("extra_pages").select("key").eq("site_id", siteId).eq("status", "published"),
+    const [extras, blog, booking] = await Promise.all([
+      loadPublishedExtras(siteId),
       hasPublishedPosts(siteId),
       db ? loadBookingConfig(db, siteId) : null,
     ]);
-    const keys = error || !data ? [] : (data as Array<{ key: string }>).map((r) => r.key);
-    const pages: NavPage[] = sortPageKeys(templateKey, keys)
-      .filter((key) => !(blog && key === BLOG_NAV_KEY))
-      // The real booking page replaces a text-only "Book" page in the menu.
-      .filter((key) => !(booking && key === "book"))
-      .map((key) => ({ key, label: labelForPageKey(templateKey, key) }));
-    if (blog) pages.push({ key: BLOG_NAV_KEY, label: blogLabelFor(templateKey), href: "/blog" });
-    if (booking) pages.push({ key: "booking", label: "Book", href: "/book" });
-    return pages;
+    const keys = extras.map((e) => e.key);
+    return navPagesFrom(templateKey, keys, { blog, booking: !!booking });
   },
 );
 
@@ -229,7 +252,14 @@ export function buildSiteMetadata(ctx: PublicSiteContext, page: PublicPage): Met
       images: ogImageUrl ? [ogImageUrl] : logoUrl ? [logoUrl] : [],
     },
     icons: iconUrl
-      ? { icon: iconUrl, apple: iconUrl }
+      ? {
+          icon: [
+            // Only on the site's own address: elsewhere /favicon.ico is Sulva's.
+            ...(ctx.baseUrl === "" ? [{ url: `${origin}/favicon.ico`, sizes: "48x48" }] : []),
+            { url: iconUrl, type: "image/png", sizes: "192x192" },
+          ],
+          apple: { url: `${iconUrl}&for=apple`, sizes: "180x180" },
+        }
       : logoUrl
         ? { icon: logoUrl }
         : undefined,

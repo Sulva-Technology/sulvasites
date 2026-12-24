@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 
 import type { PageData } from "@/lib/pageSchema";
 import type { NavPage, TemplateProps } from "@/templates/registry";
+import { photosOnly } from "@/lib/media";
 import type { ColorMode } from "@/templates/shared/colorMode";
 
 export type T4Ctx = {
@@ -38,7 +39,7 @@ export function collectProductMedia(pages: PageData[]) {
   for (const page of pages) {
     for (const s of page?.sections ?? []) {
       if (s?.type === "gallery") {
-        for (const img of s.images ?? []) {
+        for (const img of photosOnly(s.images)) {
           const url = img.url?.trim();
           if (url && !seen.has(url)) {
             seen.add(url);

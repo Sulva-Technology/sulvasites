@@ -3,6 +3,7 @@
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { useFitsIndustry } from "@/templates/shared/fit";
 
 /**
@@ -32,27 +33,28 @@ export default function T10Gallery({ section, sectionIndex }: { section: Gallery
           </div>
         </header>
 
-        <div
-          className="t10-bento"
-          data-count={n >= 6 ? "many" : n}
-          data-rem={n >= 6 ? (n - 5) % 3 : undefined}
-          data-odd={(n - 1) % 2 === 1}
-        >
-          {images.map((img, idx) =>
-            img.url ? (
-              <figure key={idx} className="t10-bento-item t10-reveal">
-                {/* The description is shown (and read) once, as the figcaption below. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.url} alt="" loading="lazy" />
-                {img.alt ? <figcaption>{img.alt}</figcaption> : null}
-              </figure>
-            ) : (
-              <figure key={idx} className="t10-bento-item t10-bento-empty">
-                <span>Photo {idx + 1}</span>
-              </figure>
-            ),
-          )}
-        </div>
+        <GalleryLayout section={section}>
+          <div
+            className="t10-bento"
+            data-count={n >= 6 ? "many" : n}
+            data-rem={n >= 6 ? (n - 5) % 3 : undefined}
+            data-odd={(n - 1) % 2 === 1}
+          >
+            {images.map((img, idx) =>
+              img.url ? (
+                <figure key={idx} className="t10-bento-item t10-reveal">
+                  {/* The description is shown (and read) once, as the figcaption below. */}
+                  <GalleryMedia img={img} alt="" />
+                  {img.alt ? <figcaption>{img.alt}</figcaption> : null}
+                </figure>
+              ) : (
+                <figure key={idx} className="t10-bento-item t10-bento-empty">
+                  <span>Photo {idx + 1}</span>
+                </figure>
+              ),
+            )}
+          </div>
+        </GalleryLayout>
       </div>
     </section>
   );

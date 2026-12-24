@@ -1,0 +1,78 @@
+/*
+ * "Basket" (t21): groceries and foodstuff.
+ * Contrast: tomato headline on white glass 4:1 over a black photo (large type), green ink 7:1, white on green glass 5:1.
+ */
+.template21 {
+  --t21-accent: #c9300f;
+  --t21-accent2: #0b3f27;
+  --t21-ink: #0b3f27;
+  --t21-muted: #315a45;
+  --t21-bg: #eef7e6;
+  --t21-surface: #ffffff;
+  --t21-display: "Gabarito", "Trebuchet MS", system-ui, sans-serif;
+
+  --d-accent2: var(--t21-accent2);
+  --d-ink: var(--t21-ink);
+  --d-muted: var(--t21-muted);
+  --d-bg: var(--t21-bg);
+  --d-surface: var(--t21-surface);
+  --d-page: color-mix(in srgb, var(--t21-accent2) 82%, #38a85e);
+  --d-on: #fff;
+  --d-btn: var(--t21-accent2);
+  --d-btn-ink: #fff;
+  --d-pop: var(--t21-accent);
+  --d-pop-ink: #fff;
+  --d-deep-soft: #dff5e2;
+  --d-deep-edge: rgb(214 255 214 / 0.36);
+  --d-footer-link: #ffd23f;
+  --d-display: var(--t21-display);
+  --d-body: "Gabarito", system-ui, sans-serif;
+  --d-weight: 800;
+  --d-track: -0.025em;
+  --d-hero: clamp(54px, 8.6vw, 118px);
+  --d-hero-lh: 0.87;
+  --d-r: 30px;
+  --d-r-in: 20px;
+  --d-ratio: 4 / 3;
+  --d-card: 240px;
+  --d-glass: 79%;
+  --d-veil: 74%;
+  --d-ambient-blur: 34px;
+  --d-shade: rgb(0 24 10 / 0.26);
+}
+.template21[data-mode="dark"] {
+  --t21-accent: var(--t21-dark-accent, #ff8f70) !important;
+  --t21-accent2: var(--t21-dark-accent2, #052415) !important;
+  --t21-ink: var(--t21-dark-ink, #eefbe9) !important;
+  --t21-muted: var(--t21-dark-muted, #b0cfba) !important;
+  --t21-bg: var(--t21-dark-bg, #08291a) !important;
+  --t21-surface: var(--t21-dark-surface, #0f3a26) !important;
+  --d-btn: #d8f6d2;
+  --d-btn-ink: #06281a;
+  --d-pop-ink: #2b0a02;
+}
+.template21 :is(.gx-hero-title, .gx-panel .gx-h1, .gx-panel .gx-h2, .gx-shophead .gx-h1) { color: var(--t21-accent); font-weight: 900; letter-spacing: -0.035em; }
+.template21 .gx-lead { font-weight: 500; }
+.template21 .gx-price { font-size: 23px; font-weight: 800; }
+.template21 .gx-card { gap: 10px; }
+.template21 .gx-card-text { padding: 2px 6px 0; }
+.template21 .gx-card-line { font-size: 16px; }
+.template21 .gx-brand { color: var(--t21-accent); font-weight: 900; }
+.template21 .gx-menu .gx-brand { color: var(--t21-accent); }
+.template21 .gx-nav { flex: 0 1 auto; }
+
+.template21 .b21-hero .gx-hero-img { object-position: var(--photo-at, 50% 60%); }
+.template21 .b21-hero .gx-panel { width: min(660px, 100%); gap: 24px; }
+.template21 .b21-aisles { display: flex; flex-wrap: wrap; gap: 10px; }
+.template21 .b21-aisles a { display: inline-flex; align-items: center; min-height: 50px; padding: 10px 22px; border-radius: 99px; font-weight: 600; font-size: 18px; }
+.template21 .b21-aisles a:hover { background: var(--d-accent2); }
+.template21 .b21-sign { padding: 16px 30px 18px; border-radius: 99px; font-size: clamp(27px, 3vw, 36px); line-height: 1; }
+.template21 .b21-inside { color: var(--g-soft); }
+.template21 .b21-inside b { color: var(--g-ink); }
+.template21 .b21-bundle .gx-h2 { font-size: clamp(42px, 5vw, 66px); line-height: 0.93; }
+@media (max-width: 1240px) { .template21 .gx-header .gx-nav { display: none; } .template21 .gx-burger { display: grid; } }
+@media (max-width: 720px) {
+  .template21 .gx-price { font-size: 20px; }
+  .template21 .b21-aisles { flex-wrap: nowrap; overflow-x: auto; width: calc(100% + 24px); margin-inline: -12px; padding: 2px 12px 8px; scrollbar-width: none; }
+  .template21 .b21-aisles a { flex: none; font-size: 17px; }
+}

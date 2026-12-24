@@ -262,7 +262,7 @@ test("Pexels and Unsplash results map to choices; other hosts are dropped", () =
 
 test("library fallback only returns photos that really match, never a random category", () => {
   assert.ok(libraryMatches("team meeting").length > 0);
-  assert.deepEqual(libraryMatches("zebra striped handbag"), []);
+  assert.deepEqual(libraryMatches("zebra striped umbrella"), []);
   assert.deepEqual(libraryMatches("the and"), []);
 });
 
@@ -284,7 +284,7 @@ test("search uses the Pexels key, falls back to curated shots without keys", asy
   assert.match(f.calls[0].url, /query=red%20handbag/);
   assert.equal(found[0].source, "pexels");
 
-  const none = await searchProductPhotos("zebra striped handbag", { env: {}, fetch: f });
+  const none = await searchProductPhotos("zebra striped umbrella", { env: {}, fetch: f });
   assert.deepEqual(none, []);
 });
 

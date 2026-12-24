@@ -5,6 +5,7 @@ import type { UseCasesSection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
 import { planHref, useT11 } from "../ctx";
 import { IconArrow, IconGlass } from "../icons";
+import { itemPhoto } from "@/templates/shared/photos";
 
 /**
  * Use cases as "Occasions & venues": rounded photo cards (covers borrowed from the site's
@@ -46,10 +47,10 @@ export default function T11UseCases({ section, sectionIndex }: { section: UseCas
 
         <ul className="t11-venues" data-count={items.length}>
           {items.map((it, idx) => {
-            const cover = photos.length ? photos[(idx + 3) % photos.length] : null;
+            const cover = itemPhoto(it, photos.length ? photos[(idx + 3) % photos.length] : null);
             return (
               <li key={idx} className="t11-venue t11-reveal">
-                <div className="t11-venue-cover" data-photo={!!cover}>
+                <div className="t11-venue-cover" data-item-photo={idx} data-photo={!!cover}>
                   {cover ? (
                     // The title below names the card; the borrowed cover is decorative.
                     // eslint-disable-next-line @next/next/no-img-element

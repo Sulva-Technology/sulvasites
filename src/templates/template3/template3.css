@@ -561,8 +561,6 @@
 }
 
 .t3-window-list {
-  list-style: none;
-  margin: 0;
   padding: 10px;
   display: grid;
   align-content: start;
@@ -570,7 +568,13 @@
   border-right: 1px solid var(--t3-glass-line);
 }
 
-.t3-window-list li {
+.t3-window-list button {
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s, background 0.2s;
   display: grid;
   grid-template-columns: 36px 1fr;
   align-items: center;
@@ -581,16 +585,34 @@
   color: var(--t3-muted);
 }
 
-.t3-window-list li span {
+.t3-window-list button span {
   font-family: var(--t3-mono);
   font-size: 11.5px;
   font-weight: 400;
 }
 
-.t3-window-list li[data-active="true"] {
+.t3-window-list button:hover {
+  color: var(--t3-ink);
+}
+
+.t3-window-list button:focus-visible {
+  outline: 2px solid var(--t3-ink);
+  outline-offset: -2px;
+}
+
+.t3-window-list button[aria-selected="true"] {
   background: var(--t3-surface);
   color: var(--t3-ink);
   box-shadow: 0 1px 3px color-mix(in srgb, var(--t3-ink) 8%, transparent);
+}
+
+.t3-window-panes {
+  display: grid;
+  min-width: 0;
+}
+
+.t3-window-shot[hidden] {
+  display: none;
 }
 
 .t3-window-shot {
@@ -601,12 +623,13 @@
   background: linear-gradient(140deg, color-mix(in srgb, var(--t3-accent) 30%, #fff), color-mix(in srgb, #ffb38a 50%, #fff));
 }
 
-.t3-window-shot img {
+.t3-window-shot > :is(img, video) {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 .t3-window-shot > span {
@@ -634,6 +657,18 @@
   backdrop-filter: blur(16px) saturate(1.4);
   font-size: 13px;
   color: #111;
+}
+
+/* Clear of a video's play controls, with the whole video in view. */
+.t3-window-shot[data-video="true"] {
+  background: #000 !important;
+}
+.t3-window-shot > video {
+  object-fit: contain;
+}
+.t3-window-shot[data-video="true"] .t3-window-card {
+  top: 16px;
+  bottom: auto;
 }
 
 .t3-window-card b {
@@ -718,6 +753,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 .t3-portrait-img span {
@@ -1139,6 +1175,50 @@
   background: linear-gradient(140deg, var(--t3-ink), color-mix(in srgb, var(--t3-ink) 70%, var(--t3-accent)));
 }
 
+.t3-cover :is(img, video) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
+}
+
+/* Keeps the white title readable on any photo. */
+.t3-cover[data-photo="true"] {
+  color: #fff;
+}
+
+.t3-cover[data-photo="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(180deg, rgb(0 0 0 / 0.25), transparent 35%, transparent 45%, rgb(0 0 0 / 0.72));
+  pointer-events: none;
+}
+
+.t3-cover-num,
+.t3-cover-title {
+  z-index: 2;
+}
+
+.t3-cover-title {
+  position: relative;
+}
+
+/* The title moves up so a video's controls stay free. */
+.t3-cover[data-video="true"] {
+  align-items: flex-start;
+}
+.t3-cover[data-video="true"] :is(.t3-cover-num, .t3-cover-title) {
+  pointer-events: none;
+}
+
+.t3-cover[data-photo="true"] .t3-cover-num {
+  opacity: 0.7;
+}
+
 .t3-cover-num {
   position: absolute;
   top: clamp(16px, 2.4vw, 28px);
@@ -1196,7 +1276,7 @@
   background: var(--t3-surface);
 }
 
-.t3-shot img {
+.t3-shot :is(img, video) {
   width: 100%;
   height: auto;
   display: block;
@@ -1334,6 +1414,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   filter: grayscale(1);
   transition: filter 0.6s var(--t3-ease), transform 0.8s var(--t3-ease);
 }
@@ -1749,8 +1830,22 @@
     border-right: 0;
     border-bottom: 1px solid var(--t3-glass-line);
   }
-  .t3-window-list li:nth-child(n + 3) {
+  /* Every name stays in reach: the row swipes sideways. */
+  .t3-window-list {
+    display: flex;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .t3-window-list::-webkit-scrollbar {
     display: none;
+  }
+  .t3-window-list button {
+    flex: none;
+    grid-template-columns: auto auto;
+    gap: 8px;
+    min-height: 44px;
+    white-space: nowrap;
   }
   .t3-window-shot {
     min-height: 260px;

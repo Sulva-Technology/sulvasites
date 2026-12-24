@@ -12,6 +12,7 @@ import T8Team from "./T8Team";
 import T8Testimonials from "./T8Testimonials";
 import T8UseCases from "./T8UseCases";
 import T8Values from "./T8Values";
+import { mapSections } from "@/templates/shared/sectionMark";
 
 /** Renders every section type on any page, so sections added in the editor always show. */
 export default function T8Sections({ pageData }: { pageData: PageData }) {
@@ -21,7 +22,7 @@ export default function T8Sections({ pageData }: { pageData: PageData }) {
 
   return (
     <>
-      {sections.map((section, i) => {
+      {mapSections(sections, (section, i) => {
         const key = `${section.type}-${i}`;
         switch (section.type) {
           case "hero":

@@ -8,6 +8,7 @@ import { useSectionEditor } from "@/templates/shared/edit";
 import { buildTelLink, buildWhatsAppLink } from "@/templates/shared/links";
 import { shopHref, useT14 } from "../ctx";
 import { IconArrow } from "../icons";
+import { itemPhoto } from "@/templates/shared/photos";
 
 // Placeholder hints shown on empty fields while editing (never saved).
 const HINTS = [
@@ -63,7 +64,7 @@ export default function T14Services({
 
         <ol className="t14-how-grid">
           {items.map((it, idx) => {
-            const photo = photos.length ? photos[idx % photos.length] : null;
+            const photo = itemPhoto(it, photos.length ? photos[idx % photos.length] : null);
             return (
               <li key={idx} className="t14-how-card t14-paper t14-reveal" style={{ ["--d" as string]: idx % 3 }}>
                 <span className="t14-how-no" aria-hidden="true">
@@ -86,7 +87,7 @@ export default function T14Services({
                     onCommit={(next) => setItem("items", items, idx, { desc: next })}
                   />
                 ) : null}
-                <div className="t14-how-tile" data-photo={!!photo} aria-hidden="true">
+                <div className="t14-how-tile" data-item-photo={idx} data-photo={!!photo} aria-hidden="true">
                   {photo ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={photo.url} alt="" loading="lazy" />

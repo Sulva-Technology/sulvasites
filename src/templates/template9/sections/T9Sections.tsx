@@ -12,6 +12,7 @@ import T9Team from "./T9Team";
 import T9Testimonials from "./T9Testimonials";
 import T9UseCases from "./T9UseCases";
 import T9Values from "./T9Values";
+import { mapSections } from "@/templates/shared/sectionMark";
 
 /** Renders every section type on any page, so sections added in the editor always show. */
 export default function T9Sections({ pageData }: { pageData: PageData }) {
@@ -21,7 +22,7 @@ export default function T9Sections({ pageData }: { pageData: PageData }) {
 
   return (
     <>
-      {sections.map((section, i) => {
+      {mapSections(sections, (section, i) => {
         const key = `${section.type}-${i}`;
         switch (section.type) {
           case "hero":

@@ -3,6 +3,7 @@
 import { createContext, useContext } from "react";
 
 import type { PageData } from "@/lib/pageSchema";
+import { photosOnly } from "@/lib/media";
 import type { NavPage, TemplateProps } from "@/templates/registry";
 
 export type T1Ctx = {
@@ -37,7 +38,7 @@ export function collectCorporateMedia(pages: PageData[]) {
   for (const page of pages) {
     for (const s of page?.sections ?? []) {
       if (s?.type === "gallery") {
-        for (const img of s.images ?? []) {
+        for (const img of photosOnly(s.images)) {
           const url = img.url?.trim();
           if (url && !seen.has(url)) {
             seen.add(url);

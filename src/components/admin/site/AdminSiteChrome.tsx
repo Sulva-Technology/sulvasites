@@ -174,7 +174,7 @@ function ChromeHero({
         <>
           <PillButton href={`${base}/pages/home`}>Open editor</PillButton>
           <PillButton href={`${base}/preview`} variant="glass">
-            Preview
+            Preview and edit
           </PillButton>
           {published && host ? (
             <PillButton href={`https://${host}`} variant="glass" target="_blank" rel="noreferrer">

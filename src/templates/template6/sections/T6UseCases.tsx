@@ -5,6 +5,7 @@ import type { UseCasesSection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
 import { useT6 } from "../ctx";
 import { IconArrow, IconHome } from "../icons";
+import { itemPhoto } from "@/templates/shared/photos";
 
 const FALLBACK: UseCasesSection["items"] = [
   { title: "Four-bedroom family home", description: "Describe the property: location, size, standout features and what makes it special." },
@@ -49,11 +50,11 @@ export default function T6UseCases({ section, sectionIndex }: { section: UseCase
 
         <div className="t6-listings">
           {items.map((it, idx) => {
-            const photo = photos.length ? photos[idx % photos.length] : null;
+            const photo = itemPhoto(it, photos.length ? photos[idx % photos.length] : null);
             const featured = idx === 0 && items.length > 1;
             return (
               <article key={idx} className="t6-listing t6-reveal" data-featured={featured}>
-                <div className="t6-listing-media">
+                <div className="t6-listing-media" data-item-photo={idx}>
                   <div className="t6-badges">
                     {featured ? <span className="t6-badge t6-badge-accent">Featured</span> : null}
                     <span className="t6-badge">Available</span>

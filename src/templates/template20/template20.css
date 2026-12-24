@@ -1,0 +1,99 @@
+/*
+ * "Volt" (t20): phones, laptops and gadgets.
+ * Contrast: black on yellow 12:1, muted on white glass over yellow 6:1, white on black glass 9:1.
+ */
+.template20 {
+  --t20-accent: #111111;
+  --t20-accent2: #111111;
+  --t20-ink: #111111;
+  --t20-muted: #4a4636;
+  --t20-bg: #ffc800;
+  --t20-surface: #ffffff;
+  --t20-display: "Archivo", "Arial Black", system-ui, sans-serif;
+
+  --d-accent2: var(--t20-accent2);
+  --d-ink: var(--t20-ink);
+  --d-muted: var(--t20-muted);
+  --d-bg: var(--t20-bg);
+  --d-surface: var(--t20-surface);
+  --d-page: var(--t20-bg);
+  --d-on: var(--t20-ink);
+  --d-btn: var(--t20-accent);
+  --d-btn-ink: #fff;
+  --d-deep-btn: #ffc800;
+  --d-footer-link: #ffc800;
+  --d-display: var(--t20-display);
+  --d-body: "Archivo", system-ui, sans-serif;
+  --d-weight: 800;
+  --d-stretch: 118%;
+  --d-track: -0.03em;
+  --d-hero: clamp(46px, 7.2vw, 104px);
+  --d-hero-lh: 0.92;
+  --d-r: 28px;
+  --d-chip: #ffc800;
+  --d-chip-ink: #111;
+  --d-shade: rgb(120 80 0 / 0.2);
+  --d-veil: 0%;
+  --d-ratio: 1.05;
+}
+.template20[data-mode="dark"] {
+  --t20-accent: var(--t20-dark-accent, #ffc800) !important;
+  --t20-accent2: var(--t20-dark-accent2, #0a0a0a) !important;
+  --t20-ink: var(--t20-dark-ink, #f6f4ec) !important;
+  --t20-muted: var(--t20-dark-muted, #b9b4a2) !important;
+  --t20-bg: var(--t20-dark-bg, #141310) !important;
+  --t20-surface: var(--t20-dark-surface, #24221b) !important;
+  --d-btn-ink: #111;
+}
+/* The discs the glass bends: tints of the page colour, and one in the button colour. */
+.template20 .gx-ambient i { background: color-mix(in srgb, var(--page) 62%, #ff6a00); }
+.template20 .gx-ambient i:nth-child(1) { left: -6%; top: 8%; width: 420px; height: 420px; }
+.template20 .gx-ambient i:nth-child(2) { left: 36%; top: -12%; width: 380px; height: 380px; background: color-mix(in srgb, var(--page) 34%, #fff); }
+.template20 .gx-ambient i:nth-child(3) { right: -4%; top: 22%; width: 540px; height: 540px; background: color-mix(in srgb, var(--page) 52%, #ff5a00); }
+.template20 .gx-ambient i:nth-child(4) { left: 18%; top: 58%; width: 460px; height: 460px; background: color-mix(in srgb, var(--page) 34%, #fff); }
+.template20 .gx-ambient i:nth-child(5) { right: 8%; bottom: -12%; width: 240px; height: 240px; background: color-mix(in srgb, var(--page) 60%, #ffae00); }
+.template20[data-mode="dark"] .gx-ambient i { background: color-mix(in srgb, var(--page) 74%, #ff9a00); }
+.template20[data-mode="dark"] .gx-ambient i:nth-child(even) { background: color-mix(in srgb, var(--page) 82%, #fff1a8); }
+.template20 .gx-block { gap: 22px; }
+
+.template20 .v20-hero .gx-hero-img { object-position: var(--photo-at, 80% 50%); }
+/* The headline stands on the page colour, washed over the photo's quiet side, so it reads on any photo. */
+.template20 .v20-wash { position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, color-mix(in srgb, var(--page) 92%, transparent) 20%, color-mix(in srgb, var(--page) 70%, transparent) 46%, transparent 72%); }
+.template20 .v20-hero > .gx-container { flex: 1; justify-content: space-between; }
+.template20 .v20-say { margin-block: auto; display: grid; gap: 20px; max-width: min(680px, 62%); }
+.template20 .v20-say .gx-lead { font-weight: 500; }
+.template20 .v20-foot { width: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.template20 .v20-find { flex: 0 1 500px; display: grid; gap: 14px; justify-items: start; }
+.template20 .v20-find .gx-search { width: 100%; min-height: 62px; border-radius: 99px; padding: 0 7px 0 22px; }
+.template20 .v20-find .gx-search .gx-btn { min-height: 48px; padding-inline: 22px; }
+.template20 .v20-pick { flex: 0 1 460px; padding: 22px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; }
+.template20 .v20-pick > div { flex: 1 1 200px; }
+.template20 .v20-pick h2 { font-size: 22px; font-weight: 700; line-height: 1.2; }
+.template20 .v20-pick p { color: var(--g-soft); }
+.template20 .v20-pick .v20-price { color: var(--g-ink); font-weight: 800; font-stretch: 118%; letter-spacing: -0.03em; font-size: 30px; line-height: 1.25; }
+
+/* The first product runs wide, the way a shop window leads with one thing. */
+.template20 .gx-grid > li[data-wide] { grid-column: span 2; }
+.template20 .gx-grid > li[data-wide] .gx-card-photo { aspect-ratio: auto; flex: 1; min-height: 240px; }
+.template20 .gx-grid > li[data-wide] .gx-card-text { flex: none; }
+.template20 .gx-chip { margin-top: 6px; }
+.template20 .gx-chip[data-first="true"] { background: #111; color: #fff; }
+
+.template20 .v20-compare { padding: clamp(20px, 3.2vw, 44px); margin-bottom: 40px; display: flex; flex-wrap: wrap; gap: 28px 56px; align-items: center; }
+.template20 .v20-compare > div:first-child { flex: 1 1 260px; display: grid; gap: 12px; }
+.template20 .v20-table { flex: 2 1 520px; min-width: 0; overflow-x: auto; }
+.template20 .v20-table table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.template20 .v20-table :is(th, td) { text-align: left; padding: 14px 12px 14px 0; border-top: 1px solid var(--g-line); vertical-align: top; overflow-wrap: anywhere; }
+.template20 .v20-table thead :is(th, td) { border: 0; padding-top: 0; }
+.template20 .v20-table tbody th { font-weight: 500; color: var(--g-soft); }
+.template20 .v20-table tbody td { font-weight: 700; }
+.template20 .v20-table tr > :first-child { width: 24%; }
+.template20 .v20-table .gx-thumb { width: 100%; max-width: 170px; height: 118px; }
+.template20 .v20-table select { width: 100%; margin-top: 10px; font-weight: 700; text-overflow: ellipsis; }
+@media (max-width: 720px) {
+  .template20 .v20-say { max-width: none; margin-block: 0 auto; }
+  .template20 .v20-wash { background: linear-gradient(color-mix(in srgb, var(--page) 90%, transparent) 24%, color-mix(in srgb, var(--page) 55%, transparent) 46%, transparent 66%); }
+  .template20 .v20-hero .gx-hero-img { object-position: var(--photo-at, 74% 50%); }
+  .template20 .v20-pick, .template20 .v20-find { flex: 1 1 100%; }
+  .template20 .v20-table :is(th, td) { padding-right: 8px; font-size: 15px; }
+}

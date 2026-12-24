@@ -7,6 +7,7 @@ import { useInlineEditor } from "@/components/inline-editor/InlineEditorContext"
 import { buildEmailLink, buildTelLink, buildWhatsAppLink, navPageHref } from "@/templates/shared/links";
 import { useT1 } from "../ctx";
 import { IconArrow } from "../icons";
+import { bookingHref } from "@/lib/booking/links";
 import { T1Mark } from "./T1Header";
 
 const SOCIALS: Array<[key: string, label: string]> = [
@@ -31,7 +32,7 @@ export default function T1Footer({ logoUrl }: { logoUrl: string | null }) {
       <section className="t1-cta">
         <div className="t1-container t1-cta-inner">
           <h2 className="t1-h2">Let&apos;s talk about what you need to achieve.</h2>
-          <Link className="t1-btn t1-btn-white" href={`${baseUrl}/contact`}>
+          <Link className="t1-btn t1-btn-white" href={bookingHref(baseUrl, navPages) ?? `${baseUrl}/contact`}>
             Book a consultation <IconArrow />
           </Link>
         </div>

@@ -6,6 +6,7 @@ import type { PageData } from "@/lib/pageSchema";
 import type { useCart } from "@/lib/shop/useCart";
 import type { ShopData, ShopView } from "@/lib/shop/types";
 import type { NavPage, TemplateProps } from "@/templates/registry";
+import { bookingHref } from "@/lib/booking/links";
 import type { ColorMode } from "@/templates/shared/colorMode";
 
 export type T7Ctx = {
@@ -52,8 +53,10 @@ function pageHref(ctx: T7Ctx, key: string) {
   return ctx.navPages.some((p) => p.key === key) ? `${ctx.baseUrl}/p/${key}` : null;
 }
 
-/** "Reserve a table": the Reservations page if published, else the contact form. */
+/** "Reserve a table": the online booking page, else the Reservations page if published, else the contact form. */
 export function reserveHref(ctx: T7Ctx, occasion?: string) {
+  const book = bookingHref(ctx.baseUrl, ctx.navPages);
+  if (book) return book;
   const base = pageHref(ctx, "reservations") ?? `${ctx.baseUrl}/contact`;
   const q = occasion ? `?occasion=${encodeURIComponent(occasion)}` : "";
   return `${base}${q}#reserve`;

@@ -208,6 +208,54 @@ export const TEMPLATE_THEME_CONFIGS: Record<string, TemplateThemeConfig> = {
     bg: "#f8f5ee",
     surface: "#ffffff",
   }, { accent2: "Hero backdrop & footer", surface: "Cards / panels" }),
+  t19: config("t19", {
+    accent: "#6d1730",
+    accent2: "#2b0811",
+    ink: "#3b0d18",
+    muted: "#633a42",
+    bg: "#fbe9e6",
+    surface: "#fff4f2",
+  }, { accent2: "Footer and dark bands", surface: "Glass panels" }),
+  t20: config("t20", {
+    accent: "#111111",
+    accent2: "#111111",
+    ink: "#111111",
+    muted: "#4a4636",
+    bg: "#ffc800",
+    surface: "#ffffff",
+  }, { accent2: "Footer and dark bands", surface: "Glass panels" }),
+  t21: config("t21", {
+    accent: "#c9300f",
+    accent2: "#0b3f27",
+    ink: "#0b3f27",
+    muted: "#315a45",
+    bg: "#eef7e6",
+    surface: "#ffffff",
+  }, { accent2: "Footer and dark bands", surface: "Glass panels" }),
+  t22: config("t22", {
+    accent: "#f2b705",
+    accent2: "#14302f",
+    ink: "#14302f",
+    muted: "#3c5755",
+    bg: "#f3efe6",
+    surface: "#ffffff",
+  }, { accent2: "Footer and dark bands", surface: "Glass panels" }),
+  t23: config("t23", {
+    accent: "#0b5c3c",
+    accent2: "#06281a",
+    ink: "#06281a",
+    muted: "#2f5444",
+    bg: "#eafff3",
+    surface: "#f4fff9",
+  }, { accent2: "Footer and dark bands", surface: "Glass panels" }),
+  t24: config("t24", {
+    accent: "#b80676",
+    accent2: "#3a0a52",
+    ink: "#3a0a52",
+    muted: "#5b3370",
+    bg: "#f7c9c4",
+    surface: "#ffffff",
+  }, { accent2: "Footer and dark bands", surface: "Glass panels" }),
 };
 
 // Dark-mode values — must match each template's `[data-mode="dark"]` fallbacks (test enforces).
@@ -228,6 +276,12 @@ const DARK_DEFAULTS: Record<string, Partial<Record<SemanticKey, string>>> = {
   t16: { accent: "#5ab0e0", accent2: "#0c4a6b", ink: "#ededed", muted: "#a3a3a3", bg: "#050505", surface: "#0e0e0f" },
   t17: { accent: "#f0805f", accent2: "#0b0a09", ink: "#ece8df", muted: "#a49e92", bg: "#131210", surface: "#1c1a17" },
   t18: { accent: "#d9a95c", accent2: "#08110d", ink: "#eee9dc", muted: "#a3aca3", bg: "#0e1713", surface: "#16231d" },
+  t19: { accent: "#f3a9b8", accent2: "#1c050b", ink: "#fbe9e6", muted: "#d9b4b6", bg: "#1c050b", surface: "#35101b" },
+  t20: { accent: "#ffc800", accent2: "#0a0a0a", ink: "#f6f4ec", muted: "#b9b4a2", bg: "#141310", surface: "#24221b" },
+  t21: { accent: "#ff8f70", accent2: "#052415", ink: "#eefbe9", muted: "#b0cfba", bg: "#08291a", surface: "#0f3a26" },
+  t22: { accent2: "#0a2222", ink: "#eef6f3", muted: "#b0c8c4", bg: "#0b2627", surface: "#143a3a" },
+  t23: { accent: "#8fe0b8", accent2: "#031a10", ink: "#eafff3", muted: "#aed3bf", bg: "#04190f", surface: "#0b3323" },
+  t24: { accent: "#ff9bd6", accent2: "#240634", ink: "#fbeaff", muted: "#d9bfe5", bg: "#220632", surface: "#3b1350" },
 };
 
 for (const [key, defaults] of Object.entries(DARK_DEFAULTS)) {

@@ -6,6 +6,7 @@ import { useSectionEditor } from "@/templates/shared/edit";
 import { useT8 } from "../ctx";
 import { IconCheck, IconCross } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { ownImage } from "@/templates/shared/photos";
 
 // Placeholder hints shown on empty fields while editing (never saved).
 const FALLBACK = [
@@ -27,7 +28,7 @@ export default function T8Values({ section, sectionIndex }: { section: ValuesSec
         desc: it.desc || "",
       }))
     : section.items.filter((it) => it.title?.trim()).map((it) => ({ title: it.title.trim(), desc: it.desc || "" }));
-  const photo = photos.length > 3 ? photos[3] : photos[photos.length - 1];
+  const photo = ownImage(section) ?? (photos.length > 3 ? photos[3] : photos[photos.length - 1]);
 
   return (
     <section className="t8-section t8-why-section">

@@ -12,6 +12,8 @@ import {
   type SnapshotPage,
 } from "@/lib/ai/siteAssistant";
 import type { PageData } from "@/lib/pageSchema";
+import { fillFromSite } from "@/lib/sharedContent";
+import { byPageOrder } from "@/lib/sitePages";
 import { supabaseService } from "@/lib/supabase/admin.server";
 
 /** This month's usage rows of one kind, or null when metering is unavailable (migration 013 not run). */
@@ -81,8 +83,8 @@ export async function loadSnapshot(siteId: string): Promise<SiteSnapshot | null>
   const [siteRes, profileRes, pagesRes, extraRes] = await Promise.all([
     db.from("sites").select("template_key, slug").eq("id", siteId).maybeSingle(),
     db.from("business_profiles").select(PROFILE_COLUMNS).eq("site_id", siteId).maybeSingle(),
-    db.from("pages").select("key, status, data").eq("site_id", siteId),
-    db.from("extra_pages").select("key, status, data").eq("site_id", siteId),
+    db.from("pages").select("key, status, data, draft:pages_drafts(data)").eq("site_id", siteId),
+    db.from("extra_pages").select("key, status, data, draft:extra_pages_drafts(data)").eq("site_id", siteId),
   ]);
   if (siteRes.error || pagesRes.error || extraRes.error) {
     throw new Error("Could not load the site's pages.");
@@ -92,11 +94,14 @@ export async function loadSnapshot(siteId: string): Promise<SiteSnapshot | null>
   const profile = profileFromRow(profileRes.data as Record<string, unknown> | null);
 
   const toPage = (kind: SnapshotPage["kind"]) => (r: Record<string, unknown>): SnapshotPage => {
-    const data = (r.data ?? {}) as Partial<PageData>;
+    // Saved, unpublished edits are what the owner sees in the editor, so that is the page to talk about.
+    const draft = (r.draft as { data?: unknown } | null)?.data;
+    const data = (draft ?? r.data ?? {}) as Partial<PageData>;
     return {
       key: String(r.key),
       kind,
       status: r.status === "published" ? "published" : "draft",
+      ...(draft ? { unpublishedEdits: true } : {}),
       data: {
         seo: data.seo ?? { title: "", description: "" },
         sections: Array.isArray(data.sections) ? data.sections : [],
@@ -107,12 +112,18 @@ export async function loadSnapshot(siteId: string): Promise<SiteSnapshot | null>
   const core = ((pagesRes.data ?? []) as Record<string, unknown>[])
     .map(toPage("core"))
     .sort((a, b) => coreOrder.indexOf(a.key) - coreOrder.indexOf(b.key));
-  const extra = ((extraRes.data ?? []) as Record<string, unknown>[]).map(toPage("extra"));
+  const extra = ((extraRes.data ?? []) as Record<string, unknown>[]).map(toPage("extra")).sort(byPageOrder);
+  // Lists a page shares with the rest of the site are shown on it, so the assistant sees them there too.
+  const pages = [...core, ...extra];
+  const filled = pages.map((p) => ({
+    ...p,
+    data: fillFromSite(p.data, pages.filter((o) => o !== p).map((o) => o.data), { home: p.kind === "core" && p.key === "home" }),
+  }));
 
   return {
     templateKey: String(siteRes.data.template_key ?? ""),
     businessName: profile.business_name || String(siteRes.data.slug ?? ""),
     profile,
-    pages: [...core, ...extra],
+    pages: filled,
   };
 }

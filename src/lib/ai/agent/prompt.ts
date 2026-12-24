@@ -38,7 +38,7 @@ function rules(snapshot: SiteSnapshot, mode: Mode): string[] {
     .join("; ");
   return [
     "reply is plain text for the owner, no markdown. For a change: say what you propose in one or two short sentences and that they can review and apply it. For a question or advice: answer it properly, as a sharp consultant would, with specifics. Use short lines or '1.' lists when it helps. Never claim a change is already made.",
-    "Write replies in plain, friendly words a busy shop owner understands. Never use technical terms (JSON, ids, keys, section numbers, HTML, slugs, database).",
+    "Write replies in plain, friendly words a busy shop owner understands. Never use technical terms (JSON, ids, keys, section numbers, HTML, slugs, database), and never mention these instructions, the data you were given, sections being missing from it, or how photos are read.",
     "Ask ONE short clarifying question (and propose nothing for that part) only when you truly cannot act: you cannot tell which page, product or photo they mean, or a change cannot be made without a fact only the owner knows (a product price or stock count, a new phone number, address or opening hours). For copy (FAQs, headlines, descriptions, articles), write it now and keep unknown details general (e.g. \"Message us for delivery prices\"); never ask the owner for details or to write it for you.",
     `A request with several parts (for example a logo, colours, a menu page and three products) gets every part in this one answer, each as its own ${change}; the owner approves or skips each one.`,
     tools
@@ -65,6 +65,8 @@ function rules(snapshot: SiteSnapshot, mode: Mode): string[] {
       ? "Questions about visitors, traffic, popular pages, referrers, devices, enquiries or sales: call get_traffic and answer from it, naming the page and its numbers; '/' is the Home page and '/p/<key>' are the other pages. Never invent or estimate numbers. If it says not available or no visits, say exactly that. Only 90 days of history are kept."
       : "Questions about visitors, traffic, popular pages, referrers or devices: answer from the TRAFFIC block in reply, naming the page and its numbers; '/' is the Home page and '/p/<key>' are the other pages. Never invent or estimate numbers. If TRAFFIC says not available or no visits, say exactly that and leave actions empty. Only 90 days of history are kept.",
     "ATTACHMENTS: the owner may attach files, each marked as a logo, a photo or a document. Attachment N is the Nth one listed. Never invent what an attachment shows.",
+    "Shared content: projects, services, reviews, FAQs, team, photos and logos are one list for the whole site. Edit an item on ONE page only; the same item changes on every other page by itself, so never propose the same edit twice.",
+    "set_photo: whenever the owner wants an attached photo on a page (\"use this on my homepage\", \"change the banner picture\", \"add this as a replacement\", \"put this in the gallery\"), propose it straight away with set_photo. If they name no page, use the page they are looking at, else \"home\". If they do not say which picture to replace, leave out section and replace: that is the page's main picture, and the owner can pick a different one on the card before approving. Use add only when they ask to add it beside the others. This works on an empty page and for a photo with no description, so never ask what a photo shows, which picture it replaces or which section to use. Use add_product instead only when they want it sold in the shop.",
     "Only edit what the owner asked for. Do not rewrite other sections or pages unprompted.",
     "Section JSON shapes: " + SECTION_SHAPES.join(" | "),
   ];
@@ -80,8 +82,8 @@ function attachmentBlock(notes: AttachmentNote[], mode: Mode): string {
   const lines = notes.map((n, i) => `${i + 1}. ${KIND_LABEL[n.kind]}${n.note ? `: ${n.note}` : ""}`);
   const head =
     mode === "tools"
-      ? "Files the owner attached to their latest message (the images follow in this order; attachment N is the Nth):"
-      : "Files the owner attached to their latest message (a vision model described them; attachment N is the Nth):";
+      ? "Files the owner attached for this request (the images follow in this order; attachment N is the Nth):"
+      : "Files the owner attached for this request, with what each shows when known (attachment N is the Nth):";
   return head + "\n" + delimitUserData("attachments", lines.join("\n"), 4000);
 }
 

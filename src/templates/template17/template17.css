@@ -581,6 +581,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   filter: grayscale(0.25) contrast(1.05);
 }
 @media (max-width: 800px) {
@@ -674,6 +675,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 0.8s var(--t17-ease);
 }
 .t17-story:hover .t17-lead-media img,
@@ -966,7 +968,7 @@
   break-inside: avoid;
   margin-bottom: clamp(14px, 2vw, 24px);
 }
-.t17-plate img {
+.t17-plate :is(img, video) {
   width: 100%;
   border-radius: 3px;
 }
@@ -1034,6 +1036,7 @@
   height: 88px;
   border-radius: 50%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   background: var(--t17-tint);
 }
 .t17-avatar-initials {

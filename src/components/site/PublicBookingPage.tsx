@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 
 import InsightsBeacon from "@/components/site/InsightsBeacon";
 import { BOOKING_NAV_KEY, type BookingPageContext } from "@/lib/booking/page.server";
-import { loadNavPages } from "@/lib/publicSite.server";
+import { loadNavPages, loadSharedPages } from "@/lib/publicSite.server";
 import { loadPublicShop } from "@/lib/shop/loadPublicShop.server";
 import { templateSupportsShop } from "@/templates/meta";
 import { getTemplate } from "@/templates/registry";
@@ -17,7 +17,7 @@ export default async function PublicBookingPage({ ctx, config }: BookingPageCont
   const { id, template_key: templateKey } = siteData.site;
   const Template = getTemplate(templateKey);
   if (!Template) notFound();
-  const navPages = await loadNavPages(id, templateKey);
+  const [navPages, shared] = await Promise.all([loadNavPages(id, templateKey), loadSharedPages(ctx)]);
   const shop = templateSupportsShop(templateKey) ? await loadPublicShop(id) : null;
   const rooms = config.resources.every((r) => r.kind === "room");
   const headline = rooms ? "Book your stay" : "Book online";
@@ -30,7 +30,7 @@ export default async function PublicBookingPage({ ctx, config }: BookingPageCont
         {createElement(Template, {
           site: siteData.site,
           profile: siteData.profile,
-          pages: siteData.pages,
+          pages: shared.core,
           currentPage: null,
           baseUrl: ctx.baseUrl,
           pageOverride: { seo: { title: headline, description: subtext }, sections: [{ type: "hero", headline, subtext, ctaText: "", ctaHref: "" }] },

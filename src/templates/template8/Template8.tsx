@@ -15,6 +15,7 @@ import T8Footer from "./components/T8Footer";
 import T8Header from "./components/T8Header";
 import { collectHours, collectServiceNames, T8Provider } from "./ctx";
 import T8Sections from "./sections/T8Sections";
+import { photosOnly } from "@/lib/media";
 import "./template8.css";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap";
@@ -25,7 +26,7 @@ function galleryPhotos(pages: Array<PageData | undefined>) {
   for (const page of pages) {
     for (const s of page?.sections ?? []) {
       if (s?.type !== "gallery") continue;
-      for (const img of s.images ?? []) {
+      for (const img of photosOnly(s.images)) {
         const url = img.url?.trim();
         if (url && !seen.has(url)) {
           seen.add(url);

@@ -1,5 +1,6 @@
 "use client";
 
+import { onPageScroll, pageScrollY } from "@/templates/shared/scroll";
 import { navPageHref } from "@/templates/shared/links";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -35,10 +36,9 @@ export default function T5Header({
   const instagram = typeof socials.instagram === "string" ? socials.instagram : "";
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10);
+    const onScroll = () => setScrolled(pageScrollY() > 10);
     onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return onPageScroll(onScroll);
   }, []);
 
   useEffect(() => {

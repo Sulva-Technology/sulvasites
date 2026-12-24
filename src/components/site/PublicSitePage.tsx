@@ -4,10 +4,13 @@ import JsonLd from "@/components/seo/JsonLd";
 
 import InsightsBeacon from "@/components/site/InsightsBeacon";
 import { loadBusinessItems, loadHiddenBusinessSections } from "@/lib/businessData/load.server";
+import { bookingHref, withBookingLinks } from "@/lib/booking/links";
 import { mergeBusinessData } from "@/lib/businessData/merge";
+import type { PageData } from "@/lib/pageSchema";
 import {
   buildStructuredData,
   loadNavPages,
+  loadSharedPages,
   type PublicPage,
   type PublicSiteContext,
 } from "@/lib/publicSite.server";
@@ -29,7 +32,8 @@ export default async function PublicSitePage({
   const Template = getTemplate(siteData.site.template_key);
   if (!Template) notFound();
   const { id: siteId, template_key: templateKey } = siteData.site;
-  const [navPages, shop, blog, items, hiddenSections] = await Promise.all([
+  const [shared, navPages, shop, blog, items, hiddenSections] = await Promise.all([
+    loadSharedPages(ctx),
     loadNavPages(siteId, templateKey),
     templateSupportsShop(templateKey) ? loadPublicShop(siteId) : null,
     templateIsBlogFirst(templateKey) ? loadPublicBlog(siteId, templateKey) : null,
@@ -37,12 +41,14 @@ export default async function PublicSitePage({
     loadHiddenBusinessSections(siteId),
   ]);
   const mergeOpts = { templateKey, hiddenSections, homeTeaser: navPages.length > 0 };
+  const book = bookingHref(ctx.baseUrl, navPages);
+  const shown = (data: PageData, pageKey: string | null) => withBookingLinks(mergeBusinessData(data, items, { ...mergeOpts, pageKey }), book);
   const pages = {
-    home: mergeBusinessData(siteData.pages.home, items, { ...mergeOpts, pageKey: "home" }),
-    about: mergeBusinessData(siteData.pages.about, items, { ...mergeOpts, pageKey: "about" }),
-    contact: mergeBusinessData(siteData.pages.contact, items, { ...mergeOpts, pageKey: "contact" }),
+    home: shown(shared.core.home, "home"),
+    about: shown(shared.core.about, "about"),
+    contact: shown(shared.core.contact, "contact"),
   };
-  const pageOverride = page.kind === "extra" ? mergeBusinessData(page.data, items, { ...mergeOpts, pageKey: null }) : undefined;
+  const pageOverride = page.kind === "extra" ? shown(shared.extra.get(page.key) ?? page.data, null) : undefined;
 
   return (
     <>

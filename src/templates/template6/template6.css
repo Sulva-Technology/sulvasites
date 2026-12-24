@@ -499,6 +499,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 1.2s var(--t6-ease);
 }
 
@@ -981,6 +982,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 0.9s var(--t6-ease);
 }
 
@@ -1156,10 +1158,11 @@
   grid-column: span 2;
 }
 
-.t6-bento img {
+.t6-bento :is(img, video) {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   display: block;
   transition: transform 0.9s var(--t6-ease);
 }
@@ -1310,6 +1313,7 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 .t6-agent > :not(.t6-agent-photo) {

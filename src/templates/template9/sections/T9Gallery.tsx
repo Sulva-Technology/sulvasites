@@ -2,6 +2,7 @@
 
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { useSectionEditor } from "@/templates/shared/edit";
 
 /**
@@ -30,26 +31,27 @@ export default function T9Gallery({ section, sectionIndex }: { section: GalleryS
           </div>
         </header>
 
-        <div
-          className="t9-shots"
-          data-count={Math.min(n, 3)}
-          data-rem={n >= 3 ? n % 3 : undefined}
-          data-odd={(n - 1) % 2 === 1}
-        >
-          {images.map((img, idx) =>
-            img.url ? (
-              <figure key={idx} className="t9-shot t9-reveal">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.url} alt={img.alt || ""} loading="lazy" />
-                {img.alt ? <figcaption>{img.alt}</figcaption> : null}
-              </figure>
-            ) : (
-              <figure key={idx} className="t9-shot t9-shot-empty">
-                <span>Photo {idx + 1}</span>
-              </figure>
-            ),
-          )}
-        </div>
+        <GalleryLayout section={section}>
+          <div
+            className="t9-shots"
+            data-count={Math.min(n, 3)}
+            data-rem={n >= 3 ? n % 3 : undefined}
+            data-odd={(n - 1) % 2 === 1}
+          >
+            {images.map((img, idx) =>
+              img.url ? (
+                <figure key={idx} className="t9-shot t9-reveal">
+                  <GalleryMedia img={img} />
+                  {img.alt ? <figcaption>{img.alt}</figcaption> : null}
+                </figure>
+              ) : (
+                <figure key={idx} className="t9-shot t9-shot-empty">
+                  <span>Photo {idx + 1}</span>
+                </figure>
+              ),
+            )}
+          </div>
+        </GalleryLayout>
       </div>
     </section>
   );

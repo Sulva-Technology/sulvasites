@@ -1,6 +1,7 @@
 // Post-generation quality gate: lint (for the repair loop) and deterministic clean-up. Pure.
 import type { PageData, Section } from "../pageSchema.ts";
 import { briefFactText, type Brief } from "./brief.ts";
+import { getIndustry } from "./prompts/industries.ts";
 import { unsupportedPromise, withoutSpeedWords } from "./promises.ts";
 import { ALLOWED_HTML_TAGS, BANNED_PHRASES, BUDGETS as B, ITEM_COUNTS, WORD_REPLACEMENTS } from "./prompts/rules.ts";
 
@@ -360,7 +361,7 @@ function hrefOk(href: string, page: PageData, ctx: QualityContext, factText: str
 function fixLinks(page: PageData, ctx: QualityContext): PageData {
   const factText = briefFactText(ctx.brief);
   const hasContact = page.sections.some((s) => s.type === "contact_card");
-  const shop = ctx.templateKey === "t13" || ctx.templateKey === "t14";
+  const shop = !!getIndustry(ctx.templateKey).shop;
   const fallback = hasContact ? "#contact" : "";
   return {
     ...page,

@@ -12,6 +12,7 @@ import T2Team from "./T2Team";
 import T2Testimonials from "./T2Testimonials";
 import T2UseCases from "./T2UseCases";
 import T2Values from "./T2Values";
+import { mapSections } from "@/templates/shared/sectionMark";
 
 /** Renders every section type on any page, so sections added in the editor always show. */
 export default function T2Sections({ pageData }: { pageData: PageData }) {
@@ -21,7 +22,7 @@ export default function T2Sections({ pageData }: { pageData: PageData }) {
 
   return (
     <>
-      {sections.map((section, i) => {
+      {mapSections(sections, (section, i) => {
         const key = `${section.type}-${i}`;
         switch (section.type) {
           case "hero":

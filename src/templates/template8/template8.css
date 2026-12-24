@@ -656,6 +656,7 @@ a.t8-topbar-item:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 .t8-photo-fallback {
@@ -1378,7 +1379,7 @@ a.t8-topbar-item:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 25%;
+  object-position: var(--photo-at, 50% 25%);
 }
 
 .t8-doctor-photo span {
@@ -1619,11 +1620,12 @@ a.t8-topbar-item:hover {
   background: var(--t8-surface);
 }
 
-.t8-shot img {
+.t8-shot :is(img, video) {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
   transition: transform 0.7s var(--t8-ease);
 }
 
@@ -1737,6 +1739,7 @@ a.t8-topbar-item:hover {
 }
 
 .t8-care-media {
+  position: relative;
   aspect-ratio: 16 / 10;
   display: grid;
   place-items: center;
@@ -1749,6 +1752,7 @@ a.t8-topbar-item:hover {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: var(--photo-at, 50% 10%);
 }
 
 .t8-care-body {

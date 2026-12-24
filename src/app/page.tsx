@@ -52,7 +52,7 @@ export default function HomePage() {
 
       <section className="mx-auto max-w-6xl px-4 pt-16">
         <div className="flex items-end justify-between gap-4">
-          <h2 className="text-2xl font-semibold sm:text-3xl">Eighteen designs, <span className="font-serif font-normal italic">one for you</span></h2>
+          <h2 className="text-2xl font-semibold sm:text-3xl">Twenty-four designs, <span className="font-serif font-normal italic">one for you</span></h2>
           <Link href="/templates" className="shrink-0 text-sm text-koi-deep">See all →</Link>
         </div>
         <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">

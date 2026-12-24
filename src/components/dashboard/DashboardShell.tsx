@@ -31,6 +31,7 @@ export default function DashboardShell({ children }: { children: ReactNode }) {
         brand="Sulva · Dashboard"
         brandHref={hostSiteId ? `/dashboard/${hostSiteId}` : "/dashboard"}
         links={links}
+        bareRoutes="^/dashboard/[^/]+/preview$"
         right={
           <div className="flex items-center gap-1">
             <TourButton />

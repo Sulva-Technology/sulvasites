@@ -1,5 +1,6 @@
 // schema.org data and search titles for a customer's site, from its template and business profile.
 // Pure: relative imports only (unit-tested). Only facts the owner gave are used: nothing is invented.
+import { socialProfileUrls } from "../socialLinks.ts";
 
 /** The schema.org type that best describes a business on each template (Google reads LocalBusiness subtypes). */
 const SCHEMA_TYPE: Record<string, string> = {
@@ -21,6 +22,12 @@ const SCHEMA_TYPE: Record<string, string> = {
   t16: "Organization",
   t17: "Organization",
   t18: "LodgingBusiness",
+  t19: "Store",
+  t20: "ElectronicsStore",
+  t21: "GroceryStore",
+  t22: "FurnitureStore",
+  t23: "JewelryStore",
+  t24: "ToyStore",
 };
 
 /** What a searcher would call the business, for default page titles ("Ada Cakes | Restaurant & Food"). */
@@ -43,6 +50,12 @@ const TITLE_NOUN: Record<string, string> = {
   t16: "Community",
   t17: "Blog",
   t18: "Hotel & Stays",
+  t19: "Perfume & Beauty Shop",
+  t20: "Phones & Gadgets",
+  t21: "Groceries Online",
+  t22: "Furniture & Home",
+  t23: "Jewellery & Accessories",
+  t24: "Gifts & Toys",
 };
 
 export function schemaTypeFor(templateKey: string): string {
@@ -56,43 +69,6 @@ export function titleNounFor(templateKey: string): string {
 /** Types that are places a customer can visit, so an address and opening details belong on them. */
 function isLocal(type: string): boolean {
   return type !== "Organization" && type !== "EducationalOrganization";
-}
-
-const SOCIAL_HOSTS: Record<string, string> = {
-  instagram: "https://www.instagram.com/",
-  facebook: "https://www.facebook.com/",
-  twitter: "https://x.com/",
-  x: "https://x.com/",
-  tiktok: "https://www.tiktok.com/@",
-  youtube: "https://www.youtube.com/@",
-  linkedin: "https://www.linkedin.com/in/",
-};
-
-/**
- * The owner's social profile URLs, for schema.org `sameAs`. Accepts full URLs or handles ("@adacakes");
- * drops bare network home pages (sample sites use "https://instagram.com") and anything that isn't a link.
- */
-export function socialProfileUrls(socials: Record<string, unknown> | null | undefined): string[] {
-  const out: string[] = [];
-  for (const [network, base] of Object.entries(SOCIAL_HOSTS)) {
-    const raw = socials?.[network];
-    if (typeof raw !== "string") continue;
-    const v = raw.trim();
-    if (!v) continue;
-    if (/^https?:\/\//i.test(v)) {
-      try {
-        const u = new URL(v);
-        if (u.pathname.replace(/\/+$/, "") === "") continue;
-        out.push(u.toString());
-      } catch {
-        // not a URL
-      }
-      continue;
-    }
-    const handle = v.replace(/^@/, "");
-    if (/^[A-Za-z0-9._-]{1,60}$/.test(handle)) out.push(`${base}${handle}`);
-  }
-  return [...new Set(out)];
 }
 
 export type BusinessProfile = {

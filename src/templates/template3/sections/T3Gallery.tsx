@@ -3,6 +3,7 @@
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
 import { useSectionEditor } from "../edit";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { T3Index } from "../ui";
 
 /** Masonry gallery; empty slots show as dashed placeholders. */
@@ -40,21 +41,22 @@ export default function T3Gallery({
           />
         </div>
 
-        <div className="t3-masonry">
-          {images.map((img, idx) =>
-            img.url ? (
-              <figure key={idx} className="t3-shot t3-reveal">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.url} alt={img.alt || ""} loading="lazy" />
-                {img.alt ? <figcaption>{img.alt}</figcaption> : null}
-              </figure>
-            ) : (
-              <figure key={idx} className="t3-shot t3-shot-empty">
-                Image {idx + 1}
-              </figure>
-            ),
-          )}
-        </div>
+        <GalleryLayout section={section}>
+          <div className="t3-masonry">
+            {images.map((img, idx) =>
+              img.url ? (
+                <figure key={idx} className="t3-shot t3-reveal">
+                  <GalleryMedia img={img} />
+                  {img.alt ? <figcaption>{img.alt}</figcaption> : null}
+                </figure>
+              ) : (
+                <figure key={idx} className="t3-shot t3-shot-empty">
+                  Image {idx + 1}
+                </figure>
+              ),
+            )}
+          </div>
+        </GalleryLayout>
       </div>
     </section>
   );

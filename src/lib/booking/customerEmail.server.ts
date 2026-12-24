@@ -13,6 +13,7 @@ export async function emailCustomer(db: SupabaseClient, b: BookingRow, stage: Cu
     const apiKey = process.env.RESEND_API_KEY?.trim() || null;
     const from = process.env.RESEND_FROM?.trim() || null;
     const to = b.email?.trim() || null;
+    if (to && !(apiKey && from)) console.error("[booking] customer emails are off: RESEND_API_KEY / RESEND_FROM not set");
     if (!isNotifiable({ apiKey, from, to })) return false;
     // The address is unverified, so cap what any one inbox can be sent.
     if (await shopRateLimit(`booking-mail:${to!.toLowerCase()}`, 6, 60 * 60_000)) return false;

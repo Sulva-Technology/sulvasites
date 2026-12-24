@@ -12,6 +12,7 @@ import { buildEmailLink, buildTelLink, buildWhatsAppLink } from "@/templates/sha
 import T13Hours from "../components/T13Hours";
 import { cityOf, directionsHref, shopHref, useT13 } from "../ctx";
 import { IconArrow, IconChat, IconHanger, IconMail, IconPhone, IconPin, IconSearch } from "../icons";
+import { heroPhotos } from "@/templates/shared/photos";
 
 /**
  * Cinematic heroes, one per page kind:
@@ -30,7 +31,8 @@ export default function T13Hero({
   sectionIndex?: number;
   primary?: boolean;
 }) {
-  const { photos, profile, pageKind, pageLabel, hours, baseUrl, shop } = useT13();
+  const { photos: sitePhotos, profile, pageKind, pageLabel, hours, baseUrl, shop } = useT13();
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { enabled, set } = useSectionEditor(section, sectionIndex);
   const router = useRouter();
 

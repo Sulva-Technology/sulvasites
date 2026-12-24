@@ -19,6 +19,7 @@ import T7Sections from "./sections/T7Sections";
 import CartDrawer from "./shop/CartDrawer";
 import ShopViews from "./shop/ShopViews";
 import StickyCartBar from "./shop/StickyCartBar";
+import { photosOnly } from "@/lib/media";
 import "./template7.css";
 
 const FONTS =
@@ -30,7 +31,7 @@ function galleryPhotos(pages: Array<PageData | undefined>) {
   for (const page of pages) {
     for (const s of page?.sections ?? []) {
       if (s?.type !== "gallery") continue;
-      for (const img of s.images ?? []) {
+      for (const img of photosOnly(s.images)) {
         const url = img.url?.trim();
         if (url && !seen.has(url)) {
           seen.add(url);

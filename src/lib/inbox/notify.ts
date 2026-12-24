@@ -66,8 +66,14 @@ export async function sendResend(
       }),
       signal: AbortSignal.timeout(8000),
     });
+    if (!res.ok) {
+      // Usually a sending domain or key that Resend has not verified. Its message can name an address, so only the code is logged.
+      const why = (await res.json().catch(() => null)) as { name?: unknown } | null;
+      console.error("[email] Resend refused", { status: res.status, code: typeof why?.name === "string" ? why.name : null });
+    }
     return res.ok;
   } catch {
+    console.error("[email] Resend could not be reached");
     return false;
   }
 }

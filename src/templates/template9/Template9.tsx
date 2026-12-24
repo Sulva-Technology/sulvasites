@@ -15,6 +15,7 @@ import T9Footer from "./components/T9Footer";
 import T9Header from "./components/T9Header";
 import { collectClassNames, collectHours, T9Provider } from "./ctx";
 import T9Sections from "./sections/T9Sections";
+import { photosOnly } from "@/lib/media";
 import "./template9.css";
 
 const FONTS = "https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800&display=swap";
@@ -25,7 +26,7 @@ function galleryPhotos(pages: Array<PageData | undefined>) {
   for (const page of pages) {
     for (const s of page?.sections ?? []) {
       if (s?.type !== "gallery") continue;
-      for (const img of s.images ?? []) {
+      for (const img of photosOnly(s.images)) {
         const url = img.url?.trim();
         if (url && !seen.has(url)) {
           seen.add(url);

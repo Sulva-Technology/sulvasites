@@ -16,6 +16,7 @@ import T7Team from "./T7Team";
 import T7Testimonials from "./T7Testimonials";
 import T7UseCases from "./T7UseCases";
 import T7Values from "./T7Values";
+import { mapSections } from "@/templates/shared/sectionMark";
 
 /** Renders every section type on any page, so sections added in the editor always show. */
 export default function T7Sections({ pageData }: { pageData: PageData }) {
@@ -26,7 +27,7 @@ export default function T7Sections({ pageData }: { pageData: PageData }) {
 
   return (
     <>
-      {sections.map((section, i) => {
+      {mapSections(sections, (section, i) => {
         const key = `${section.type}-${i}`;
         switch (section.type) {
           case "hero":

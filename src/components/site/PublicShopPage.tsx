@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import JsonLd from "@/components/seo/JsonLd";
 
 import InsightsBeacon from "@/components/site/InsightsBeacon";
-import { loadNavPages } from "@/lib/publicSite.server";
+import { loadNavPages, loadSharedPages } from "@/lib/publicSite.server";
 import { buildProductJsonLd, type ShopPageContext } from "@/lib/shop/shopPage.server";
 import { getTemplate } from "@/templates/registry";
 
@@ -13,7 +13,7 @@ export default async function PublicShopPage(page: ShopPageContext) {
   const { siteData } = ctx;
   const Template = getTemplate(siteData.site.template_key);
   if (!Template) notFound();
-  const navPages = await loadNavPages(siteData.site.id, siteData.site.template_key);
+  const [navPages, shared] = await Promise.all([loadNavPages(siteData.site.id, siteData.site.template_key), loadSharedPages(ctx)]);
   const jsonLd = buildProductJsonLd(page);
 
   return (
@@ -25,7 +25,7 @@ export default async function PublicShopPage(page: ShopPageContext) {
       {createElement(Template, {
         site: siteData.site,
         profile: siteData.profile,
-        pages: siteData.pages,
+        pages: shared.core,
         currentPage: null,
         baseUrl: ctx.baseUrl,
         navPages,

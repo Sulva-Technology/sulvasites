@@ -1,5 +1,6 @@
 "use client";
 
+import { onPageScroll, pageScrollY } from "@/templates/shared/scroll";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -163,10 +164,9 @@ export default function T14Header({
   const navLabels = (socials.nav_labels as Record<string, string>) || {};
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > window.innerHeight * 0.6);
+    const onScroll = () => setScrolled(pageScrollY() > window.innerHeight * 0.6);
     onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return onPageScroll(onScroll);
   }, []);
 
   // Mega menu and search sheet: close on Escape (focus back on the trigger) and on a click outside.

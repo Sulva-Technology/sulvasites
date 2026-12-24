@@ -9,13 +9,16 @@ import type { NavPage, TemplateProps } from "@/templates/registry";
 import { buildEmailLink, buildTelLink, buildWhatsAppLink, navPageHref } from "@/templates/shared/links";
 import { initials, pad2, useSectionEditor } from "../edit";
 import { T3ArrowIcon } from "../ui";
+import T3WorkPanel from "./T3WorkPanel";
+import type { PanelEntry } from "@/templates/shared/workPanel";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 export type T3PageKind = "home" | "about" | "contact" | "extra";
 export type T3HeroData = {
   photos: Array<{ url: string; alt: string }>;
   highlights: string[];
-  projects: string[];
+  projects: PanelEntry[];
 };
 
 /** "Design that lasts" → ["Design that", "lasts"] so the last word can be set in serif italic. */
@@ -87,7 +90,7 @@ export default function T3Hero({
     "Write a clear, benefit-focused description of what you do, who you help, and what outcomes people can expect.";
   const ctaText = section.ctaText || "Start a project";
   const [head, tail] = splitLastWord(headline);
-  const { photos, highlights, projects } = heroData;
+  const { photos: sitePhotos, highlights, projects } = heroData;
 
   const title = (cls: string, Tag: "h1" | "h2" = "h1") =>
     enabled ? (
@@ -111,6 +114,7 @@ export default function T3Hero({
   ) : null;
 
   const variant: T3PageKind | "plain" = available ? pageKind : "plain";
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
 
   if (variant === "about") {
     const words = (highlights.length ? highlights : ["Clarity", "Craft", "Care"]).slice(0, 3);
@@ -245,8 +249,7 @@ export default function T3Hero({
     );
   }
 
-  const list = (projects.length ? projects : ["Brand identity", "Website", "Campaign"]).slice(0, 4);
-  const shot = photos[0];
+  const entries = projects.length ? projects : ["Brand identity", "Website", "Campaign"].map((name) => ({ title: name, desc: "" }));
 
   return (
     <section className="t3-hero t3-hero-home">
@@ -265,30 +268,14 @@ export default function T3Hero({
           </div>
         </div>
 
-        <div className="t3-hero-window t3-reveal" aria-hidden="true">
+        <div className="t3-hero-window t3-reveal">
           <GlassWindow title={`${businessName} — Selected work`} aside={<T3ArrowIcon size={14} />}>
-            <div className="t3-window-body">
-              <ul className="t3-window-list">
-                {list.map((p, i) => (
-                  <li key={p} data-active={i === 0}>
-                    <span>#{pad2(i + 1)}</span>
-                    {p}
-                  </li>
-                ))}
-              </ul>
-              <div className="t3-window-shot">
-                {shot ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={shot.url} alt="" />
-                ) : (
-                  <span>{initials(businessName)}</span>
-                )}
-                <div className="t3-window-card">
-                  <b>{list[0]}</b>
-                  <span>{shot?.alt || profile?.tagline || (fit ? "Case study" : profile?.business_name)}</span>
-                </div>
-              </div>
-            </div>
+            <T3WorkPanel
+              entries={entries}
+              fallback={photos[0]}
+              line={profile?.tagline || (fit ? "Case study" : profile?.business_name) || ""}
+              businessName={businessName}
+            />
           </GlassWindow>
         </div>
       </div>

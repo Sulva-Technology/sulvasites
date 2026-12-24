@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  businessJsonLd, fallbackDescription, fallbackTitle, schemaTypeFor, socialProfileUrls,
+  businessJsonLd, fallbackDescription, fallbackTitle, schemaTypeFor,
 } from "../src/lib/seo/businessSchema.ts";
+import { socialProfileUrls, socialUrl, withSocialUrls } from "../src/lib/socialLinks.ts";
 import { brandJsonLd, faqJsonLd, ogImageUrl, pageMetadata, platformOrigin, productJsonLd } from "../src/lib/marketing/seo.ts";
 import { TEMPLATE_META } from "../src/templates/meta.ts";
 
@@ -28,6 +29,26 @@ test("social profiles: handles become URLs, bare network pages and junk are drop
   assert.deepEqual(socialProfileUrls(profile.socials), ["https://www.instagram.com/adacakes", "https://facebook.com/adacakes"]);
   assert.deepEqual(socialProfileUrls({ instagram: "not a handle!", twitter: "javascript:alert(1)" }), []);
   assert.deepEqual(socialProfileUrls(null), []);
+});
+
+test("social links: whatever the owner typed opens their page", () => {
+  const cases = [
+    ["instagram", "AdaCakes", "https://www.instagram.com/AdaCakes"],
+    ["facebook", " @ada.cakes ", "https://www.facebook.com/ada.cakes"],
+    ["tiktok", "@adacakes", "https://www.tiktok.com/@adacakes"],
+    ["twitter", "ada_cakes/", "https://x.com/ada_cakes"],
+    ["instagram", "instagram.com/ada", "https://instagram.com/ada"],
+    ["tiktok", "www.tiktok.com/@ada?lang=en", "https://www.tiktok.com/@ada?lang=en"],
+    ["facebook", "https://web.facebook.com/profile.php?id=100", "https://web.facebook.com/profile.php?id=100"],
+    ["facebook", "fb.me/ada", "https://fb.me/ada"],
+    ["instagram", "https://AdaCakes", "https://www.instagram.com/AdaCakes"],
+    ["instagram", "instagram.com", null], ["instagram", "https://instagram.com/", null],
+    ["facebook", "Ada Cakes Studio", null], ["facebook", "javascript:alert(1)", null], ["tiktok", "", null], ["tiktok", null, null],
+  ];
+  for (const [network, typed, url] of cases) assert.equal(socialUrl(network, typed), url, `${network}: ${typed}`);
+  const kept = { hours: "9 to 5", nav_labels: { home: "Start" } };
+  assert.deepEqual(withSocialUrls({ ...kept, instagram: "ada", facebook: "two words" }), { ...kept, instagram: "https://www.instagram.com/ada", facebook: null });
+  assert.equal(withSocialUrls(null), null);
 });
 
 test("home page schema: the business by its real type, with only the facts the owner gave", () => {

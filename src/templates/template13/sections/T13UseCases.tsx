@@ -5,6 +5,7 @@ import type { UseCasesSection } from "@/lib/pageSchema";
 import { pad2, useSectionEditor } from "@/templates/shared/edit";
 import { shopHref, useT13 } from "../ctx";
 import { IconArrow, IconHanger } from "../icons";
+import { itemPhoto } from "@/templates/shared/photos";
 
 /**
  * Use cases as "Collections": a bento of dark cards with a cover borrowed from the site's gallery
@@ -44,12 +45,12 @@ export default function T13UseCases({ section, sectionIndex }: { section: UseCas
 
         <ul className="t13-bento" data-count={items.length}>
           {items.map((it, idx) => {
-            const cover = photos.length ? photos[(idx + 3) % photos.length] : null;
+            const cover = itemPhoto(it, photos.length ? photos[(idx + 3) % photos.length] : null);
             const href = it.linkHref || (shop ? shopHref(baseUrl) : "");
             const linkText = it.linkText || (enabled ? "" : shop ? "Shop now" : "");
             return (
               <li key={idx} className="t13-collection t13-reveal" style={{ ["--d" as string]: idx % 3 }}>
-                <div className="t13-collection-cover" data-photo={!!cover}>
+                <div className="t13-collection-cover" data-item-photo={idx} data-photo={!!cover}>
                   {cover ? (
                     // The title below names the card; the borrowed cover is decorative.
                     // eslint-disable-next-line @next/next/no-img-element

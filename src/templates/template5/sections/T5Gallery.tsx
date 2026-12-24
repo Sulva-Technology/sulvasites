@@ -4,6 +4,7 @@ import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
 import { useT5 } from "../ctx";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { IconInstagram } from "../icons";
 
 /** Portfolio grid of arched / rounded tiles. Hidden for visitors when empty. */
@@ -28,20 +29,21 @@ export default function T5Gallery({ section, sectionIndex }: { section: GalleryS
           <span className="t5-eyebrow">Portfolio</span>
           <EditableText as="h2" className="t5-title" value={title} placeholder="Gallery title" onCommit={(next) => set({ title: next })} />
         </div>
-        <div className="t5-gallery t5-reveal">
-          {images.map((img, idx) =>
-            img.url ? (
-              <figure key={idx}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.url} alt={img.alt || ""} loading="lazy" />
-              </figure>
-            ) : (
-              <figure key={idx} className="t5-gallery-empty">
-                Photo {idx + 1}
-              </figure>
-            ),
-          )}
-        </div>
+        <GalleryLayout section={section}>
+          <div className="t5-gallery t5-reveal">
+            {images.map((img, idx) =>
+              img.url ? (
+                <figure key={idx}>
+                  <GalleryMedia img={img} />
+                </figure>
+              ) : (
+                <figure key={idx} className="t5-gallery-empty">
+                  Photo {idx + 1}
+                </figure>
+              ),
+            )}
+          </div>
+        </GalleryLayout>
         {instagram ? (
           <div className="t5-center" style={{ marginTop: 48 }}>
             <a className="t5-btn t5-btn-ghost" href={instagram} target="_blank" rel="noreferrer">

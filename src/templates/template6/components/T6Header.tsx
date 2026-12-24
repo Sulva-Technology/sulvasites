@@ -1,5 +1,6 @@
 "use client";
 
+import { onPageScroll, pageScrollY } from "@/templates/shared/scroll";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -9,6 +10,7 @@ import type { PageKey } from "@/lib/pageSchema";
 import { buildEmailLink, buildTelLink, navPageHref } from "@/templates/shared/links";
 import { ModeToggle } from "@/templates/shared/colorMode";
 import { useT6 } from "../ctx";
+import { bookingHref } from "@/lib/booking/links";
 import { IconArrow, IconBuilding, IconMail, IconMenu, IconPhone, IconPin } from "../icons";
 
 type NavItem = { id: string; href: string; label: string; active: boolean; coreKey?: PageKey };
@@ -23,6 +25,7 @@ export default function T6Header({
   currentExtraKey?: string | null;
 }) {
   const { baseUrl, navPages, profile, mode, toggleMode } = useT6();
+  const viewing = bookingHref(baseUrl, navPages) ?? `${baseUrl}/contact`;
   const editor = useInlineEditor();
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -31,10 +34,9 @@ export default function T6Header({
   const navLabels = (socials.nav_labels as Record<string, string>) || {};
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 40);
+    const onScroll = () => setScrolled(pageScrollY() > 40);
     onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return onPageScroll(onScroll);
   }, []);
 
   useEffect(() => {
@@ -125,7 +127,7 @@ export default function T6Header({
 
           <div className="t6-header-actions">
             <ModeToggle mode={mode} onToggle={toggleMode} className="t6-round t6-mode" />
-            <Link href={`${baseUrl}/contact`} className="t6-btn">
+            <Link href={viewing} className="t6-btn">
               Book a viewing
             </Link>
             <button type="button" className="t6-burger" aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}>
@@ -159,7 +161,7 @@ export default function T6Header({
                   <IconPhone size={16} /> {profile.phone}
                 </a>
               ) : null}
-              <Link className="t6-btn" href={`${baseUrl}/contact`} onClick={() => setOpen(false)}>
+              <Link className="t6-btn" href={viewing} onClick={() => setOpen(false)}>
                 Book a viewing
               </Link>
             </div>

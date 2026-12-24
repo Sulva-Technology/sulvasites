@@ -239,6 +239,78 @@ export const DESIGN_INTENTS: Record<string, DesignIntent> = {
     },
     photoStyle: "Interior and architecture, warm, natural light.",
   },
+  t19: {
+    voice: "Perfume and beauty shop. Wine-dark glass, blush type, Bodoni headlines.",
+    accent: "#6d1730",
+    accent2: "#2b0811",
+    darkFirst: false,
+    heroMaxWords: 6,
+    sectionRoles: {
+      hero: "Bottle or face close up, dark backdrop, one light source.",
+      gallery: "Bottles, textures and faces, dark and warm.",
+    },
+    photoStyle: "Beauty still life, low light, deep reds and ambers.",
+  },
+  t20: {
+    voice: "Phones and gadgets. Loud yellow, black extra-wide type, plain talk.",
+    accent: "#ffc800",
+    accent2: "#111111",
+    darkFirst: false,
+    heroMaxWords: 6,
+    sectionRoles: {
+      hero: "One device on a flat colour, hard light.",
+      gallery: "Devices on plain colour, sharp and even.",
+    },
+    photoStyle: "Product on flat colour, crisp shadows.",
+  },
+  t21: {
+    voice: "Groceries. Market greens and tomato red, rounded friendly type.",
+    accent: "#c9300f",
+    accent2: "#0b3f27",
+    darkFirst: false,
+    heroMaxWords: 6,
+    sectionRoles: {
+      hero: "Full market stall or heaped produce, bright daylight.",
+      gallery: "Produce heaped close up, true colours.",
+    },
+    photoStyle: "Fresh food close up, bright daylight.",
+  },
+  t22: {
+    voice: "Furniture and home. Deep teal and mustard over a real room.",
+    accent: "#f2b705",
+    accent2: "#14302f",
+    darkFirst: false,
+    heroMaxWords: 6,
+    sectionRoles: {
+      hero: "A whole room, straight on, daylight, pieces easy to pick out.",
+      gallery: "Rooms and single pieces, daylight.",
+    },
+    photoStyle: "Interiors, daylight, straight lines.",
+  },
+  t23: {
+    voice: "Jewellery and accessories. Emerald glass, fine capitals, still and sure.",
+    accent: "#0b5c3c",
+    accent2: "#06281a",
+    darkFirst: false,
+    heroMaxWords: 6,
+    sectionRoles: {
+      hero: "One piece close up on a natural texture.",
+      gallery: "Pieces worn or on plain texture, close up.",
+    },
+    photoStyle: "Macro jewellery, soft light, dark greens.",
+  },
+  t24: {
+    voice: "Gifts and toys. Magenta and grape, round type, warm and playful.",
+    accent: "#b80676",
+    accent2: "#3a0a52",
+    darkFirst: false,
+    heroMaxWords: 6,
+    sectionRoles: {
+      hero: "A wrapped gift or toy on a flat bright colour.",
+      gallery: "Toys, gifts and parties, bright and close.",
+    },
+    photoStyle: "Bright still life, soft shadows.",
+  },
 };
 
 export function getDesignIntent(templateKey: string): DesignIntent {

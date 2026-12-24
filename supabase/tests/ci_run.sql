@@ -69,3 +69,5 @@
 \ir 043_archive_cancellation_retry_check.sql
 \ir ../migrations/044_bookings.sql
 \ir 044_bookings_check.sql
+\ir ../migrations/045_gallery_videos.sql
+\ir 045_gallery_videos_check.sql

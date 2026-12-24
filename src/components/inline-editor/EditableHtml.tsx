@@ -22,6 +22,7 @@ export default function EditableHtml({
   const enabled = !!editor?.enabled;
   const ref = useRef<HTMLDivElement | null>(null);
   const [isFocused, setIsFocused] = useState(false);
+  const atFocus = useRef("");
 
   // Keep DOM in sync when not focused.
   useEffect(() => {
@@ -49,10 +50,14 @@ export default function EditableHtml({
       suppressContentEditableWarning
       spellCheck
       data-inline-edit="true"
-      onFocus={() => setIsFocused(true)}
+      onFocus={(e) => {
+        atFocus.current = e.currentTarget.innerHTML;
+        setIsFocused(true);
+      }}
       onBlur={(e) => {
         setIsFocused(false);
         const next = e.currentTarget.innerHTML;
+        if (next === atFocus.current) return;
         if (onCommit) {
           onCommit(next);
           return;
@@ -60,14 +65,7 @@ export default function EditableHtml({
         if (sectionIndex == null || !field) return;
         editor?.updateSectionField(sectionIndex, field, next);
       }}
-      style={{
-        outline: "none",
-        borderRadius: 12,
-        cursor: "text",
-        boxShadow: isFocused ? "0 0 0 3px rgba(17, 24, 39, 0.12)" : undefined,
-        background: isFocused ? "rgba(255,255,255,0.6)" : undefined,
-        padding: isFocused ? "8px 10px" : undefined,
-      }}
+      style={{ cursor: "text" }}
       aria-label="Editable rich text"
     />
   );

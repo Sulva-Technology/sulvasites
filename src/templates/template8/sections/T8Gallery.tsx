@@ -2,6 +2,7 @@
 
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { useSectionEditor } from "@/templates/shared/edit";
 
 /** Rounded bento grid of the practice. Hidden for visitors when empty; placeholders while editing. */
@@ -24,21 +25,22 @@ export default function T8Gallery({ section, sectionIndex }: { section: GalleryS
           <EditableText as="h2" className="t8-h2" value={title} placeholder="Gallery title" onCommit={(next) => set({ title: next })} />
         </header>
 
-        <div className="t8-bento" data-count={Math.min(images.length, 6)} data-odd={images.length % 2 === 1}>
-          {images.map((img, idx) =>
-            img.url ? (
-              <figure key={idx} className="t8-shot t8-reveal">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.url} alt={img.alt || ""} loading="lazy" />
-                {img.alt ? <figcaption>{img.alt}</figcaption> : null}
-              </figure>
-            ) : (
-              <figure key={idx} className="t8-shot t8-shot-empty">
-                <span>Photo {idx + 1}</span>
-              </figure>
-            ),
-          )}
-        </div>
+        <GalleryLayout section={section}>
+          <div className="t8-bento" data-count={Math.min(images.length, 6)} data-odd={images.length % 2 === 1}>
+            {images.map((img, idx) =>
+              img.url ? (
+                <figure key={idx} className="t8-shot t8-reveal">
+                  <GalleryMedia img={img} />
+                  {img.alt ? <figcaption>{img.alt}</figcaption> : null}
+                </figure>
+              ) : (
+                <figure key={idx} className="t8-shot t8-shot-empty">
+                  <span>Photo {idx + 1}</span>
+                </figure>
+              ),
+            )}
+          </div>
+        </GalleryLayout>
       </div>
     </section>
   );

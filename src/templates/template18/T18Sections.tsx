@@ -11,6 +11,8 @@ import type { TemplateProps } from "@/templates/registry";
 import { initials, pad2, useSectionEditor } from "@/templates/shared/edit";
 import { InboxHoneypot, InboxStatus, useInboxForm } from "@/templates/shared/inbox";
 import { buildEmailLink, buildTelLink, buildWhatsAppLink } from "@/templates/shared/links";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
+import { ownImage } from "@/templates/shared/photos";
 
 type Hero = { photo?: { url: string; alt: string }; bookHref: string; compact: boolean; editing: boolean };
 type Props<S> = { section: S; sectionIndex: number };
@@ -21,16 +23,17 @@ function Title({ value, fallback, onCommit }: { value: string; fallback: string;
 
 function HeroBlock({ section, sectionIndex, hero }: Props<HeroSection> & { hero: Hero }) {
   const { set } = useSectionEditor(section, sectionIndex);
+  const photo = ownImage(section) ?? hero.photo;
   return (
-    <section className="t18-hero" data-compact={hero.compact} data-photo={Boolean(hero.photo)}>
+    <section className="t18-hero" data-compact={hero.compact} data-photo={Boolean(photo)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {hero.photo ? <img className="t18-hero-img" src={hero.photo.url} alt={hero.photo.alt} /> : null}
+      {photo ? <img className="t18-hero-img" src={photo.url} alt={photo.alt} /> : null}
       <div className="t18-wrap t18-hero-copy">
         <EditableText as="h1" value={section.headline} placeholder="Headline" onCommit={(headline) => set({ headline })} />
         <EditableText as="p" value={section.subtext} placeholder="A line about your rooms and location" multiline onCommit={(subtext) => set({ subtext })} />
         {hero.compact ? null : (
           <Link className="t18-btn" href={hero.bookHref}>
-            {section.ctaText || "Check availability"}
+            <EditableText as="span" value={section.ctaText || "Check availability"} placeholder="Button text" onCommit={(ctaText) => set({ ctaText })} />
           </Link>
         )}
       </div>
@@ -83,16 +86,15 @@ function GalleryBlock({ section, sectionIndex }: Props<GallerySection>) {
     <section className="t18-section">
       <div className="t18-wrap">
         <Title value={section.title} fallback="Inside" onCommit={(title) => set({ title })} />
-        <ul className="t18-gallery">
-          {images.map((img, idx) => (
-            <li key={idx}>
-              <a href={img.url} target="_blank" rel="noreferrer">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.url} alt={img.alt || "Photo"} loading="lazy" />
-              </a>
-            </li>
-          ))}
-        </ul>
+        <GalleryLayout section={section}>
+          <ul className="t18-gallery">
+            {images.map((img, idx) => (
+              <li key={idx}>
+                <GalleryMedia img={img} alt={img.alt || "Photo"} />
+              </li>
+            ))}
+          </ul>
+        </GalleryLayout>
       </div>
     </section>
   );

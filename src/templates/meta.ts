@@ -34,6 +34,12 @@ export const TEMPLATE_META: TemplateMeta[] = [
   { key: "t16", name: "Circle", category: "Community", description: "Churches, faith communities, membership clubs, masterminds and nonprofits: an airy off-white look with serif-italic headlines, deep-blue brand bands, community cards with fees and a join form. Light + dark modes." },
   { key: "t17", name: "Folio", category: "Blog & publication", description: "Writers, bloggers, newsletters, magazines and thought leaders: warm paper or ink-dark pages, serif headlines, a home page that leads with your latest posts, topics and a subscribe form. Light + dark modes.", blogFirst: true },
   { key: "t18", name: "Haven", category: "Hotel & stays", description: "Hotels, guest houses, lodges and shortlets: a full-width photo welcome, rooms and comforts, a gallery and room-night booking with check-in and check-out. Light + dark modes." },
+  { key: "t19", name: "Sillage", category: "Perfume & beauty shop", description: "Perfume, skincare and make-up shops: wine-dark glass over your own photos, scents shopped by mood, notes laid out first to last, bag and Paystack checkout. Light + dark modes.", shop: true },
+  { key: "t20", name: "Volt", category: "Phones & gadgets shop", description: "Phone, laptop and gadget sellers: loud yellow with extra-wide type, condition and storage on every card, two products side by side, cart and Paystack checkout. Light + dark modes.", shop: true },
+  { key: "t21", name: "Basket", category: "Grocery shop", description: "Grocery, foodstuff and farm-produce sellers: fresh market greens, a search bar up front, add-to-basket steppers on every card, bundles and Paystack checkout. Light + dark modes.", shop: true },
+  { key: "t22", name: "Loft", category: "Furniture & home shop", description: "Furniture, lighting and home stores: a room photo you can shop from, sizes on every piece and a will-it-fit check, cart and Paystack checkout. Light + dark modes.", shop: true },
+  { key: "t23", name: "Carat", category: "Jewellery & accessories shop", description: "Jewellers, watch and bag sellers: emerald glass with fine capitals, pieces shopped by occasion, engraving on the order, bag and Paystack checkout. Light + dark modes.", shop: true },
+  { key: "t24", name: "Ribbon", category: "Gifts & toys shop", description: "Gift, toy and children's shops: rounded and bright, shopped by age, gift wrap and a written card on the order, bag and Paystack checkout. Light + dark modes.", shop: true },
 ];
 
 export function templateLabel(key: string) {

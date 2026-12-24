@@ -14,6 +14,7 @@ import T17Team from "./T17Team";
 import T17Testimonials from "./T17Testimonials";
 import T17UseCases from "./T17UseCases";
 import T17Values from "./T17Values";
+import { mapSections } from "@/templates/shared/sectionMark";
 
 /**
  * Renders every section type on any page. `afterHero` (the home feed) goes straight after the
@@ -28,7 +29,7 @@ export default function T17Sections({ pageData, afterHero }: { pageData: PageDat
   return (
     <>
       {!leadsWithHero ? afterHero : null}
-      {sections.map((section, i) => {
+      {mapSections(sections, (section, i) => {
         const key = `${section.type}-${i}`;
         let node: ReactNode = null;
         switch (section.type) {

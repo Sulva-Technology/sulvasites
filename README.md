@@ -31,7 +31,7 @@ fill content (by hand or with AI), and publish it to `<slug>.soothecontrols.site
    # Product photos in "Ask AI" (add products by chat). A vision model (Gemini, else OpenRouter's) checks the photos:
    UNSPLASH_ACCESS_KEY=...              # recommended: free "Access Key" from unsplash.com/developers (demo mode: 50 searches/hour)
    # PEXELS_API_KEY=...                 # optional, used first when set (Pexels has paused new keys)
-   # OPENROUTER_VISION_MODEL=nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free   # default (free); used when Gemini is not set or fails
+   # OPENROUTER_VISION_MODEL=nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free   # default (free); used when Gemini is not set or fails; other free picture models stand in when it is down. A paid model here is used on its own
    # AI_VISION=off                      # turn the vision step off (photo search then keeps the provider's order)
    ```
 
@@ -141,12 +141,24 @@ config is `src/lib/templateTheme.ts` (a test checks it matches each CSS file); l
 `src/lib/themeVars.ts`.
 
 **Adding a template:** create `src/templates/templateN/TemplateN.tsx` accepting `TemplateProps`,
-then add one line to `TEMPLATES` in `registry.ts`. Public routes and admin preview pick it up automatically.
+then add one line to `TEMPLATES` in `registry.ts`. Render its sections with `mapSections` so the live editor can find them. Public routes and the live editor pick it up automatically.
 
 **Pages per template:** besides Home / About / Contact, each template ships recommended pages
 (e.g. Portfolio → Work, Services) defined in `src/templates/pagePresets.ts`. New sites get them as
 drafts; existing sites can add them from the site's *Extra pages* panel. Published extra pages
 (`/p/<key>`) appear in the header and footer nav automatically (`navPages` prop).
+
+**Live editor:** `/dashboard/<site>/preview` for owners and `/admin/sites/<site>/preview` for admins both render
+`components/live-editor/LiveEditor.tsx`: the site's own design with every text and picture editable in place, autosaved as
+drafts until Publish. What a tap changes is decided in `lib/liveEditor.ts`.
+
+**Shared content:** projects, services, reviews, FAQs, team, photos and logos are one list per site. A page whose list is
+empty shows the site's list. Projects are complete on every page; services, reviews and team are too between pages that share
+an item. A change on one page is made on every page with the same item (`lib/sharedContent.ts`,
+`lib/sitePages.ts`). A section can opt out with "Same on every page".
+
+**Pictures:** which designs show a picture where is listed in `templates/shared/photos.ts` and checked against the designs
+in `tests/ownPictures.test.mjs`. Update both when a design changes.
 
 **Previewing without a database (dev only):** `npm run dev`, then open
 `http://localhost:3000/dev/templates/t3` (or `/t3/about`, `/t3/contact`). Sample content lives in

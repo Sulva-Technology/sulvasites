@@ -2,6 +2,7 @@
 
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { useSectionEditor } from "@/templates/shared/edit";
 
 /**
@@ -31,31 +32,32 @@ export default function T12Gallery({ section, sectionIndex }: { section: Gallery
           <EditableText as="h2" className="t12-h2" value={title} placeholder="On site" onCommit={(next) => set({ title: next })} />
         </header>
 
-        <ul
-          className="t12-gallery"
-          data-count={n}
-          data-feature={n >= 6 && n % 3 === 0}
-          data-mfeature={n >= 3 && n % 2 === 1}
-        >
-          {images.map((img, idx) =>
-            img.url ? (
-              <li key={idx} className="t12-shot t12-reveal">
-                <figure>
-                  {/* The description is shown (and read) once, as the figcaption below. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={img.url} alt={img.alt ? "" : "Project photo"} loading="lazy" />
-                  {img.alt ? <figcaption>{img.alt}</figcaption> : null}
-                </figure>
-              </li>
-            ) : (
-              <li key={idx} className="t12-shot t12-shot-empty">
-                <figure>
-                  <span>Photo {idx + 1}</span>
-                </figure>
-              </li>
-            ),
-          )}
-        </ul>
+        <GalleryLayout section={section}>
+          <ul
+            className="t12-gallery"
+            data-count={n}
+            data-feature={n >= 6 && n % 3 === 0}
+            data-mfeature={n >= 3 && n % 2 === 1}
+          >
+            {images.map((img, idx) =>
+              img.url ? (
+                <li key={idx} className="t12-shot t12-reveal">
+                  <figure>
+                    {/* The description is shown (and read) once, as the figcaption below. */}
+                    <GalleryMedia img={img} alt={img.alt ? "" : "Project photo"} />
+                    {img.alt ? <figcaption>{img.alt}</figcaption> : null}
+                  </figure>
+                </li>
+              ) : (
+                <li key={idx} className="t12-shot t12-shot-empty">
+                  <figure>
+                    <span>Photo {idx + 1}</span>
+                  </figure>
+                </li>
+              ),
+            )}
+          </ul>
+        </GalleryLayout>
       </div>
     </section>
   );

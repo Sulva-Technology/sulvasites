@@ -7,18 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import AiRewriteMenu from "@/components/page-editor/AiRewriteMenu";
 import AiSeoButton from "@/components/admin/AiSeoButton";
 import { fetchSeoProfile } from "@/components/admin/seoProfile";
-import ContactCardEditor from "@/components/page-editor/ContactCardEditor";
-import HeroEditor from "@/components/page-editor/HeroEditor";
-import RichTextEditor from "@/components/page-editor/RichTextEditor";
-import ServicesEditor from "@/components/page-editor/ServicesEditor";
-import ValuesEditor from "@/components/page-editor/ValuesEditor";
-import BackedByEditor from "@/components/page-editor/BackedByEditor";
-import UseCasesEditor from "@/components/page-editor/UseCasesEditor";
-import GalleryEditor from "@/components/page-editor/GalleryEditor";
-import TestimonialsEditor from "@/components/page-editor/TestimonialsEditor";
-import FAQEditor from "@/components/page-editor/FAQEditor";
-import TeamEditor from "@/components/page-editor/TeamEditor";
 import { SiteImageProvider } from "@/components/page-editor/ImageField";
+import SectionEditor from "@/components/page-editor/SectionEditor";
 import {
   defaultPageData,
   defaultSection,
@@ -28,7 +18,10 @@ import {
   type PageKey,
   type Section,
 } from "@/lib/pageSchema";
-import { publishPage, savePageDraft, unpublishPage } from "@/lib/publishing";
+import { carriedNote, publishPageEverywhere, savePageEverywhere, unpublishPage } from "@/lib/publishing";
+import { fillFromSite } from "@/lib/sharedContent";
+import { sectionPlace } from "@/templates/shared/photos";
+import { loadOtherPages } from "@/lib/sitePages";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
 import type { SiteEditorProps } from "./types";
@@ -78,6 +71,10 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
   const [publishSuccess, setPublishSuccess] = useState(false);
   const [unpublishSuccess, setUnpublishSuccess] = useState(false);
 
+  /** The rest of the site, for lists this page shares with it. */
+  const [others, setOthers] = useState<PageData[]>([]);
+  const [note, setNote] = useState("");
+
   const [seedNotice, setSeedNotice] = useState<string | null>(null);
   useUnsavedPageGuard(!!pageRow && !!pageDraft && (!!rawError || JSON.stringify(pageDraft) !== JSON.stringify(pageRow.data)));
 
@@ -123,6 +120,16 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
       }
 
       const { draft, ...page } = data as unknown as PagesRow & { draft: { data: unknown } | null };
+      let rest: PageData[];
+      try {
+        rest = await loadOtherPages(authenticatedSupabase, siteId, page.id);
+      } catch (err) {
+        if (isMounted) setLoadError(formatSupabaseError(err));
+        return;
+      }
+      if (!isMounted) return;
+      setOthers(rest);
+      const fill = (d: PageData) => fillFromSite(d, rest, { home: keyForLoad === "home" });
       const row = { ...page, data: draft?.data ?? page.data };
       setPageRow(row);
 
@@ -133,7 +140,7 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
         Object.keys(row.data as Record<string, unknown>).length === 0;
 
       if (!row.data || isEmptyObject) {
-        const seeded = defaultPageData(keyForLoad);
+        const seeded = fill(defaultPageData(keyForLoad));
         setPageRow({ ...row, data: seeded });
         setPageDraft(seeded);
         setRawText(JSON.stringify(seeded, null, 2));
@@ -145,7 +152,7 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
 
       const valid = validatePageData(row.data);
       if (!valid.ok) {
-        const seeded = defaultPageData(keyForLoad);
+        const seeded = fill(defaultPageData(keyForLoad));
         setPageRow({ ...row, data: seeded });
         setPageDraft(seeded);
         setRawText(JSON.stringify(seeded, null, 2));
@@ -155,8 +162,10 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
         return;
       }
 
-      setPageDraft(row.data as PageData);
-      setRawText(JSON.stringify(row.data, null, 2));
+      const shown = fill(row.data as PageData);
+      setPageRow({ ...row, data: shown });
+      setPageDraft(shown);
+      setRawText(JSON.stringify(shown, null, 2));
     }
 
     load(pk);
@@ -194,7 +203,7 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
   function addSection(type: Section["type"]) {
     setPageDraft((prev) => {
       if (!prev) return prev;
-      return { ...prev, sections: [...prev.sections, defaultSection(type)] };
+      return fillFromSite({ ...prev, sections: [...prev.sections, defaultSection(type)] }, others, { home: pageKey === "home" });
     });
   }
 
@@ -251,6 +260,8 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
     }
   }
 
+  const open = (row: PagesRow) => ({ id: row.id, siteId, extra: false, revision: row.updated_at, shown: row.data as PageData });
+
   async function onSaveDraft() {
     setSaveSuccess(false);
     setPublishSuccess(false);
@@ -272,7 +283,8 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
 
     setIsSaving(true);
     try {
-      const revision = await savePageDraft(pageRow.id, pageDraft, pageRow.updated_at);
+      const { revision, carried } = await savePageEverywhere(open(pageRow), pageDraft);
+      setNote(carriedNote(carried));
       setPageRow({ ...pageRow, data: pageDraft, updated_at: revision });
       setSaveSuccess(true);
       setSeedNotice(null);
@@ -305,7 +317,8 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
     setIsSaving(true);
     try {
       // publishPage already ensures authentication
-      const updated = await publishPage(pageRow.id, pageDraft, pageRow.updated_at);
+      const updated = await publishPageEverywhere(open(pageRow), pageDraft);
+      setNote(carriedNote(updated.carried));
       setPageRow((prev) =>
         prev
           ? {
@@ -313,7 +326,7 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
               data: pageDraft,
               status: updated.status,
               published_at: updated.published_at,
-              updated_at: updated.updated_at,
+              updated_at: updated.revision,
             }
           : prev,
       );
@@ -594,62 +607,7 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
                         </div>
 
                         <div className="mt-4">
-                          {section.type === "hero" ? (
-                            <HeroEditor
-                              value={section}
-                              onChange={(next) => updateSection(idx, next)}
-                            />
-                          ) : section.type === "services" ? (
-                            <ServicesEditor
-                              value={section}
-                              onChange={(next) => updateSection(idx, next)}
-                            />
-                          ) : section.type === "richtext" ? (
-                            <RichTextEditor
-                              value={section}
-                              onChange={(next) => updateSection(idx, next)}
-                            />
-                          ) : section.type === "values" ? (
-                            <ValuesEditor
-                              value={section}
-                              onChange={(next) => updateSection(idx, next)}
-                            />
-                          ) : section.type === "contact_card" ? (
-                            <ContactCardEditor
-                              value={section}
-                              onChange={(next) => updateSection(idx, next)}
-                            />
-                          ) : section.type === "backed_by" ? (
-                            <BackedByEditor
-                              value={section}
-                              onChange={(next) => updateSection(idx, next)}
-                            />
-                          ) : section.type === "use_cases" ? (
-                            <UseCasesEditor
-                              value={section}
-                              onChange={(next) => updateSection(idx, next)}
-                            />
-                          ) : section.type === "gallery" ? (
-                            <GalleryEditor
-                              value={section}
-                              onChange={(next) => updateSection(idx, next)}
-                            />
-                          ) : section.type === "testimonials" ? (
-                            <TestimonialsEditor
-                              value={section}
-                              onChange={(next) => updateSection(idx, next)}
-                            />
-                          ) : section.type === "faq" ? (
-                            <FAQEditor
-                              value={section}
-                              onChange={(next) => updateSection(idx, next)}
-                            />
-                          ) : section.type === "team" ? (
-                            <TeamEditor
-                              value={section}
-                              onChange={(next) => updateSection(idx, next)}
-                            />
-                          ) : null}
+                          <SectionEditor section={section} place={sectionPlace(pageKey, false, idx)} onChange={(next) => updateSection(idx, next)} />
                         </div>
                       </div>
                     ))}
@@ -689,12 +647,12 @@ export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }
           ) : null}
           {saveSuccess ? (
             <div className="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-              Draft saved. Visitors still see the last published version.
+              Draft saved. Visitors still see the last published version. {note}
             </div>
           ) : null}
           {publishSuccess ? (
             <div className="rounded-2xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-              Page published.
+              Page published. {note}
             </div>
           ) : null}
           {unpublishSuccess ? (

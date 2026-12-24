@@ -1,6 +1,8 @@
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
 import { validatePageData, type PageData, type PageKey } from "@/lib/pageSchema";
+import { publishExtraPage } from "@/lib/extraPages";
 import { notifySearchEngines } from "@/lib/search/notifyClient";
+import { carryToOtherPages, liveData, loadSitePages, type Carried } from "@/lib/sitePages";
 
 type PublishablePageKey = "home" | "about" | "contact";
 
@@ -57,6 +59,38 @@ export async function savePageDraft(pageId: string, data: PageData, revision: st
   if (error) throw error;
   if (typeof savedRevision !== "string") throw new Error("No saved draft revision was returned.");
   return savedRevision;
+}
+
+/** A page open in an editor. `shown` is its content as last loaded or saved, which edits are compared with. */
+export type OpenPage = { id: string; siteId: string; extra: boolean; revision: string; shown: PageData };
+
+/** Saves edits without publishing them, and makes the same change to shared content on the other pages' drafts. */
+export async function savePageEverywhere(page: OpenPage, next: PageData): Promise<{ revision: string; carried: Carried }> {
+  const revision = await savePageDraft(page.id, next, page.revision, page.extra);
+  const change = { before: page.shown, after: next };
+  return { revision, carried: await carryToOtherPages(await getAuthenticatedClient(), page.siteId, page.id, { draft: change }) };
+}
+
+/** Publishes a page, and makes its changes to shared content live on the other pages too. */
+export async function publishPageEverywhere(page: OpenPage, next: PageData) {
+  const db = await getAuthenticatedClient();
+  const all = await loadSitePages(db, page.siteId);
+  const row = all.find((p) => p.id === page.id);
+  const updated = page.extra ? await publishExtraPage(page.id, next, page.revision) : await publishPage(page.id, next, page.revision);
+  const carried = await carryToOtherPages(db, page.siteId, page.id, {
+    draft: { before: page.shown, after: next },
+    live: { before: row?.status === "published" ? liveData(row, all) : page.shown, after: next },
+  });
+  return { status: updated.status, published_at: updated.published_at, revision: updated.updated_at, carried };
+}
+
+/** "Also changed on: work, about." for the message after saving. Empty when nothing else changed. */
+export function carriedNote({ updated, failed }: Carried): string {
+  const list = (keys: string[]) => [...new Set(keys)].map((k) => k.replace(/-/g, " ")).join(", ");
+  return [
+    updated.length ? `Also changed on: ${list(updated)}.` : "",
+    failed.length ? `Could not change: ${list(failed)}. Open that page to change it there.` : "",
+  ].filter(Boolean).join(" ");
 }
 
 export type CoreDraftRow = { id: string; key: PageKey; data: unknown; updated_at: string };

@@ -1,13 +1,15 @@
 // Pure mapper: business_items rows -> the existing section arrays templates already render.
 // Relative imports (not "@/") so the Node test runner can load this module.
 import type { PageData, Section } from "../pageSchema.ts";
+import { photoKey } from "../photoFocus.ts";
 import { categoryForTemplate } from "../stockPhotos.ts";
 import { DAYS, DIETARY, PROJECT_STATUSES, kindDef, kindsForCategory, type KindDef, type SectionTarget } from "./kinds.ts";
 import { formatKobo } from "./price.ts";
 import type { BusinessItemRow, BusinessKind } from "./types.ts";
 
-/** Items shown on the home page when the site has other pages (a teaser, the full list lives elsewhere). */
-export const HOME_TEASER: Record<SectionTarget, number> = { services: 6, use_cases: 6, team: 4 };
+/** A whole menu or timetable is too long for the home page of a site that has a page for it. Everything else shows in full. */
+export const HOME_TEASER_MAX = 6;
+const HOME_TEASER_KINDS: readonly BusinessKind[] = ["menu_item", "timetable_slot"];
 /** Max gallery photos contributed by business items. */
 export const GALLERY_ADD_MAX = 12;
 
@@ -92,9 +94,11 @@ export function toTeamMember(it: BusinessItemRow) {
 export function toUseCaseItem(it: BusinessItemRow) {
   const d = it.data;
   const price = it.price_kobo != null ? formatKobo(it.price_kobo) : "";
+  const photo = Array.isArray(d.photos) ? d.photos.find((u): u is string => typeof u === "string" && u !== "") : undefined;
   return {
     title: it.name,
     description: join([str(d.location), label(PROJECT_STATUSES, d.status), price, str(d.description)]),
+    ...(photo ? { photoUrl: photo } : {}),
   };
 }
 
@@ -117,13 +121,15 @@ type Plan = {
   team?: ReturnType<typeof toTeamMember>[];
   use_cases?: ReturnType<typeof toUseCaseItem>[];
   gallery: Array<{ url: string; alt: string }>;
+  /** The rows behind each filled section, in the order they are shown. */
+  rows: Partial<Record<SectionTarget, BusinessItemRow[]>>;
 };
 
 /** Group usable items per target section and per gallery. Pure; also used by tests. */
 export function planBusinessData(items: BusinessItemRow[], templateKey: string, hidden: readonly SectionTarget[] = []): Plan {
   const category = categoryForTemplate(templateKey);
   const allowed = kindsForCategory(category);
-  const plan: Plan = { gallery: [] };
+  const plan: Plan = { gallery: [], rows: {} };
   const used = new Set<SectionTarget>();
 
   for (const kind of allowed) {
@@ -133,6 +139,7 @@ export function planBusinessData(items: BusinessItemRow[], templateKey: string, 
     if (used.has(def.target) || hidden.includes(def.target)) continue;
     used.add(def.target);
     const ordered = orderItems(mine, def);
+    plan.rows[def.target] = ordered;
     if (def.target === "services") plan.services = ordered.map(toServiceItem);
     else if (def.target === "team") plan.team = ordered.map(toTeamMember);
     else plan.use_cases = ordered.map(toUseCaseItem);
@@ -152,12 +159,18 @@ export function mergeBusinessData(page: PageData, items: BusinessItemRow[], opts
   if (!hidden.size && !plan.services && !plan.team && !plan.use_cases && plan.gallery.length === 0) return page;
 
   const teaser = opts.homeTeaser && opts.pageKey === "home";
-  const cap = <T,>(list: T[], target: SectionTarget): T[] => (teaser ? list.slice(0, HOME_TEASER[target]) : list);
+  const cap = <T,>(list: T[], target: SectionTarget): T[] =>
+    teaser && HOME_TEASER_KINDS.includes(plan.rows[target]?.[0]?.kind as BusinessKind) ? list.slice(0, HOME_TEASER_MAX) : list;
 
   const sections = page.sections.filter((s) => !hidden.has(s.type)).map((s): Section => {
     switch (s.type) {
       case "services":
-        return plan.services ? { ...s, items: cap(plan.services, "services") } : s;
+        return plan.services
+          ? { ...s, items: cap(plan.services, "services").map((it, i) => {
+              const photoUrl = s.itemPhotos?.[plan.rows.services![i]!.id]?.photoUrl;
+              return photoUrl ? { ...it, photoUrl } : it;
+            }) }
+          : s;
       case "team":
         return plan.team ? { ...s, members: cap(plan.team, "team") } : s;
       case "use_cases":
@@ -165,8 +178,8 @@ export function mergeBusinessData(page: PageData, items: BusinessItemRow[], opts
       case "gallery": {
         if (plan.gallery.length === 0) return s;
         const base = (s.images ?? []).filter((i) => i && i.url);
-        const seen = new Set(base.map((i) => i.url));
-        const extra = plan.gallery.filter((g) => !seen.has(g.url) && seen.add(g.url)).slice(0, GALLERY_ADD_MAX);
+        const seen = new Set(base.map((i) => photoKey(i.url)));
+        const extra = plan.gallery.filter((g) => !seen.has(photoKey(g.url)) && seen.add(photoKey(g.url))).slice(0, GALLERY_ADD_MAX);
         return extra.length ? { ...s, images: [...base, ...extra] } : s;
       }
       default:

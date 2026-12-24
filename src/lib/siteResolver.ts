@@ -22,6 +22,8 @@ export interface SiteData {
     socials: Record<string, unknown> | null;
     logo_asset_id: string | null;
     logo_path?: string | null;
+    brand_colors?: Record<string, unknown> | null;
+    theme_colors?: Record<string, unknown> | null;
   };
   pages: {
     home: PageData;

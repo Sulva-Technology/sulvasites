@@ -9,6 +9,7 @@ import T17Subscribe from "../components/T17Subscribe";
 import { blogHref, useT17 } from "../ctx";
 import { IconArrow } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 /**
  * Heroes, one per page kind:
@@ -21,7 +22,8 @@ import { useFitsIndustry } from "@/templates/shared/fit";
 export default function T17Hero({ section, sectionIndex, primary }: { section: HeroSection; sectionIndex?: number; primary?: boolean }) {
   const fit = useFitsIndustry();
   const ctx = useT17();
-  const { profile, pageKind, pageLabel, baseUrl, photos, blog } = ctx;
+  const { profile, pageKind, pageLabel, baseUrl, photos: sitePhotos, blog } = ctx;
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { enabled, set } = useSectionEditor(section, sectionIndex);
 
   const headline = section.headline || (enabled ? "" : profile.business_name);

@@ -2,6 +2,7 @@
 
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { useSectionEditor } from "@/templates/shared/edit";
 
 /** Regular 3-column photo grid. Hidden for visitors when empty. */
@@ -25,21 +26,22 @@ export default function T1Gallery({ section, sectionIndex }: { section: GalleryS
             <EditableText as="h2" className="t1-h2" value={title} placeholder="Gallery title" onCommit={(next) => set({ title: next })} />
           </div>
         </div>
-        <div className="t1-gallery t1-reveal">
-          {images.map((img, idx) =>
-            img.url ? (
-              <figure key={idx}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.url} alt={img.alt || ""} loading="lazy" />
-                {img.alt ? <figcaption>{img.alt}</figcaption> : null}
-              </figure>
-            ) : (
-              <figure key={idx} className="t1-gallery-empty">
-                Photo {idx + 1}
-              </figure>
-            ),
-          )}
-        </div>
+        <GalleryLayout section={section}>
+          <div className="t1-gallery t1-reveal">
+            {images.map((img, idx) =>
+              img.url ? (
+                <figure key={idx}>
+                  <GalleryMedia img={img} />
+                  {img.alt ? <figcaption>{img.alt}</figcaption> : null}
+                </figure>
+              ) : (
+                <figure key={idx} className="t1-gallery-empty">
+                  Photo {idx + 1}
+                </figure>
+              ),
+            )}
+          </div>
+        </GalleryLayout>
       </div>
     </section>
   );

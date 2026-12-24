@@ -31,7 +31,7 @@ function defaultSleep(ms: number) {
 }
 
 /** The request body. Exported for tests. */
-export function openRouterBody(model: string, opts: GroqChatOptions, fallback: string | null = null, routing: Routing = {}): Record<string, unknown> {
+export function openRouterBody(model: string, opts: GroqChatOptions, fallback: string | string[] | null = null, routing: Routing = {}): Record<string, unknown> {
   const messages: Array<{ role: string; content: unknown }> = [];
   if (opts.system) messages.push({ role: "system", content: opts.system });
   messages.push({
@@ -49,12 +49,13 @@ export function openRouterBody(model: string, opts: GroqChatOptions, fallback: s
     // Think, but keep the thinking out of the reply: the app only reads the JSON answer.
     reasoning: { effort: opts.reasoningEffort ?? "medium", exclude: true },
   };
-  if (fallback && fallback !== model) body.models = [model, fallback];
+  const spares = [fallback ?? []].flat().filter((m) => m !== model);
+  if (spares.length) body.models = [model, ...spares];
   if (opts.json) body.response_format = { type: "json_object" };
   // Customer business details are in these prompts: only route to providers that don't store or
   // train on them. Free endpoints are logged by design, so this would leave them unroutable.
   const provider: Record<string, unknown> = {};
-  if (![model, fallback].some((m) => m?.endsWith(":free"))) provider.data_collection = "deny";
+  if (![model, ...spares].some((m) => m.endsWith(":free"))) provider.data_collection = "deny";
   // Fast providers first (e.g. Cerebras, Groq); OpenRouter still falls back to the model's other providers.
   if (routing.order?.length) provider.order = routing.order;
   // Only providers that honour response_format and reasoning_effort, so the JSON comes back whole.
@@ -169,6 +170,13 @@ export function openRouterFallbackModel(env: Record<string, string | undefined> 
 /** OpenRouter's model for pictures, used when Gemini is not set or fails. */
 export const DEFAULT_OPENROUTER_VISION_MODEL = "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free";
 
+/**
+ * Free picture models from other companies, tried by OpenRouter in the same request when the one above is
+ * down or full (OpenRouter takes at most three models). Only behind a free model: a paid
+ * OPENROUTER_VISION_MODEL is used alone, so its no-data-retention routing is never lost.
+ */
+export const FREE_VISION_SPARES = ["google/gemma-4-31b-it:free", "particle-ai/particle-1:free"];
+
 export function openRouterVisionModel(env: Record<string, string | undefined> = process.env): string {
   return env.OPENROUTER_VISION_MODEL || DEFAULT_OPENROUTER_VISION_MODEL;
 }
@@ -192,7 +200,7 @@ async function withRetries<T>(body: Record<string, unknown>, extract: Extract<T>
 }
 
 /** One chat completion with a given model (llm.server.ts uses it for per-task models). */
-export async function openRouterChatWith(model: string, fallback: string | null, opts: GroqChatOptions, deps: GroqDeps = {}, routing: Routing = {}): Promise<string> {
+export async function openRouterChatWith(model: string, fallback: string | string[] | null, opts: GroqChatOptions, deps: GroqDeps = {}, routing: Routing = {}): Promise<string> {
   return withRetries(openRouterBody(model, opts, fallback, routing), textAnswer, opts.timeoutMs, deps);
 }
 
@@ -204,7 +212,8 @@ export async function openRouterChat(opts: GroqChatOptions, deps: GroqDeps = {})
 
 /** A chat completion that includes opts.images, answered by the vision model (llm.server.ts tries Gemini first). */
 export async function openRouterVisionChat(opts: GroqChatOptions, deps: GroqDeps = {}): Promise<string> {
-  return openRouterChatWith(openRouterVisionModel(deps.env ?? process.env), null, opts, deps);
+  const model = openRouterVisionModel(deps.env ?? process.env);
+  return openRouterChatWith(model, model.endsWith(":free") ? FREE_VISION_SPARES : null, opts, deps);
 }
 
 /** One tool-calling turn (OpenAI format) with the given model; retries like the text calls. */

@@ -122,3 +122,96 @@ span[data-inline-edit="true"]:empty {
 .post-body-editor a { color: #0a3fc4; text-decoration: underline; }
 .post-body-editor img { max-width: 100%; height: auto; border-radius: 12px; }
 .post-body-editor hr { border: 0; border-top: 1px solid rgb(10 15 31 / 0.12); margin: 1.6em 0; }
+
+/* Live editor. Outlines only: nothing here may move the design. */
+[data-inline-edit="true"] {
+  border-radius: 4px;
+  outline: 1px dashed transparent;
+  outline-offset: 3px;
+}
+[data-inline-edit="true"]:hover {
+  outline-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+[data-inline-edit="true"]:focus {
+  outline: 2px solid var(--color-koi-orange);
+}
+[data-live-edit] img,
+[data-live-edit] video {
+  cursor: pointer;
+  pointer-events: auto !important;
+}
+[data-live-edit] [data-section-index][data-selected] > * {
+  outline: 2px solid var(--color-koi-orange);
+  outline-offset: -2px;
+}
+[data-live-edit] [data-item-photo] {
+  cursor: pointer;
+}
+[data-live-edit] [data-item-photo]:not(:has(img, video))::after {
+  content: "Tap to add a photo";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  z-index: 3;
+  width: max-content;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--color-koi-ink);
+  color: #fff;
+  font: 500 13px/1.2 system-ui, sans-serif;
+  opacity: 1;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+/* Entrance effects would hide a section that was just added. */
+[data-live-edit] [class*="-reveal"]:not([data-visible="true"]) {
+  opacity: 1 !important;
+  transform: none !important;
+  clip-path: none !important;
+  transition: none !important;
+}
+
+/* Photos the owner positioned (src/lib/photoFocus.ts). The designs crop with --photo-at. */
+img[src*="#at-x"] { --photo-at: var(--at-x) var(--at-y); object-position: var(--photo-at); }
+img[src*="#at-x0-"] { --at-x: 0%; }
+img[src$="-y0"] { --at-y: 0%; }
+img[src*="#at-x5-"] { --at-x: 5%; }
+img[src$="-y5"] { --at-y: 5%; }
+img[src*="#at-x10-"] { --at-x: 10%; }
+img[src$="-y10"] { --at-y: 10%; }
+img[src*="#at-x15-"] { --at-x: 15%; }
+img[src$="-y15"] { --at-y: 15%; }
+img[src*="#at-x20-"] { --at-x: 20%; }
+img[src$="-y20"] { --at-y: 20%; }
+img[src*="#at-x25-"] { --at-x: 25%; }
+img[src$="-y25"] { --at-y: 25%; }
+img[src*="#at-x30-"] { --at-x: 30%; }
+img[src$="-y30"] { --at-y: 30%; }
+img[src*="#at-x35-"] { --at-x: 35%; }
+img[src$="-y35"] { --at-y: 35%; }
+img[src*="#at-x40-"] { --at-x: 40%; }
+img[src$="-y40"] { --at-y: 40%; }
+img[src*="#at-x45-"] { --at-x: 45%; }
+img[src$="-y45"] { --at-y: 45%; }
+img[src*="#at-x50-"] { --at-x: 50%; }
+img[src$="-y50"] { --at-y: 50%; }
+img[src*="#at-x55-"] { --at-x: 55%; }
+img[src$="-y55"] { --at-y: 55%; }
+img[src*="#at-x60-"] { --at-x: 60%; }
+img[src$="-y60"] { --at-y: 60%; }
+img[src*="#at-x65-"] { --at-x: 65%; }
+img[src$="-y65"] { --at-y: 65%; }
+img[src*="#at-x70-"] { --at-x: 70%; }
+img[src$="-y70"] { --at-y: 70%; }
+img[src*="#at-x75-"] { --at-x: 75%; }
+img[src$="-y75"] { --at-y: 75%; }
+img[src*="#at-x80-"] { --at-x: 80%; }
+img[src$="-y80"] { --at-y: 80%; }
+img[src*="#at-x85-"] { --at-x: 85%; }
+img[src$="-y85"] { --at-y: 85%; }
+img[src*="#at-x90-"] { --at-x: 90%; }
+img[src$="-y90"] { --at-y: 90%; }
+img[src*="#at-x95-"] { --at-x: 95%; }
+img[src$="-y95"] { --at-y: 95%; }
+img[src*="#at-x100-"] { --at-x: 100%; }
+img[src$="-y100"] { --at-y: 100%; }

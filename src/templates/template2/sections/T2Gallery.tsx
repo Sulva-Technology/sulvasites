@@ -2,6 +2,7 @@
 
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
+import { GalleryLayout, GalleryMedia } from "@/templates/shared/gallery";
 import { pad2, useSectionEditor } from "@/templates/shared/edit";
 
 /** Contact-sheet grid with "Fig." captions. Hidden for visitors when empty. */
@@ -26,24 +27,25 @@ export default function T2Gallery({ section, sectionIndex }: { section: GalleryS
           </div>
           <span className="t2-meta">{images.length} images</span>
         </div>
-        <div className="t2-sheet t2-reveal">
-          {images.map((img, idx) => (
-            <figure key={idx} className={img.url ? undefined : "t2-sheet-empty"}>
-              <div className="t2-sheet-img">
-                {img.url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={img.url} alt={img.alt || ""} loading="lazy" />
-                ) : (
-                  <span>Image {idx + 1}</span>
-                )}
-              </div>
-              <figcaption>
-                <b>Fig. {pad2(idx + 1)}</b>
-                {img.alt || "Untitled"}
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+        <GalleryLayout section={section}>
+          <div className="t2-sheet t2-reveal">
+            {images.map((img, idx) => (
+              <figure key={idx} className={img.url ? undefined : "t2-sheet-empty"}>
+                <div className="t2-sheet-img">
+                  {img.url ? (
+                    <GalleryMedia img={img} />
+                  ) : (
+                    <span>Image {idx + 1}</span>
+                  )}
+                </div>
+                <figcaption>
+                  <b>Fig. {pad2(idx + 1)}</b>
+                  {img.alt || "Untitled"}
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </GalleryLayout>
       </div>
     </section>
   );

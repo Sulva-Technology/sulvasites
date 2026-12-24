@@ -6,6 +6,7 @@ import { pad2, useSectionEditor } from "@/templates/shared/edit";
 import { quoteHref, useT12 } from "../ctx";
 import { IconArrow, IconHelmet } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { itemPhoto } from "@/templates/shared/photos";
 
 /**
  * Use cases as "Projects": square cards with a cover borrowed from the site's gallery (else a
@@ -50,11 +51,11 @@ export default function T12UseCases({ section, sectionIndex }: { section: UseCas
 
         <ul className="t12-projects" data-count={items.length}>
           {items.map((it, idx) => {
-            const cover = photos.length ? photos[(idx + 1) % photos.length] : null;
+            const cover = itemPhoto(it, photos.length ? photos[(idx + 1) % photos.length] : null);
             const linkText = it.linkText || (enabled ? "" : fit ? "Start a similar project" : "Ask about this");
             return (
               <li key={idx} className="t12-project t12-reveal">
-                <div className="t12-project-cover" data-photo={!!cover}>
+                <div className="t12-project-cover" data-item-photo={idx} data-photo={!!cover}>
                   {cover ? (
                     // The title below names the card; the borrowed cover is decorative.
                     // eslint-disable-next-line @next/next/no-img-element

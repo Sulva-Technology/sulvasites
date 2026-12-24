@@ -6,32 +6,11 @@ import { useCallback, useEffect, useState } from "react";
 import { Badge, btnCls, cardCls, errMsg, Notice } from "@/components/shop-admin/common";
 import { formatPostDate } from "@/lib/blog/blogPath";
 import type { BlogPostRow } from "@/lib/blog/types";
+import { useSitePublicUrl } from "@/components/dashboard/useSitePublicUrl";
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
 
 const LIST_COLS = "id, slug, title, excerpt, cover_url, tags, featured, status, published_at, updated_at";
 type ListRow = Pick<BlogPostRow, "id" | "slug" | "title" | "excerpt" | "cover_url" | "tags" | "featured" | "status" | "published_at" | "updated_at">;
-
-function platformDomain() {
-  return (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site").trim().toLowerCase();
-}
-
-/** The site's public address, for "View" links (platform subdomain). */
-export function useSitePublicUrl(siteId: string): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const db = await getAuthenticatedClient();
-      const { data } = await db.from("sites").select("slug, status").eq("id", siteId).maybeSingle();
-      const row = data as { slug?: string; status?: string } | null;
-      if (!cancelled && row?.slug) setUrl(`https://${row.slug}.${platformDomain()}`);
-    })().catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [siteId]);
-  return url;
-}
 
 /** True when a PostgREST error means migration 017 has not been applied yet. */
 export function isMissingBlogTable(e: unknown): boolean {

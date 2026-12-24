@@ -6,7 +6,7 @@ import InsightsBeacon from "@/components/site/InsightsBeacon";
 import { BLOG_NAV_KEY } from "@/lib/blog/blogPath";
 import { blogRelated, buildBlogJsonLd, canonicalBlogUrl, type BlogPageContext } from "@/lib/blog/blogPage.server";
 import { blogHeroPage } from "@/lib/blog/hero";
-import { loadNavPages } from "@/lib/publicSite.server";
+import { loadNavPages, loadSharedPages } from "@/lib/publicSite.server";
 import { loadPublicShop } from "@/lib/shop/loadPublicShop.server";
 import { templateSupportsShop } from "@/templates/meta";
 import { getTemplate } from "@/templates/registry";
@@ -19,7 +19,7 @@ export default async function PublicBlogPage(page: BlogPageContext) {
   const { siteData } = ctx;
   const Template = getTemplate(siteData.site.template_key);
   if (!Template) notFound();
-  const navPages = await loadNavPages(siteData.site.id, siteData.site.template_key);
+  const [navPages, shared] = await Promise.all([loadNavPages(siteData.site.id, siteData.site.template_key), loadSharedPages(ctx)]);
   // Shop templates keep their bag on every page while the shop is live.
   const shop = templateSupportsShop(siteData.site.template_key) ? await loadPublicShop(siteData.site.id) : null;
 
@@ -31,7 +31,7 @@ export default async function PublicBlogPage(page: BlogPageContext) {
         {createElement(Template, {
           site: siteData.site,
           profile: siteData.profile,
-          pages: siteData.pages,
+          pages: shared.core,
           currentPage: null,
           baseUrl: ctx.baseUrl,
           pageOverride: blogHeroPage(blog, view, post, siteData.profile.business_name, listing?.total),

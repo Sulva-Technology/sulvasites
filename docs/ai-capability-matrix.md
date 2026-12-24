@@ -25,7 +25,7 @@ their site. Audited 2026-10-09 against `main` + the uncommitted blog-post work.
 |---|---|---|---|---|---|---|---|
 | 1 | Upload / replace logo | Content › Profile › `components/admin/site/LogoSection.tsx:48` (`uploadLogo`, `lib/assets.ts:33`) | ✖ | `set_logo {attachment}` (client: upload → `assets` row → `logo_asset_id`) | W | M | Keep prior `logo_asset_id`; restore it. Files are never deleted, so the old logo is still there |
 | 2 | Remove logo | Profile › "Remove logo" (`LogoSection.tsx:60`) | ✖ | `set_logo {remove:true}` | W | M | Restore prior `logo_asset_id` |
-| 3 | Favicon | None — generated from the logo by `app/api/icon/site/route.tsx:73` | ✖ (implicit) | Covered by `set_logo`; card previews the favicon. A separate favicon needs a new column → deferred to item 6 | W | L | Same as logo |
+| 3 | Favicon | Settings → Site icon. Cut from the logo by AI (`src/lib/icon`), or the owner's own upload (an `assets` row with `meta.kind` "icon") | ✖ (implicit) | Covered by `set_logo`; card previews the favicon | W | L | Same as logo |
 | 4 | Brand colours from logo | Admin only: preview page "Apply logo colors" (`extractLogoColors`, `lib/logoColors.ts`) | ✖ | `suggest_colors_from_logo` (read: `extractLogoColors` + vision) → `set_theme_colors` (server) | W | M | Snapshot prior `theme_colors[templateKey]` + `brand_colors`; restore |
 | 5 | Theme colours ("make it greener") | Admin only: `components/admin/ColorPaletteSidebar.tsx` | ✖ | `set_theme_colors {accent, accent2, …}` (server; contrast check, template palette vars) | W | M | Snapshot prior JSON; restore |
 | 6 | Light / dark start mode | Admin only (palette → `siteStartMode`, `lib/templateTheme.ts:329`) | ✖ | `set_color_mode {light\|dark}` (server; only templates with both modes) | W | L | Prior value |
@@ -43,9 +43,9 @@ their site. Audited 2026-10-09 against `main` + the uncommitted blog-post work.
 | 13 | Delete extra page | No button (DB allows it) | ✖ | `delete_page {page}` | W | H | Snapshot full row (key, data, status, published_at); re-insert |
 | 14 | Publish / unpublish core page | PageEditor `publishPage` / `unpublishPage` (`lib/publishing.ts:6,28`) | ✖ | `set_page_status {page, live}` | W | M | Prior status + `published_at` |
 | 15 | Publish / unpublish extra page | ExtraPageEditor (`lib/extraPages.ts:102,118`) | ✖ | same `set_page_status` | W | M | same |
-| 16 | Owner photos → hero / gallery / team / services images | `ImageField` → `uploadSiteImage` (`lib/assets.ts:78`; `site-assets/<siteId>/images/`, type list + 10 MB) | ◐ (photos only for new products; sections get empty URLs) | `set_section_image {page, section, slot, attachment}` (upload via `uploadSiteImage` on apply) | W | M | Restore prior section JSON (uploaded file stays) |
+| 16 | Owner photos → hero / gallery / team / services images | `ImageField` → `uploadSiteImage` (`lib/assets.ts:78`; `site-assets/<siteId>/images/`, type list + 10 MB) | ✅ `set_photo` (the banner's own picture, gallery pictures, team photos) | keep | W | M | Restore prior section JSON (uploaded file stays) |
 | 17 | Reorder nav | None (preset order then A–Z, `templates/pagePresets.ts:221`) | ✖ | `set_nav_order {keys[]}` — needs a stored order (`socials.nav_order`) that templates read | W | L | Prior JSON |
-| 18 | Rename nav label | Admin inline editor only (`socials.nav_labels`) | ✖ | `set_nav_label {page, label}` | W | L | Prior JSON |
+| 18 | Rename nav label | Live editor, on designs that support it (`socials.nav_labels`) | ✖ | `set_nav_label {page, label}` | W | L | Prior JSON |
 | 19 | Business details (name, phone, hours, socials…) | Content › Profile | ✅ `update_profile` | keep | W | M | Existing before/after |
 
 ## Blog

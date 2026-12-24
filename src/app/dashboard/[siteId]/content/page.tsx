@@ -69,6 +69,17 @@ function Content() {
       ) : null}
 
       <section className="rounded-3xl bg-white p-4 sm:p-6 shadow-[0_1px_0_rgba(10,15,31,.04),0_12px_40px_-20px_rgba(10,63,196,.25)] ring-1 ring-koi-ink/5">
+        <h2 className="text-lg font-semibold tracking-tight text-koi-ink">Edit on your website</h2>
+        <p className="mt-1 text-sm text-koi-ink/60">See your pages as visitors do, and tap any text or picture to change it.</p>
+        <Link
+          href={`/dashboard/${siteId}/preview`}
+          className="mt-3 inline-block rounded-full bg-koi-ink px-5 py-2.5 text-sm font-medium text-white hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-koi-orange"
+        >
+          Preview and edit
+        </Link>
+      </section>
+
+      <section className="rounded-3xl bg-white p-4 sm:p-6 shadow-[0_1px_0_rgba(10,15,31,.04),0_12px_40px_-20px_rgba(10,63,196,.25)] ring-1 ring-koi-ink/5">
         <h2 className="text-lg font-semibold tracking-tight text-koi-ink">Pages</h2>
         <p className="mt-1 text-sm text-koi-ink/60">Edit and publish the text and images on your site.</p>
         <ul className="mt-4 divide-y divide-koi-ink/5 rounded-lg ring-1 ring-koi-ink/10">

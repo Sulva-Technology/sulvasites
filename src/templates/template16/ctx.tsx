@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 
 import type { PageData } from "@/lib/pageSchema";
 import type { NavPage, TemplateProps } from "@/templates/registry";
+import { photosOnly } from "@/lib/media";
 import type { ColorMode } from "@/templates/shared/colorMode";
 
 export type Media = { url: string; alt: string };
@@ -45,9 +46,9 @@ export function collectPhotos(pages: Array<PageData | undefined>): Media[] {
   for (const page of pages) {
     for (const s of page?.sections ?? []) {
       if (s?.type !== "gallery") continue;
-      for (const img of s.images ?? []) {
+      for (const img of photosOnly(s.images)) {
         const url = img.url?.trim();
-        if (!url || seen.has(url) || /\.(mp4|webm|mov)(\?.*)?$/i.test(url)) continue;
+        if (!url || seen.has(url)) continue;
         seen.add(url);
         out.push({ url, alt: img.alt || "" });
       }

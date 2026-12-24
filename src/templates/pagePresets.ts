@@ -114,6 +114,36 @@ const PRESETS: Record<string, PagePreset[]> = {
     { key: "gallery", label: "Gallery", headline: "Look around", sections: ["hero", "gallery", "testimonials", "contact_card"] },
     { key: "stay-info", label: "Before you stay", headline: "Before you arrive", sections: ["hero", "values", "faq", "contact_card"] },
   ],
+  t19: [
+    { key: "shop", label: "Shop", headline: "The shop", sections: ["hero"] },
+    { key: "find-your-scent", label: "Find your scent", headline: "Find your scent", sections: ["hero", "use_cases", "faq"] },
+    { key: "help", label: "Help & delivery", headline: "Help & delivery", sections: ["hero", "faq", "contact_card"] },
+  ],
+  t20: [
+    { key: "shop", label: "Shop", headline: "The shop", sections: ["hero"] },
+    { key: "repairs", label: "Repairs", headline: "Repairs", sections: ["hero", "services", "contact_card"] },
+    { key: "help", label: "Warranty & delivery", headline: "Warranty & delivery", sections: ["hero", "faq", "contact_card"] },
+  ],
+  t21: [
+    { key: "shop", label: "Shop", headline: "The market", sections: ["hero"] },
+    { key: "bulk-orders", label: "Bulk orders", headline: "Bulk orders", sections: ["hero", "richtext", "contact_card"] },
+    { key: "help", label: "Delivery areas", headline: "Delivery areas", sections: ["hero", "faq", "contact_card"] },
+  ],
+  t22: [
+    { key: "shop", label: "Shop", headline: "The showroom", sections: ["hero"] },
+    { key: "made-to-order", label: "Made to order", headline: "Made to order", sections: ["hero", "services", "gallery", "contact_card"] },
+    { key: "help", label: "Delivery & care", headline: "Delivery & care", sections: ["hero", "faq", "contact_card"] },
+  ],
+  t23: [
+    { key: "shop", label: "Shop", headline: "The cabinet", sections: ["hero"] },
+    { key: "made-for-you", label: "Made for you", headline: "Made for you", sections: ["hero", "services", "gallery", "contact_card"] },
+    { key: "help", label: "Care & delivery", headline: "Care & delivery", sections: ["hero", "faq", "contact_card"] },
+  ],
+  t24: [
+    { key: "shop", label: "Shop", headline: "Toys and gifts", sections: ["hero"] },
+    { key: "gift-ideas", label: "Gift ideas", headline: "Gift ideas", sections: ["hero", "use_cases", "contact_card"] },
+    { key: "help", label: "Wrapping & delivery", headline: "Wrapping & delivery", sections: ["hero", "faq", "contact_card"] },
+  ],
   // Blog / publication (the blog itself lives at /blog)
   t17: [
     { key: "start-here", label: "Start here", headline: "New here? Start with these", sections: ["hero", "richtext", "use_cases", "contact_card"] },

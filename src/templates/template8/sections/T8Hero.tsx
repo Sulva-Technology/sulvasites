@@ -22,6 +22,8 @@ import {
   IconPin,
 } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { bookingHref } from "@/lib/booking/links";
+import { heroPhotos } from "@/templates/shared/photos";
 
 const OTHER = "__other__";
 
@@ -39,7 +41,7 @@ function AppointmentCard() {
     if (!choice) return;
     const service = choice === OTHER ? "" : choice;
     const q = service ? `?service=${encodeURIComponent(service)}` : "";
-    window.location.assign(`${baseUrl}/contact${q}#book`);
+    window.location.assign(bookingHref(baseUrl, ctx.navPages) ?? `${baseUrl}/contact${q}#book`);
   };
 
   return (
@@ -142,7 +144,8 @@ export default function T8Hero({
 }) {
   const fit = useFitsIndustry();
   const ctx = useT8();
-  const { photos, profile, pageKind, pageLabel, hours, baseUrl } = ctx;
+  const { photos: sitePhotos, profile, pageKind, pageLabel, hours, baseUrl } = ctx;
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { enabled, set } = useSectionEditor(section, sectionIndex);
 
   const headline = section.headline || profile.business_name;
@@ -158,7 +161,7 @@ export default function T8Hero({
       <EditableText as="p" className="t8-lead" value={subtext} placeholder="Hero subtext" multiline onCommit={(next) => set({ subtext: next })} />
     ) : null;
   const cta = (cls = "t8-btn") => (
-    <a className={cls} href={section.ctaHref || bookHref(ctx)}>
+    <a className={cls} href={(section.ctaText && section.ctaHref) || bookHref(ctx)}>
       <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow size={16} />
     </a>

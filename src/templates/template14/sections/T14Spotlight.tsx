@@ -1,5 +1,6 @@
 "use client";
 
+import { onPageScroll } from "@/templates/shared/scroll";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
@@ -37,10 +38,10 @@ export default function T14Spotlight() {
       if (!raf) raf = requestAnimationFrame(tick);
     };
     tick();
-    window.addEventListener("scroll", onScroll, { passive: true });
+    const stop = onPageScroll(onScroll);
     window.addEventListener("resize", onScroll);
     return () => {
-      window.removeEventListener("scroll", onScroll);
+      stop();
       window.removeEventListener("resize", onScroll);
       cancelAnimationFrame(raf);
     };

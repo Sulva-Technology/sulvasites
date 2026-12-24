@@ -7,6 +7,7 @@ import { buildWhatsAppLink } from "@/templates/shared/links";
 import { circleMeta, joinHref, useT16 } from "../ctx";
 import { IconArrow, IconCircles } from "../icons";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { itemPhoto } from "@/templates/shared/photos";
 
 /**
  * Communities: tall 3:4 photo cards (covers borrowed from the gallery), the name with its fee on
@@ -62,12 +63,12 @@ export default function T16UseCases({
 
         <ul className="t16-circles" data-count={items.length}>
           {items.map((it, idx) => {
-            const cover = photos.length ? photos[(idx + 2) % photos.length] : null;
+            const cover = itemPhoto(it, photos.length ? photos[(idx + 2) % photos.length] : null);
             const meta = circleMeta(it.description);
             const href = it.linkHref || joinHref(ctx, it.title);
             return (
               <li key={idx} className="t16-circle t16-reveal">
-                <div className="t16-circle-cover" data-photo={!!cover}>
+                <div className="t16-circle-cover" data-item-photo={idx} data-photo={!!cover}>
                   {cover ? (
                     // The title names the card; the borrowed cover is decorative.
                     // eslint-disable-next-line @next/next/no-img-element

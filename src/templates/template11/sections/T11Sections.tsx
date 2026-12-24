@@ -12,6 +12,7 @@ import T11Team from "./T11Team";
 import T11Testimonials from "./T11Testimonials";
 import T11UseCases from "./T11UseCases";
 import T11Values from "./T11Values";
+import { mapSections } from "@/templates/shared/sectionMark";
 
 /** Renders every section type on any page, so sections added in the editor always show. */
 export default function T11Sections({ pageData }: { pageData: PageData }) {
@@ -21,7 +22,7 @@ export default function T11Sections({ pageData }: { pageData: PageData }) {
 
   return (
     <>
-      {sections.map((section, i) => {
+      {mapSections(sections, (section, i) => {
         const key = `${section.type}-${i}`;
         switch (section.type) {
           case "hero":

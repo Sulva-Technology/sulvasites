@@ -1,0 +1,72 @@
+/*
+ * "Carat" (t23): jewellery, watches and bags.
+ * Contrast: white on green glass 5:1 over a white photo, green ink on pale glass 8:1, green on mint buttons 14:1.
+ */
+.template23 {
+  --t23-accent: #0b5c3c;
+  --t23-accent2: #06281a;
+  --t23-ink: #06281a;
+  --t23-muted: #2f5444;
+  --t23-bg: #eafff3;
+  --t23-surface: #f4fff9;
+  --t23-display: "Tenor Sans", Optima, "Gill Sans", sans-serif;
+
+  --d-accent2: var(--t23-accent2);
+  --d-ink: var(--t23-ink);
+  --d-muted: var(--t23-muted);
+  --d-bg: var(--t23-bg);
+  --d-surface: var(--t23-surface);
+  --d-page: var(--t23-accent2);
+  --d-on: #fff;
+  --d-btn: var(--t23-accent);
+  --d-btn-ink: #fff;
+  --d-deep-btn: #eafff3;
+  --d-deep-soft: #eafff3;
+  --d-deep-edge: rgb(205 255 226 / 0.42);
+  --d-display: var(--t23-display);
+  --d-body: "Figtree", system-ui, sans-serif;
+  --d-weight: 400;
+  --d-track: -0.02em;
+  --d-hero: clamp(44px, 5.7vw, 78px);
+  --d-hero-lh: 1;
+  --d-r: 4px;
+  --d-r-in: 2px;
+  --d-r-bar: 4px;
+  --d-r-field: 2px;
+  --d-pill: 2px;
+  --d-ratio: 4 / 5;
+  --d-card: 300px;
+  --d-card-name: 24px;
+  --d-ambient-blur: 26px;
+  --d-glass: 77%;
+  --d-veil: 60%;
+  --d-shade: rgb(0 20 10 / 0.34);
+}
+.template23[data-mode="dark"] {
+  --t23-accent: var(--t23-dark-accent, #8fe0b8) !important;
+  --t23-accent2: var(--t23-dark-accent2, #031a10) !important;
+  --t23-ink: var(--t23-dark-ink, #eafff3) !important;
+  --t23-muted: var(--t23-dark-muted, #aed3bf) !important;
+  --t23-bg: var(--t23-dark-bg, #04190f) !important;
+  --t23-surface: var(--t23-dark-surface, #0b3323) !important;
+  --d-btn-ink: #04190f;
+}
+.template23 .gx-header[data-layout="split"] .gx-nav { flex: 1 1 0; justify-content: flex-start; }
+.template23 .gx-header[data-layout="split"] .gx-nav-end { justify-content: flex-end; }
+.template23 .gx-brand { font-size: 30px; }
+.template23 .c23-hero .gx-hero-img { object-position: var(--photo-at, 50% 58%); }
+.template23 .c23-hero > .gx-container { align-items: flex-end; }
+.template23 .c23-hero .gx-panel { width: min(470px, 100%); --d-deep-alpha: 66%; }
+.template23 .c23-hero .gx-lead { color: var(--g-soft); }
+.template23 .gx-facets { --d-facet: 220px; }
+.template23 .c23-occasion { min-height: 128px; }
+.template23 .c23-occasion b { font-size: 26px; }
+.template23 .c23-engrave { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; min-height: 680px; padding-block: 56px; margin-top: 40px; }
+.template23 .c23-engrave .gx-container { display: flex; justify-content: flex-end; }
+.template23 .gx-pdp-name { font-size: clamp(33px, 3.5vw, 48px); }
+@media (max-width: 1080px) { .template23 .gx-header[data-layout="split"] .gx-nav { display: none; } }
+@media (max-width: 720px) {
+  .template23 .gx-brand { font-size: 23px; }
+  .template23 .c23-engrave { align-items: flex-end; padding-block: 340px 12px; }
+  .template23 .c23-engrave .gx-container { padding-inline: 12px; }
+}

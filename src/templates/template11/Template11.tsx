@@ -15,6 +15,7 @@ import T11Footer from "./components/T11Footer";
 import T11Header from "./components/T11Header";
 import { collectHours, collectTitles, T11Provider } from "./ctx";
 import T11Sections from "./sections/T11Sections";
+import { photosOnly } from "@/lib/media";
 import "./template11.css";
 
 const FONTS =
@@ -26,7 +27,7 @@ function galleryPhotos(pages: Array<PageData | undefined>) {
   for (const page of pages) {
     for (const s of page?.sections ?? []) {
       if (s?.type !== "gallery") continue;
-      for (const img of s.images ?? []) {
+      for (const img of photosOnly(s.images)) {
         const url = img.url?.trim();
         if (url && !seen.has(url)) {
           seen.add(url);

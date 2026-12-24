@@ -6,6 +6,7 @@ import { initials, pad2, useSectionEditor } from "@/templates/shared/edit";
 import { buildEmailLink, buildTelLink } from "@/templates/shared/links";
 import { useT2 } from "../ctx";
 import { useFitsIndustry } from "@/templates/shared/fit";
+import { heroPhotos } from "@/templates/shared/photos";
 
 function Photo({ src, alt, fallback }: { src?: string; alt?: string; fallback: string }) {
   return src ? (
@@ -36,7 +37,8 @@ export default function T2Hero({
   primary?: boolean;
 }) {
   const fit = useFitsIndustry();
-  const { baseUrl, photos, profile, contents, pageKind, pageLabel } = useT2();
+  const { baseUrl, photos: sitePhotos, profile, contents, pageKind, pageLabel } = useT2();
+  const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { set } = useSectionEditor(section, sectionIndex);
   const headline = section.headline || "Ideas, made visible";
   const subtext =

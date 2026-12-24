@@ -2,6 +2,7 @@
 
 import EditableText from "@/components/inline-editor/EditableText";
 import type { GallerySection } from "@/lib/pageSchema";
+import { GalleryMedia, GalleryViewer } from "@/templates/shared/gallery";
 import { useSectionEditor } from "@/templates/shared/edit";
 
 /** Horizontal scroll of product screenshots. Hidden for visitors when empty. */
@@ -17,28 +18,29 @@ export default function T4Gallery({ section, sectionIndex }: { section: GalleryS
     : real;
 
   return (
-    <section className="t4-section">
-      <div className="t4-container">
-        <div className="t4-head t4-reveal">
-          <span className="t4-label">Screens</span>
-          <EditableText as="h2" className="t4-h2" value={title} placeholder="Gallery title" style={{ marginTop: 12 }} onCommit={(next) => set({ title: next })} />
+    <GalleryViewer images={section.images}>
+      <section className="t4-section">
+        <div className="t4-container">
+          <div className="t4-head t4-reveal">
+            <span className="t4-label">Screens</span>
+            <EditableText as="h2" className="t4-h2" value={title} placeholder="Gallery title" style={{ marginTop: 12 }} onCommit={(next) => set({ title: next })} />
+          </div>
+          <div className="t4-screens t4-reveal">
+            {images.map((img, idx) =>
+              img.url ? (
+                <figure key={idx} className="t4-shot">
+                  <GalleryMedia img={img} />
+                  {img.alt ? <figcaption>{img.alt}</figcaption> : null}
+                </figure>
+              ) : (
+                <figure key={idx} className="t4-shot t4-shot-empty">
+                  Screenshot {idx + 1}
+                </figure>
+              ),
+            )}
+          </div>
         </div>
-        <div className="t4-screens t4-reveal">
-          {images.map((img, idx) =>
-            img.url ? (
-              <figure key={idx} className="t4-shot">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={img.url} alt={img.alt || ""} loading="lazy" />
-                {img.alt ? <figcaption>{img.alt}</figcaption> : null}
-              </figure>
-            ) : (
-              <figure key={idx} className="t4-shot t4-shot-empty">
-                Screenshot {idx + 1}
-              </figure>
-            ),
-          )}
-        </div>
-      </div>
-    </section>
+      </section>
+    </GalleryViewer>
   );
 }
