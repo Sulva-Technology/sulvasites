@@ -1,5 +1,5 @@
 // Renders one launch film. Usage:
-//   node promo/launch/render.mjs <trailer|product|minimal|viral> <wide|square|tall> stills 1.2,3.4
+//   node promo/launch/render.mjs <trailer|product|minimal|viral|receipt|wall|danfo|flyer> <wide|square|tall> stills 1.2,3.4
 //   node promo/launch/render.mjs <film> <shape> video [workers]
 // The films "tutorial" and "admin" live in promo/tutorial and take their length from their timeline.json.
 import { createRequire } from "node:module";
@@ -16,6 +16,9 @@ const FFMPEG = process.env.FFMPEG || "ffmpeg", FPS = 30;
 const TUT = join(HERE, "../tutorial");
 const lengthOf = (f) => (existsSync(f) ? JSON.parse(readFileSync(f, "utf8")).total : 0);
 export const DUR = { trailer: 44, product: 58, minimal: 32, viral: lengthOf(join(HERE, "assets/viral/timeline.json")), tutorial: lengthOf(join(TUT, "assets/timeline.json")), admin: lengthOf(join(TUT, "assets/admin/timeline.json")) };
+// The four shorts share one page and keep their timings in shorts.json.
+const SHORTS = JSON.parse(readFileSync(join(HERE, "shorts.json"), "utf8"));
+for (const k in SHORTS) DUR[k] = SHORTS[k].dur;
 const SHAPES = { wide: [1920, 1080], square: [1080, 1080], tall: [1080, 1920] };
 const [film, shape, mode = "stills", arg] = process.argv.slice(2);
 const [W, H] = SHAPES[shape], OUT = join(HERE, "../out/launch"); mkdirSync(OUT, { recursive: true });
@@ -27,7 +30,7 @@ const srv = createServer((req, res) => {
   res.writeHead(200, { "content-type": TYPES[extname(f)] || "application/octet-stream" }); res.end(readFileSync(f));
 }).listen(0, "127.0.0.1");
 await new Promise((r) => srv.on("listening", r));
-const url = `http://127.0.0.1:${srv.address().port}/${["tutorial", "admin"].includes(film) ? "tut/tutorial" : film}.html?film=${film}&w=${W}&h=${H}${shape === "tall" ? "&v=1" : ""}`;
+const url = `http://127.0.0.1:${srv.address().port}/${["tutorial", "admin"].includes(film) ? "tut/tutorial" : film in SHORTS ? "shorts" : film}.html?film=${film}&w=${W}&h=${H}${shape === "tall" ? "&v=1" : ""}`;
 async function open() {
   const b = await pw.chromium.launch({ executablePath: process.env.CHROME || undefined, args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
   const p = await b.newPage({ viewport: { width: W, height: H }, deviceScaleFactor: 1 });

@@ -3,8 +3,15 @@
   "private": true,
   "type": "module",
   "dependencies": {
+    "@fontsource/anton": "^5.0.0",
+    "@fontsource/bangers": "^5.0.0",
+    "@fontsource/bowlby-one": "^5.0.0",
     "@fontsource/instrument-serif": "^5.0.0",
     "@fontsource/inter-tight": "^5.0.0",
+    "@fontsource/lobster": "^5.0.0",
+    "@fontsource/pacifico": "^5.0.0",
+    "@fontsource/permanent-marker": "^5.0.0",
+    "@fontsource/space-mono": "^5.0.0",
     "three": "^0.188.0"
   }
 }

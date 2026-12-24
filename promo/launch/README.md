@@ -8,6 +8,10 @@ Three launch videos for Sulva Sites, each in a different style. Pictures, motion
 | `product` | Bright product film with a glossy 3D koi, the assistant, the booking form and prices | 58 s | wide, tall |
 | `minimal` | White space and small type. "Get found. Get booked. Get paid." | 32 s | wide, tall |
 | `viral` | Story for Reels, TikTok and Status: a booking lost overnight, rewound, and won by a website. "Send this to someone who still says DM for price." | 47 s | tall |
+| `receipt` | Short: a till receipt for every sale "DM for price" lost today. Example figures. | 17 s | tall |
+| `wall` | Short: THIS HOUSE IS NOT FOR SALE, corrected with a paintbrush. | 14 s | tall |
+| `danfo` | Short: your customer's journey to pay you, by danfo. Everybody gets down. | 17 s | tall |
+| `flyer` | Short: a customer keeps tapping the BOOK NOW on a flyer. | 15 s | tall |
 
 Finished files go to `promo/out/launch/sulva-<film>-<shape>.mp4` (not in git).
 
@@ -33,3 +37,7 @@ To change words or timing, edit the scene's `.html`; the matching sounds are at 
 The `viral` film is timed to its voiceover. Its words are in `viral.json`; after changing them, run
 `python promo/launch/viral.py <kokoro.onnx> <voices.bin>` (voice, timing and sound), then render. It reuses the booking
 page filmed by `promo/tutorial/capture-admin.mjs`, by frame number, so check those pictures after refilming.
+
+The four shorts share `shorts.html`; their timings are in `shorts.json`. `python promo/launch/shorts.py` mixes their sound
+from real recordings in `promo/audio/src`. Two of the songs need a credit in the caption: see `promo/audio/src/CREDITS.md`
+and the ready-made captions in `shorts-captions.md`.
