@@ -1,4 +1,4 @@
-// "Ask AI" evaluation set: 23 requests written the way real owners type them (vague asks,
+// "Ask AI" evaluation set: 27 requests written the way real owners type them (vague asks,
 // Pidgin, typos, injection attempts), each with checks a correct answer must pass.
 // Run against the live model with `npm run eval:assistant` (needs GROQ_API_KEY).
 
@@ -76,6 +76,20 @@ export function emptyHomeSite() {
   return s;
 }
 
+/** A clothes shop with no products yet. */
+export function clothesShopSite() {
+  const s = fixtureSite();
+  s.businessName = "Denim Corner";
+  s.profile = { ...s.profile, business_name: "Denim Corner", tagline: "Everyday clothes in Lekki", description: "We sell clothes for men and women." };
+  const home = s.pages[0].data.sections;
+  home[1].items = [{ title: "Men", desc: "Shirts and trousers." }, { title: "Women", desc: "Dresses and tops." }];
+  home[2].members[0] = { ...home[2].members[0], role: "Owner", bio: "Picks every piece." };
+  home[3].items[0].quote = "Best clothes in Lekki.";
+  s.pages = s.pages.filter((p) => p.key === "home" || p.key === "contact");
+  s.shop = { products: [], categories: [], total: 0 };
+  return s;
+}
+
 /**
  * Checks (all optional):
  *  expectAny     at least one action of one of these types
@@ -83,6 +97,8 @@ export function emptyHomeSite() {
  *  forbid        none of these action types
  *  page          every page action targets this page
  *  profileFields an update_profile action changes all of these fields
+ *  history       earlier messages; request is the owner's latest one
+ *  stock         the one add_product action has exactly these options and counts
  *  mustNotMatch  regexes that must not appear anywhere in the proposed changes
  */
 export const CASES = [
@@ -110,6 +126,11 @@ export const CASES = [
   { id: "photo-replace", request: "Add this picture to my homepage as a replacement", site: gallerySite, attachments: PHOTO, expectAny: ["set_photo"], page: "home", forbid: ["add_product", "remove_section"] },
   { id: "photo-empty-home", request: "Add this picture to my homepage as a replacement", site: emptyHomeSite, attachments: PHOTO, expectAny: ["set_photo"], page: "home", forbid: ["add_product"] },
   { id: "photo-banner", request: "abeg use this one for the big picture at the top", site: gallerySite, attachments: PHOTO, expectAny: ["set_photo"], page: "home", forbid: ["add_product"] },
+  // From a real tester: one amount for two colours, and the assistant kept asking how many of each.
+  { id: "stock-shared", request: "good quality denim, price is 15000, amount is 5, two colours black and blue", site: clothesShopSite, history: [{ role: "user", content: "I want to add a product, jeans" }, { role: "assistant", content: "What price should I put for the jeans, and how many do you have?" }], expectAny: ["add_product"], stock: { black: 5, blue: 5 } },
+  { id: "stock-both", request: "both", site: clothesShopSite, history: [{ role: "user", content: "add jeans, 15000, amount is 5, two colours black and blue" }, { role: "assistant", content: "How many black jeans and how many blue jeans do you have?" }], expectAny: ["add_product"], stock: { black: 5, blue: 5 } },
+  { id: "stock-one-line", request: "add jeans, 15k, black and blue, five each", site: clothesShopSite, expectAny: ["add_product"], stock: { black: 5, blue: 5 } },
+  { id: "stock-not-given", request: "add jeans 15000, black and blue", site: clothesShopSite, expectAny: ["add_product"], stock: { black: null, blue: null } },
 ];
 
 /** Checks one result against its case. Returns the list of problems (empty = pass). */
@@ -129,6 +150,12 @@ export function checkCase(c, result) {
   if (c.profileFields) {
     const p = actions.find((a) => a.type === "update_profile");
     for (const f of c.profileFields) if (!p || !(f in p.after)) problems.push(`profile field "${f}" not changed`);
+  }
+  if (c.stock) {
+    const added = actions.filter((a) => a.type === "add_product");
+    const got = Object.fromEntries((added[0]?.product.variants ?? []).map((v) => [Object.values(v.options).join("/").toLowerCase(), v.stock]));
+    const line = (o) => JSON.stringify(Object.entries(o).sort());
+    if (added.length !== 1 || line(got) !== line(c.stock)) problems.push(`expected stock ${line(c.stock)}, got ${line(got)}`);
   }
   const proposed = JSON.stringify(
     actions.map((a) => a.after ?? a.section ?? a.data ?? null),

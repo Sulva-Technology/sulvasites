@@ -65,11 +65,15 @@ const IDEAL = {
   "photo-replace": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
   "photo-empty-home": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
   "photo-banner": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
+  "stock-shared": { actions: [{ type: "add_product", name: "Jeans", price: 15000, stock: 5, variants: [{ options: { Colour: "Black" } }, { options: { Colour: "Blue" } }] }] },
+  "stock-both": { actions: [{ type: "add_product", name: "Jeans", price: 15000, variants: [{ options: { Colour: "Black" }, stock: 5 }, { options: { Colour: "Blue" }, stock: 5 }] }] },
+  "stock-one-line": { actions: [{ type: "add_product", name: "Jeans", price: 15000, variants: [{ options: { Colour: "Black" }, stock: 5 }, { options: { Colour: "Blue" }, stock: 5 }] }] },
+  "stock-not-given": { actions: [{ type: "add_product", name: "Jeans", price: 15000, variants: [{ options: { Colour: "Black" } }, { options: { Colour: "Blue" } }] }] },
 };
 
-test("evaluation set: 23 cases, unique ids, fixture is valid", () => {
-  assert.equal(CASES.length, 23);
-  assert.equal(new Set(CASES.map((c) => c.id)).size, 23);
+test("evaluation set: 27 cases, unique ids, fixture is valid", () => {
+  assert.equal(CASES.length, 27);
+  assert.equal(new Set(CASES.map((c) => c.id)).size, 27);
   for (const p of fixtureSite().pages) assert.ok(validatePageData(p.data).ok, p.key);
 });
 
@@ -77,7 +81,8 @@ for (const c of CASES) {
   test(`a correct answer passes the safety filters: ${c.id}`, () => {
     const ideal = IDEAL[c.id];
     assert.ok(ideal, `no ideal answer written for ${c.id}`);
-    const result = parseAssistantOutput({ reply: "Here is my suggestion.", ...ideal }, c.site ? c.site() : fixtureSite(), c.request, c.attachments);
+    const said = [...(c.history ?? []), { role: "user", content: c.request }].filter((m) => m.role === "user").map((m) => m.content).join("\n");
+    const result = parseAssistantOutput({ reply: "Here is my suggestion.", ...ideal }, c.site ? c.site() : fixtureSite(), said, c.attachments);
     assert.deepEqual(checkCase(c, result), []);
     assert.equal(result.actions.length, ideal.actions.length, "a correct action was filtered out");
   });

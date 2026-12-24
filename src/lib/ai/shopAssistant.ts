@@ -112,6 +112,27 @@ export function ownerNumbers(text: string): Set<number> {
   return out;
 }
 
+const COUNT_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20,
+  thirty: 30, forty: 40, fifty: 50, hundred: 100, dozen: 12,
+};
+
+/** Amounts the owner stated, plus counts written as words ("five each", "a dozen"). For stock only, never prices. */
+function ownerCounts(text: string): Set<number> {
+  const out = ownerNumbers(text);
+  for (const w of text.toLowerCase().match(/[a-z]+/g) ?? []) if (Object.hasOwn(COUNT_WORDS, w)) out.add(COUNT_WORDS[w]!);
+  return out;
+}
+
+const NONE_LEFT = /\b(zero|sold[ -]?out|out of stock|no stock|none left|finished)\b/i;
+
+/** A new product's stock. 0 shows as "sold out", so it needs the owner's word like any other count. */
+function newStock(v: unknown, counts: Set<number>, ownerText: string): number | null {
+  const n = statedStock(v, counts) ?? null;
+  return n === 0 && !counts.has(0) && !NONE_LEFT.test(ownerText) ? null : n;
+}
+
 /** Naira (number or text such as "₦12,500") to whole kobo, or null when it is not a usable price. */
 export function priceToKobo(v: unknown): number | null {
   let n: number;
@@ -132,7 +153,7 @@ function statedPrice(v: unknown, said: Set<number>): number | null {
   return kobo !== null && said.has(kobo / 100) ? kobo : null;
 }
 
-/** A stock count: 0 is always allowed (sold out); any other figure must be one the owner stated. */
+/** A stock count for a change: 0 is always allowed (sold out); any other figure must be one the owner stated. */
 function statedStock(v: unknown, said: Set<number>): number | null | undefined {
   if (v === null) return null; // explicitly untracked
   const n = typeof v === "number" ? v : typeof v === "string" && /^\d{1,6}$/.test(v.trim()) ? Number(v) : NaN;
@@ -207,7 +228,7 @@ function findProduct(shop: ShopSnapshot, raw: Record<string, unknown>): Snapshot
   return hits.length === 1 ? hits[0]! : null;
 }
 
-function shapeVariants(raw: unknown, said: Set<number>): VariantDraft[] {
+function shapeVariants(raw: unknown, said: Set<number>, stockOf: (v: unknown) => number | null): VariantDraft[] {
   if (!Array.isArray(raw)) return [];
   const out: VariantDraft[] = [];
   const seen = new Set<string>();
@@ -223,8 +244,7 @@ function shapeVariants(raw: unknown, said: Set<number>): VariantDraft[] {
     const key = JSON.stringify(Object.entries(options).sort());
     if (seen.has(key)) continue;
     seen.add(key);
-    const stock = "stock" in r ? statedStock(r.stock, said) : undefined;
-    out.push({ options, priceKobo: "price" in r ? statedPrice(r.price, said) : null, stock: stock === undefined ? null : stock });
+    out.push({ options, priceKobo: "price" in r ? statedPrice(r.price, said) : null, stock: stockOf(r.stock) });
     if (out.length >= MAX_VARIANTS) break;
   }
   return out;
@@ -257,10 +277,14 @@ export function shapeNewProduct(
   const compare = statedPrice(raw.compareAtPrice ?? raw.wasPrice, said);
   const description = fitSentence(cleanCopyField(clip(raw.description, 900), "description", facts), DESCRIPTION_MAX);
 
-  let variants = shapeVariants(raw.variants, said);
-  if (variants.length === 0) {
-    const stock = "stock" in raw ? statedStock(raw.stock, said) : undefined;
-    if (typeof stock === "number") variants = [{ options: { ...STANDARD_VARIANT }, priceKobo: null, stock }];
+  const counts = ownerCounts(ownerText);
+  const stockOf = (v: unknown) => newStock(v, counts, ownerText);
+  let variants = shapeVariants(raw.variants, said, stockOf);
+  const stock = stockOf(raw.stock);
+  if (stock !== null) {
+    if (variants.length === 0) variants = [{ options: { ...STANDARD_VARIANT }, priceKobo: null, stock }];
+    // One count for the whole product ("5, black and blue") covers every option, unless some have their own.
+    else if (variants.every((v) => v.stock === null)) variants = variants.map((v) => ({ ...v, stock }));
   }
   const cat = matchCategory(shop, raw.category);
   const photo = Number(raw.photo);
@@ -351,11 +375,14 @@ export function shapeStockUpdate(
 ): { product: SnapshotProduct; changes: StockChange[] } | null {
   const product = findProduct(shop, raw);
   if (!product) return null;
-  const said = ownerNumbers(ownerText);
-  const list = Array.isArray(raw.changes) ? raw.changes : "stock" in raw ? [{ stock: raw.stock }] : [];
+  const said = ownerCounts(ownerText);
+  const given = Array.isArray(raw.changes) ? raw.changes : "stock" in raw ? [{ stock: raw.stock }] : [];
+  // A single count that names no option ("5 for both") covers every option.
+  const only = given.length === 1 && isRecord(given[0]) && !given[0].variantId && !given[0].variant ? given[0] : null;
+  const list = only && product.variants.length > 1 ? product.variants.map((v) => ({ variantId: v.id, stock: only.stock })) : given;
   const changes: StockChange[] = [];
 
-  for (const c of list.slice(0, MAX_VARIANTS)) {
+  for (const c of list.slice(0, Math.max(MAX_VARIANTS, product.variants.length))) {
     if (!isRecord(c)) continue;
     const after = statedStock(c.stock, said);
     if (after === undefined) continue;

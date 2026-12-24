@@ -42,7 +42,7 @@ const rows = [];
 for (const c of cases) {
   if (rows.length && DELAY_MS) await new Promise((r) => setTimeout(r, DELAY_MS));
   const snapshot = c.site ? c.site() : fixtureSite();
-  const messages = [{ role: "user", content: c.request }];
+  const messages = [...(c.history ?? []), { role: "user", content: c.request }];
   let result = null;
   let problems;
   let served = "";

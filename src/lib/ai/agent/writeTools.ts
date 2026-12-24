@@ -345,7 +345,7 @@ const addProduct: WriteTool = {
   group: "shop",
   description: "Add a product to the shop. The price must be one the owner typed.",
   jsonShape:
-    '{ "type": "add_product", "name": string, "price": number in naira, "compareAtPrice": number|null, "description": string, "category": string, "stock": number (only for a product with no options), "variants": [{ "options": { "Size": "M", "Colour": "Red" }, "stock": number, "price": number }], "featured": boolean, "imageQuery": string, "photo": number, "summary": string }',
+    '{ "type": "add_product", "name": string, "price": number in naira, "compareAtPrice": number|null, "description": string, "category": string, "stock": number (when one count covers the product or every option), "variants": [{ "options": { "Size": "M", "Colour": "Red" }, "stock": number, "price": number }], "featured": boolean, "imageQuery": string, "photo": number, "summary": string }',
   parameters: params(
     {
       name: str("Product name"),
@@ -353,13 +353,13 @@ const addProduct: WriteTool = {
       compareAtPrice: { type: ["number", "null"], description: "Old price in naira, if the owner gave one." },
       description: str("1 to 3 sentences built only from what the owner said."),
       category: str("An existing category name, or a short new one."),
-      stock: num("Stock count, only for a product with no options."),
+      stock: num("Stock count, when one number covers the product or every one of its options."),
       variants: {
         type: "array",
-        description: "Only options the owner mentioned.",
+        description: "Every colour, size or other option the owner mentioned, one entry each. Leave out when they mentioned none.",
         items: {
           type: "object",
-          properties: { options: obj("e.g. {\"Size\": \"M\"}"), stock: num("Stock for this option"), price: num("Price in naira if different") },
+          properties: { options: obj("e.g. {\"Size\": \"M\"}"), stock: num("Stock for this option. One number given for several options goes on each of them."), price: num("Price in naira if different") },
           additionalProperties: false,
         },
       },
@@ -416,7 +416,7 @@ const setStock: WriteTool = {
   group: "shop",
   description: "Set stock counts for an existing product. Use only numbers the owner gave (0 = sold out).",
   jsonShape:
-    '{ "type": "set_stock", "productId": id from the SHOP block, "changes": [{ "variantId": id from the SHOP block or null when the product has no options, "stock": number }], "summary": string }',
+    '{ "type": "set_stock", "productId": id from the SHOP block, "changes": [{ "variantId": id from the SHOP block, or null when the product has no options or the one count is for every option, "stock": number }], "summary": string }',
   parameters: params(
     {
       productId: str("Id exactly as shown in the SHOP block."),
@@ -424,7 +424,7 @@ const setStock: WriteTool = {
         type: "array",
         items: {
           type: "object",
-          properties: { variantId: { type: ["string", "null"], description: "Option id from the SHOP block, or null when the product has no options." }, stock: num("New stock count") },
+          properties: { variantId: { type: ["string", "null"], description: "Option id from the SHOP block, or null when the product has no options or the one count is for every option." }, stock: num("New stock count") },
           additionalProperties: false,
         },
       },
