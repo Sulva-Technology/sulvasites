@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 
 import { SITE_IMAGE_TYPES, SITE_VIDEO_TYPES, uploadSiteImage, uploadSiteVideo } from "@/lib/assets";
-import { isVideoUrl, videoSrc } from "@/lib/media";
+import { isVideoUrl, videoPoster, videoSrc } from "@/lib/media";
 import { photoKey } from "@/lib/photoFocus";
 import PhotoPosition from "./PhotoPosition";
 import {
@@ -65,6 +65,8 @@ export default function ImageField({
   const canPlace = position && !!value && !isVideoUrl(value);
   const [browse, setBrowse] = useState<PhotoCategory>(category);
   const [busy, setBusy] = useState(false);
+  /** How far a video is with being made smaller; null when no video is on its way. */
+  const [ready, setReady] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -75,11 +77,15 @@ export default function ImageField({
     setBusy(true);
     setError(null);
     try {
-      onChange(await (video && file.type.startsWith("video/") ? uploadSiteVideo : uploadSiteImage)(siteId, file));
+      if (video && file.type.startsWith("video/")) {
+        setReady(0);
+        onChange(await uploadSiteVideo(siteId, file, setReady));
+      } else onChange(await uploadSiteImage(siteId, file));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Upload failed.");
     } finally {
       setBusy(false);
+      setReady(null);
       if (fileRef.current) fileRef.current.value = "";
     }
   }
@@ -92,7 +98,7 @@ export default function ImageField({
       <div className="mt-1 flex items-start gap-3">
         <div className="h-16 w-24 shrink-0 overflow-hidden rounded border border-gray-200 bg-gray-100">
           {isVideoUrl(value) ? (
-            <video src={videoSrc(value)} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+            <video src={videoSrc(value)} poster={videoPoster(value)} muted playsInline preload={videoPoster(value) ? "none" : "metadata"} className="h-full w-full object-cover" />
           ) : value ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={value} alt="" className="h-full w-full object-cover" />
@@ -123,7 +129,11 @@ export default function ImageField({
             ) : null}
             <input ref={fileRef} type="file" accept={[...SITE_IMAGE_TYPES, ...(video ? SITE_VIDEO_TYPES : [])].join(",")} className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
           </div>
-          {busy && video ? <div className="text-xs text-gray-600">Keep this page open. A video can take a few minutes.</div> : null}
+          {ready !== null ? (
+            <div className="text-xs text-gray-600">
+              {ready < 1 ? `Making your video quick to load: ${Math.round(ready * 100)}%.` : "Uploading your video."} Keep this page open. It can take a few minutes.
+            </div>
+          ) : null}
           {error ? <div className="text-xs text-red-700">{error}</div> : null}
         </div>
       </div>

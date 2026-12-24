@@ -3,6 +3,7 @@
 import Link from "next/link";
 
 import EditableText from "@/components/inline-editor/EditableText";
+import { videoPoster } from "@/lib/media";
 import type { HeroSection } from "@/lib/pageSchema";
 import { useSectionEditor } from "@/templates/shared/edit";
 import { buildEmailLink, buildTelLink, buildWhatsAppLink } from "@/templates/shared/links";
@@ -238,7 +239,7 @@ export default function T15Hero({
     <section className="t15-hero t15-hero-home t15-on-dark" data-media={!!(showVideo || p0)}>
       <div className="t15-hero-bg" aria-hidden="true">
         {showVideo && video ? (
-          <video src={video.url} poster={p0?.url} autoPlay loop muted playsInline preload="metadata" />
+          <video src={video.url} poster={videoPoster(video.url) ?? p0?.url} autoPlay loop muted playsInline preload="metadata" />
         ) : p0 ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={p0.url} alt="" loading="eager" fetchPriority="high" />
