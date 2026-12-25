@@ -16,6 +16,7 @@ Three launch videos for Sulva Sites, each in a different style. Pictures, motion
 | `shutter` | Shop short: "Back in 5 minutes", until the shutter opens on a real shop at 2am. | 16 s | tall |
 | `var` | Shop short: two people paid for the last bottle. VAR check. | 17 s | tall |
 | `airport` | Shop short: customers' questions on a delayed departures board. | 17 s | tall |
+| `xmas-calculator`, `xmas-shutter`, `xmas-var`, `xmas-airport` | The same four in Christmas dress: new jokes, hats, lights and carols. In `shopshorts.html`, `X(a, b)` holds the two wordings. | 16 to 17 s | tall |
 
 Finished files go to `promo/out/launch/sulva-<film>-<shape>.mp4` (not in git).
 

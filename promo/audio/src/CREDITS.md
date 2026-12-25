@@ -15,6 +15,10 @@ Every music page states "AI generated? No".
 | `ogo-di-mma.mp3` | [Ogo Di Mma](https://freemusicarchive.org/music/ugo-mbaise/egwu-nwa/ogo-di-mma/) | Ugo Mbaise | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | shutter |
 | `panama-lounge.mp3` | [Panama Lounge](https://freemusicarchive.org/music/John_Bartmann/hot-equatorial-night/panama-lounge/) | John Bartmann | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | airport |
 | `the-brass-brigade.mp3` | [The Brass Brigade](https://freemusicarchive.org/music/wax-lyricist/the-wax-lyricist/the-brass-brigade/) | Wax Lyricist | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | var |
+| `jingle-bells.mp3` | [Jingle Bells](https://freemusicarchive.org/music/Mystery_Mammal/Xmas_in_Space_II/jingle-bells/) | Mystery Mammal | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | xmas-calculator |
+| `joy-to-the-world.mp3` | [Joy to the World](https://freemusicarchive.org/music/John_Bartmann/public-domain-lofi-xmas-sludge/joy-to-the-world-master/) | John Bartmann | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | xmas-shutter |
+| `god-rest-ye.mp3` | [God Rest Ye Merry Gentlemen (Synth Wave)](https://freemusicarchive.org/music/holiznacc0/a-synth-wave-christmas-special/god-rest-ye-merry-gentlemen-synth-wave/) | HoliznaCC0 | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | xmas-var |
+| `deck-the-halls.mp3` | [Deck the Halls](https://freemusicarchive.org/music/John_Bartmann/public-domain-lofi-xmas-sludge/deck-the-halls-1/) | John Bartmann | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) | xmas-airport |
 
 CC BY allows commercial use, ads included, **if the artist is credited**. Posts of `danfo`, `wall`, `calculator` and `shutter` must keep
 the credit line in the caption, including that the music was edited.
@@ -36,3 +40,4 @@ the credit line in the caption, including that the music was edited.
 | `whistle.mp3` | [Referee whistle](https://freesound.org/s/538422/) |
 | `shutter.mp3` | [Roller shutter](https://freesound.org/s/617980/) |
 | `knock.mp3` | [Knocking on a gate](https://freesound.org/s/623201/) |
+| `sleigh.mp3` | [Sleigh bells shaking](https://freesound.org/s/478601/) |

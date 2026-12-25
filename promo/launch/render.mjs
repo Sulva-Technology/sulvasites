@@ -1,5 +1,5 @@
 // Renders one launch film. Usage:
-//   node promo/launch/render.mjs <trailer|product|minimal|viral|receipt|wall|danfo|flyer|calculator|airport|var|shutter> <wide|square|tall> stills 1.2,3.4
+//   node promo/launch/render.mjs <trailer|product|minimal|viral|receipt|wall|danfo|flyer|calculator|airport|var|shutter|xmas-…> <wide|square|tall> stills 1.2,3.4
 //   node promo/launch/render.mjs <film> <shape> video [workers]
 // The films "tutorial" and "admin" live in promo/tutorial and take their length from their timeline.json.
 import { createRequire } from "node:module";

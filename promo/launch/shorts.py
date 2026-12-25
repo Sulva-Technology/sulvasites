@@ -157,4 +157,42 @@ def shutter():
     m.add(e["open"], edges(level(roll[q + int(.35 * SR):][:n], -14), .02, .25))  # the steadiest stretch of the shutter rolling; m.add(e["cycle"], edges(level(load("chime", 0, 1.4), -22), .01, .5)); m.save("shutter")
 
 
-for f in sys.argv[1:] or list(E): globals()[f]()
+# The Christmas versions. Each carol is entered where its tune begins, so people know it at once.
+def carol(m, name, tune, spans):
+    t0 = hit(name, tune)
+    for a, b, db, af in spans: music(m, name, t0 - a, a, b, db, af, .3 if b == len(m.x) / SR else .03)
+
+
+def sleigh(m, t, dur=1.6, db=-27): m.add(t, fx("sleigh", 4, dur, db, .5))
+
+
+def xmas_calculator():
+    e = E["xmas-calculator"]; m = Mix(e["dur"]); carol(m, "jingle-bells", 4.3, [(0, e["eq"], -19, None)]); carol(m, "jingle-bells", 12.1, [(e["site"], e["dur"], -16, None)])
+    c = load("calculator", 0, .5); c = c[max(0, int(np.abs(c).max(1).argmax()) - 480):][: int(.18 * SR)]; c = edges(c / np.abs(c).max() * .6, .002, .06)
+    for k in ("k1", "k2", "k3", "k4", "k5", "k6", "k7", "eq"): m.add(e[k] - .01, c.copy())
+    for k in ("size", "add"): m.add(e[k] - .01, c.copy(), -6)
+    m.add(e["eq"] + .35, edges(level(load("stadium", 2.6, 1.5), -21), .1, .5)); sleigh(m, e["site"]); sleigh(m, e["end"]); m.save("xmas-calculator")
+
+
+def xmas_airport():
+    e = E["xmas-airport"]; m = Mix(e["dur"]); carol(m, "deck-the-halls", 7.2, [(0, e["call"], -20, "highpass=f=250,lowpass=f=3500"), (e["flip"], e["dur"], -16, None)])
+    for i, k in enumerate(("r1", "r2", "r3", "r4", "r5")): m.add(e[k], fx("split-flap", 2 + i * 1.3, .7, -30, .12))
+    m.add(e["call"], edges(level(load("chime", 0, 2.4), -17), .01, .5)); m.add(e["flip"], fx("split-flap", 12, 1.5, -29, .3)); sleigh(m, e["end"]); m.save("xmas-airport")
+
+
+def xmas_var():
+    e = E["xmas-var"]; m = Mix(e["dur"]); carol(m, "god-rest-ye", 6.8, [(e["cards"], e["dec"], -20, None), (e["site"], e["dur"], -16, None)])
+    m.add(0, edges(level(load("stadium", 0, 5), -19), .01, .8)); m.add(e["dec"], edges(level(load("stadium", 2.6, 3.7), -16), .02, .8))
+    m.add(e["whistle"], edges(level(load("whistle", 0, .57), -15))); m.add(e["dec"] - .35, edges(level(load("whistle", 0, .57), -17)))
+    sleigh(m, e["end"]); m.save("xmas-var")
+
+
+def xmas_shutter():
+    e = E["xmas-shutter"]; m = Mix(e["dur"]); carol(m, "joy-to-the-world", 5.2, [(0, e["open"], -23, "highpass=f=220,lowpass=f=3000"), (e["open"] + 1.1, e["dur"], -16, None)])
+    for k in ("c1", "c2", "c3", "c4"): m.add(e[k] - .05, edges(level(load("knock", .08, .5), -15), .003, .1))
+    sleigh(m, e["c4"], 1.2, -25)  # Father Christmas arrives
+    roll = load("shutter"); n = int(1.3 * SR); q = max(range(0, len(roll) - n, SR // 20), key=lambda k: min(np.abs(roll[k + j * n // 6:k + (j + 1) * n // 6]).mean() for j in range(6)))
+    m.add(e["open"], edges(level(roll[q + int(.35 * SR):][:n], -14), .02, .25)); sleigh(m, e["end"]); m.save("xmas-shutter")
+
+
+for f in sys.argv[1:] or list(E): globals()[f.replace("-", "_")]()

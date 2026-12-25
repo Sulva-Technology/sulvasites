@@ -105,3 +105,55 @@ Cover text: **DM INTERNATIONAL AIRPORT**
 > #InstagramVendor #ThriftNigeria #LagosVendor #NaijaTok #SulvaSites
 
 Pinned comment: *What is the longest a vendor has kept you waiting for a price?*
+
+# Christmas set
+
+All four songs are CC0, so no music credit is needed.
+
+## 9. `xmas-shutter`
+
+Cover text: **EVERY VENDOR'S SHOP ON CHRISTMAS DAY**
+
+> Even Father Christmas came and met "ENTERED VILLAGE". 😭🎅
+> What did you need today that nobody was open to sell you?
+> Merry Christmas from us. Your own shop, open while you eat rice: sulvasites.com, 7 days free.
+>
+> #ChristmasInLagos #DettyDecember #NaijaTok #LagosVendor #SulvaSites
+
+Pinned comment: *Finish the note on the shutter: "Shop closed, I have gone to..."*
+
+## 10. `xmas-calculator`
+
+Cover text: **HOW VENDORS CALCULATE CHRISTMAS PRICE**
+
+> Rice is costly, so your perfume must suffer. 😭🎄
+> Tag an IJGB who has collected this price.
+> One price for everybody: sulvasites.com, 7 days free. Merry Christmas!
+>
+> #IJGB #DettyDecember #PerfumeVendorLagos #NaijaTok #SulvaSites
+
+Pinned comment: *Which button did a vendor press on you this December?*
+
+## 11. `xmas-var`
+
+Cover text: **LAST BOTTLE OF OIL FOR CHRISTMAS RICE**
+
+> The vendor was posting "available" from inside church. VAR has seen it. 📺🎄
+> Who gets the oil: Ada or Emeka?
+> A shop that marks itself sold out: sulvasites.com, 7 days free.
+>
+> #ChristmasRice #NaijaTok #FoodstuffVendor #DettyDecember #SulvaSites
+
+Pinned comment: *Whose Christmas rice was saved, Ada or Emeka? Vote.*
+
+## 12. `xmas-airport`
+
+Cover text: **CUSTOMERS BUYING GIFTS IN YOUR DM TODAY**
+
+> Flight "How much?" is now delayed to January. ✈️🎄
+> Send this to the vendor still holding your gift money.
+> Price, stock and delivery on the page: sulvasites.com, 7 days free. Merry Christmas!
+>
+> #ChristmasGiftsLagos #GiftVendorLagos #NaijaTok #DettyDecember #SulvaSites
+
+Pinned comment: *What gift are you still waiting for a vendor to reply about?*
