@@ -37,6 +37,12 @@ export function planReadiness(rows: Array<{ id: string; price_kobo: number | str
   return { ready: expected.length - missing.length, total: expected.length, missing: missing.map((p) => p.id) };
 }
 
+/** How many plans got a different Paystack code. Codes saved in test mode don't work with the live key. */
+export function changedPlanCodes(before: Array<{ id: string; paystack_plan_code: string | null }>, after: PlanRow[]): number {
+  const old = new Map(before.map((r) => [r.id, r.paystack_plan_code]));
+  return after.filter((r) => old.get(r.id) !== r.paystack_plan_code).length;
+}
+
 type PaystackPlan = { name: string; plan_code: string; amount: number };
 
 /**

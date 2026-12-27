@@ -55,6 +55,17 @@ export default function AdminBillingPage() {
     setVersion((v) => v + 1);
   }
 
+  async function syncPlans(): Promise<string | null> {
+    setError(null);
+    const r = await apiFetch<{ changed: number | null; plans: { total: number } }>("/api/admin/billing", { method: "POST", body: JSON.stringify({ action: "sync_plans" }) });
+    if (!r.ok) setError(r.data.error ?? "Could not set up the plans.");
+    setVersion((v) => v + 1);
+    if (!r.ok) return null;
+    const { changed, plans } = r.data;
+    if (changed === 0) return `Checked with Paystack: all ${plans.total} plans were already correct.`;
+    return changed ? `Updated ${changed} of ${plans.total} plans to match Paystack.` : `All ${plans.total} plans now match Paystack.`;
+  }
+
   const groups = useMemo(() => {
     const rows = data?.rows ?? [];
     return ORDER.map((status) => ({ status, rows: rows.filter((r) => r.status === status) })).filter((g) => g.rows.length);
@@ -73,7 +84,7 @@ export default function AdminBillingPage() {
       </div>
       {error ? <Notice kind="error">{error}</Notice> : null}
 
-      {data.setup ? <SetupCard setup={data.setup} onSync={() => act({ action: "sync_plans" })} /> : null}
+      {data.setup ? <SetupCard setup={data.setup} onSync={syncPlans} /> : null}
 
       {flagged.length ? (
         <section className={cardCls}>
@@ -163,8 +174,9 @@ export default function AdminBillingPage() {
 }
 
 /** Everything owners need before they can pay, with the one step that can be done from here. */
-function SetupCard({ setup, onSync }: { setup: Setup; onSync: () => Promise<void> }) {
+function SetupCard({ setup, onSync }: { setup: Setup; onSync: () => Promise<string | null> }) {
   const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
   const plansOk = setup.plans.ready === setup.plans.total;
   const allOk = setup.paystackMode !== "missing" && setup.plansTableFound && plansOk && setup.cron;
   return (
@@ -180,16 +192,22 @@ function SetupCard({ setup, onSync }: { setup: Setup; onSync: () => Promise<void
         </Step>
         <Step ok={plansOk}>
           Plans: {setup.plans.ready} of {setup.plans.total} ready in Paystack.
-          {!plansOk && setup.paystackMode !== "missing" && setup.plansTableFound ? (
+          {setup.paystackMode !== "missing" && setup.plansTableFound ? (
             <button
               type="button"
               disabled={busy}
-              onClick={async () => { setBusy(true); await onSync(); setBusy(false); }}
+              onClick={async () => {
+                setBusy(true);
+                setDone(null);
+                setDone(await onSync().catch(() => null));
+                setBusy(false);
+              }}
               className="ml-2 rounded-full bg-koi-ink px-3 py-1 text-white disabled:opacity-50"
             >
-              {busy ? "Setting up…" : "Set up plans now"}
+              {busy ? "Setting up…" : plansOk ? "Set up plans again" : "Set up plans now"}
             </button>
           ) : null}
+          <span role="status" className={done ? "mt-1 block text-koi-ink/60" : "sr-only"}>{done}</span>
         </Step>
         <Step ok={setup.cron}>Daily billing job: {setup.cron ? "CRON_SECRET is set." : "set CRON_SECRET in Vercel so trials end and renewals are checked."}</Step>
         <Step ok={!!setup.webhookUrl}>

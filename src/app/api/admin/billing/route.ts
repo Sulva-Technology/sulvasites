@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { planReadiness, syncPaystackPlans } from "@/lib/billing/paystackPlans";
+import { changedPlanCodes, planReadiness, syncPaystackPlans } from "@/lib/billing/paystackPlans";
 import { DAY_MS } from "@/lib/billing/subscriptionState";
 import { restoreBillingSuspension, SUB_COLUMNS, type SubscriptionRow } from "@/lib/billing/subscriptions.server";
 import { isTier, monthlyEquivalentKobo, type Interval } from "@/lib/marketing/pricing";
@@ -117,12 +117,13 @@ export async function POST(req: Request) {
     } catch (e) {
       return json({ error: e instanceof Error ? e.message : "Could not reach Paystack." }, 502);
     }
+    const { data: before } = await db.from("billing_plans").select("id, paystack_plan_code");
     const { error } = await db.from("billing_plans").upsert(rows, { onConflict: "id" });
     if (error) {
       const missingTable = /billing_plans/.test(error.message) && /exist|schema cache/i.test(error.message);
       return json({ error: missingTable ? "The billing tables are missing. Run supabase/migrations/019_billing.sql first." : error.message }, 500);
     }
-    return json({ ok: true, plans: planReadiness(rows) });
+    return json({ ok: true, plans: planReadiness(rows), changed: before ? changedPlanCodes(before, rows) : null });
   }
 
   const siteId = typeof b.siteId === "string" ? b.siteId : "";

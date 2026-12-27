@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { expectedPlans, planReadiness, syncPaystackPlans } from "../src/lib/billing/paystackPlans.ts";
+import { changedPlanCodes, expectedPlans, planReadiness, syncPaystackPlans } from "../src/lib/billing/paystackPlans.ts";
 
 /** A fake Paystack: lists `existing`, records created plans. */
 function fakePaystack(existing = []) {
@@ -54,4 +54,12 @@ test("readiness counts missing codes and changed prices as not ready", () => {
   const r = planReadiness(rows);
   assert.equal(r.ready, 10);
   assert.deepEqual(r.missing, [plans[0].id, plans[1].id]);
+});
+
+test("setting up again reports the plans whose saved code was not Paystack's, such as test-mode codes", async () => {
+  const { fetchImpl } = fakePaystack();
+  const rows = await syncPaystackPlans("sk_live_x", fetchImpl);
+  assert.equal(changedPlanCodes(rows, rows), 0);
+  assert.equal(changedPlanCodes(rows.map((r, i) => (i < 5 ? { ...r, paystack_plan_code: "PLN_test" } : r)), rows), 5);
+  assert.equal(changedPlanCodes([], rows), 12);
 });
