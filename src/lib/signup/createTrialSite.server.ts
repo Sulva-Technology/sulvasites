@@ -144,7 +144,7 @@ export async function createTrialSite(db: SupabaseClient, i: TrialSiteInput): Pr
   console.info("[signup-build]", traceLogLine(trace.summary()));
   const build = { templateKey: i.templateKey, profile: result.profile, pages: result.pages, extraPages: result.extraPages };
   const starting = startingItems({
-    templateKey: i.templateKey, tier: i.tier, sellOnline: input.state.shopIntent === true, details,
+    templateKey: i.templateKey, sellOnline: input.state.shopIntent === true, details,
     pages: [...build.extraPages.map((page) => page.data), ...Object.values(build.pages)],
   });
   // One place to change a price: once the shop or price list holds them, the page text does not repeat them.

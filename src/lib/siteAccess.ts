@@ -1,4 +1,6 @@
 // Relative-import-safe pure helpers for site membership rules.
+import { ALERTS_VISIBLE } from "./whatsapp/alerts.ts";
+
 export type SiteRole = "owner" | "staff";
 export type Membership = { siteId: string; role: SiteRole };
 export type DashboardTab = "overview" | "content" | "blog" | "bookings" | "inbox" | "business" | "insights" | "team" | "shop" | "billing" | "whatsapp";
@@ -35,6 +37,8 @@ export function tabsForRole(
       : ["overview", "content", "blog", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"];
   // Templates without business managers (shop templates) have nothing to show under Business.
   if (opts.business === false) tabs = tabs.filter((t) => t !== "business");
+  // Alerts are all the WhatsApp tab gives staff; editing the site by chat is for owners.
+  if (role === "staff" && !ALERTS_VISIBLE) tabs = tabs.filter((t) => t !== "whatsapp");
   if (opts.shop) tabs.splice(role === "staff" ? 1 : 3, 0, "shop");
   return tabs;
 }

@@ -12,7 +12,7 @@ import {
   normalizeAssistantMessages,
   usageFeatureFor,
 } from "@/lib/ai/siteAssistant";
-import { effectiveAiLimit } from "@/lib/billing/planFeatures";
+import { effectiveAiLimit, insightsIncluded } from "@/lib/billing/planFeatures";
 import { loadSubscription } from "@/lib/billing/subscriptions.server";
 import { supabaseService } from "@/lib/supabase/admin.server";
 import { rateLimit } from "@/lib/supabase/requireAdmin.server";
@@ -97,7 +97,9 @@ export async function POST(req: Request, ctx: Ctx) {
   const db = supabaseService();
   let reservation: string | null = null;
   try {
-    const limit = effectiveAiLimit(auth.role, await loadSubscription(db, siteId, { requireReadable: true }), monthlyLimitFor(auth.role, process.env));
+    const sub = await loadSubscription(db, siteId, { requireReadable: true });
+    const limit = effectiveAiLimit(auth.role, sub, monthlyLimitFor(auth.role, process.env));
+    const seesInsights = auth.role === "admin" || insightsIncluded(sub);
     const reserved = await reserveAssistantTurn(db, siteId, auth.userId, limit);
     if (reserved.id === null) {
       const hint = reserved.reason === "edits" ? "You've used this month's AI edit allowance. It resets on the 1st."
@@ -117,7 +119,7 @@ export async function POST(req: Request, ctx: Ctx) {
       messages,
       focusPage,
       attachments,
-      readEnv: { snapshot, traffic: (days) => loadTraffic(req, siteId, days) },
+      readEnv: { snapshot, traffic: async (days) => (seesInsights ? loadTraffic(req, siteId, days) : "not-in-plan") },
       deadline: startedAt + 55_000,
     });
     console.info(`assistant turn: ${meta.path}${meta.fellBack ? " (fell back)" : ""} via ${meta.provider ?? "?"}:${meta.model ?? "?"}, ${result.actions.length} proposal(s)`);

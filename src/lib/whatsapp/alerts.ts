@@ -2,6 +2,9 @@
 import { featuresForSite, type SubLike } from "../billing/planFeatures.ts";
 import { normalisePhone } from "./phone.ts";
 
+/** Hidden for now: the dashboard doesn't offer or mention WhatsApp alerts. Numbers already linked still get them. */
+export const ALERTS_VISIBLE: boolean = false;
+
 export type MemberLike = { userId: string; role: string };
 export type ContactLike = { userId: string; phone: string; optedOut: boolean };
 export type Recipient = { userId: string; phone: string; role: "owner" | "staff" };

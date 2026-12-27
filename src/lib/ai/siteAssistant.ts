@@ -467,7 +467,10 @@ export function renderSnapshot(snapshot: SiteSnapshot, focusPage?: string, budge
 }
 
 /** Visitor numbers for the prompt, so the assistant can answer "which page is visited most?" from real data. */
-export function renderTraffic(traffic: Overview | null | undefined): string {
+export function renderTraffic(traffic: Overview | "not-in-plan" | null | undefined): string {
+  if (traffic === "not-in-plan") {
+    return "TRAFFIC: not available on this site's plan. Visitor insights come with the Business plan; the owner can upgrade under Billing in the dashboard.";
+  }
   if (!traffic) return "TRAFFIC: not available right now.";
   if (!hasTraffic(traffic)) {
     return `TRAFFIC (last ${traffic.days} days): no visits recorded yet. Visit tracking may be new, or the site has not had visitors.`;

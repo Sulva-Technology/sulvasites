@@ -13,19 +13,19 @@ test("postLoginRoute", () => {
 test("tabsForRole", () => {
   assert.deepEqual(tabsForRole("owner"), ["overview", "content", "blog", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
   assert.deepEqual(tabsForRole("admin"), ["overview", "content", "blog", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
-  assert.deepEqual(tabsForRole("staff"), ["overview", "bookings", "inbox", "whatsapp", "business"]);
+  assert.deepEqual(tabsForRole("staff"), ["overview", "bookings", "inbox", "business"]);
 });
 
 test("tabsForRole with shop", () => {
   assert.deepEqual(tabsForRole("owner", { shop: true }), ["overview", "content", "blog", "shop", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
   assert.deepEqual(tabsForRole("admin", { shop: true }), ["overview", "content", "blog", "shop", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
-  assert.deepEqual(tabsForRole("staff", { shop: true }), ["overview", "shop", "bookings", "inbox", "whatsapp", "business"]);
-  assert.deepEqual(tabsForRole("staff", { shop: false }), ["overview", "bookings", "inbox", "whatsapp", "business"]);
+  assert.deepEqual(tabsForRole("staff", { shop: true }), ["overview", "shop", "bookings", "inbox", "business"]);
+  assert.deepEqual(tabsForRole("staff", { shop: false }), ["overview", "bookings", "inbox", "business"]);
 });
 
 test("tabsForRole hides Business for templates without managers", () => {
   assert.deepEqual(tabsForRole("owner", { shop: true, business: false }), ["overview", "content", "blog", "shop", "bookings", "inbox", "whatsapp", "insights", "team", "billing"]);
-  assert.deepEqual(tabsForRole("staff", { shop: true, business: false }), ["overview", "shop", "bookings", "inbox", "whatsapp"]);
+  assert.deepEqual(tabsForRole("staff", { shop: true, business: false }), ["overview", "shop", "bookings", "inbox"]);
   assert.deepEqual(tabsForRole("owner", { business: true }), ["overview", "content", "blog", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"]);
 });
 

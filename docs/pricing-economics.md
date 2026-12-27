@@ -36,9 +36,9 @@ Bigger tiers carry more context per edit (shop and business data are sent with e
 
 | Plan | Ask AI edits / month | WhatsApp alerts / month | Staff seats | Own domain | Shop |
 | --- | --- | --- | --- | --- | --- |
-| Starter | 15 | 15 | 0 | No | No |
-| Business | 25 | 40 | 2 | Yes | No |
-| Commerce | 40 | 50 | 5 | Yes | Yes |
+| Starter | 15 | 15 | 0 | No | WhatsApp orders |
+| Business | 25 | 40 | 2 | Yes | WhatsApp orders |
+| Commerce | 40 | 50 | 5 | Yes | Card + WhatsApp |
 
 | Cost line | Starter | Business | Commerce |
 | --- | --- | --- | --- |

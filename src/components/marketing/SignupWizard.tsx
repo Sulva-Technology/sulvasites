@@ -381,7 +381,7 @@ function PlanStep({ s, set, onBack, onNext }: { s: Saved; set: (p: Partial<Saved
       </div>
       {wantsShop && s.tier !== "commerce" ? (
         <p className="mt-4 rounded-2xl bg-koi-deep/5 p-4 text-sm">
-          Selling online needs the Commerce plan.{" "}
+          Your shop takes orders on WhatsApp. Want card payments too?{" "}
           <button type="button" onClick={() => set({ tier: "commerce" })} className="font-medium text-koi-deep">Switch to Commerce</button>
         </p>
       ) : null}

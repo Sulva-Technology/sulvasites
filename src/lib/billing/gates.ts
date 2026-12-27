@@ -1,6 +1,7 @@
 // Plan/billing gates for public and owner routes. Pure: relative imports only.
 import type { CheckoutMode } from "../shop/checkoutMode.ts";
-import { featuresForSite } from "./planFeatures.ts";
+import { featuresForSite, planFeatures } from "./planFeatures.ts";
+import { isTier } from "../marketing/pricing.ts";
 import { isLive, type SubSnapshot } from "./subscriptionState.ts";
 
 /** Why a shop order must be refused, or null to allow it. `null` sub = no plan limits. */
@@ -9,7 +10,7 @@ export function shopGateMessage(sub: SubSnapshot | null, kind: "card" | "whatsap
   if (!isLive(sub, now)) return "This shop isn't taking orders right now.";
   if (sub.status === "manual") return null;
   const f = featuresForSite(sub);
-  if (f && !f.shop) return "Online ordering isn't included in this site's plan.";
+  if (kind === "card" && f && !f.cardCheckout) return "This shop takes orders on WhatsApp. Use the WhatsApp button to order.";
   if (kind === "card" && sub.status === "trialing") {
     return "Card payments start once this shop's plan is active. Please order on WhatsApp.";
   }
@@ -30,13 +31,12 @@ export function staffGateMessage(sub: SubSnapshot | null, currentStaff: number):
     : `Your plan includes ${f.staffSeats} staff seats. Upgrade to add more.`;
 }
 
-/** The checkout mode a storefront may show under its plan; null = no shop on this plan. */
+/** How a shop takes orders under its plan: WhatsApp only below Commerce and during any trial, whatever the owner saved. */
 export function planCheckoutMode(
   mode: CheckoutMode,
   billing: { status: string | null; tier: string | null },
-): CheckoutMode | null {
+): CheckoutMode {
   if (!billing.status || billing.status === "manual") return mode;
-  if (billing.tier !== "commerce") return null;
   if (billing.status === "trialing") return "whatsapp";
-  return mode;
+  return isTier(billing.tier) && planFeatures(billing.tier).cardCheckout ? mode : "whatsapp";
 }

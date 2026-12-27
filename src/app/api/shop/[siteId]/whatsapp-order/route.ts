@@ -10,7 +10,7 @@ import { buildCreateWhatsAppOrderArgs } from "@/lib/shop/createOrderArgs";
 import { clientIp } from "@/lib/shop/requestIp";
 import { loadCheckoutContext, loadPricingData } from "@/lib/shop/loadShop.server";
 import { whatsAppOrdersOpen } from "@/lib/shop/checkoutMode";
-import { shopGateMessage } from "@/lib/billing/gates";
+import { planCheckoutMode, shopGateMessage } from "@/lib/billing/gates";
 import { loadSubscription } from "@/lib/billing/subscriptions.server";
 
 export const runtime = "nodejs";
@@ -62,7 +62,9 @@ export async function POST(req: Request, ctx: Ctx) {
     const ctxData = await loadCheckoutContext(db, siteId);
     if (!ctxData) return json({ error: "This shop is not open for orders." }, 404);
     const { settings } = ctxData;
-    if (!whatsAppOrdersOpen(settings.checkout_mode)) {
+    // Same rule as the storefront: a plan without card checkout takes WhatsApp orders even if "card only" was saved.
+    const mode = planCheckoutMode(settings.checkout_mode, { status: subscription?.status ?? null, tier: subscription?.tier ?? null });
+    if (!whatsAppOrdersOpen(mode)) {
       return json({ error: "This shop does not take orders on WhatsApp." }, 409);
     }
 

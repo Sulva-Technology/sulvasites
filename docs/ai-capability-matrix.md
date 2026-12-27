@@ -127,7 +127,7 @@ The assistant explains these and links to the right screen. It never proposes th
 
 - "Save draft" on a **live** page or extra page silently takes it offline, with no confirm
   (`PageEditor.tsx:276`, `ExtraPageEditor.tsx:152`).
-- Plan gates for `customDomain`, `insights` and `businessData` aren't enforced anywhere (only shop and staff seats are).
+- Plan gates for `customDomain` and `businessData` aren't enforced anywhere (shop, staff seats and, since migration 046, insights are).
 - Staff can cancel paid orders (only refunds are owner-only).
 - Product + variants and reorder writes aren't atomic; removed images and deleted products leave orphan storage files.
 - Extra pages have no Delete button and no SEO form, and Unpublish has no confirm (the core page editor does).

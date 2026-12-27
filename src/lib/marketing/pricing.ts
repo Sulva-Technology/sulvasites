@@ -36,7 +36,7 @@ export type PlanInfo = {
 export const PLAN_INFO: Record<Tier, PlanInfo> = {
   starter: {
     name: "Starter",
-    blurb: "A beautiful site with pages, a blog and a contact inbox.",
+    blurb: "A beautiful site with a blog, a contact inbox and a shop that takes WhatsApp orders.",
     forWho: "For a business that just needs to be found online.",
     foundingMonthly: 3_500,
     standardMonthly: 5_000,
@@ -44,7 +44,7 @@ export const PLAN_INFO: Record<Tier, PlanInfo> = {
   },
   business: {
     name: "Business",
-    blurb: "Your own domain, the owner dashboard and Ask AI.",
+    blurb: "Your own domain, visitor insights, staff logins and no Sulva Sites badge.",
     forWho: "For a business that wants to look established.",
     foundingMonthly: 7_500,
     standardMonthly: 10_000,
@@ -52,7 +52,7 @@ export const PLAN_INFO: Record<Tier, PlanInfo> = {
   },
   commerce: {
     name: "Commerce",
-    blurb: "Sell online with Paystack card and WhatsApp checkout.",
+    blurb: "Take card payments with Paystack as well as WhatsApp orders.",
     forWho: "For a business that sells online.",
     foundingMonthly: 12_500,
     standardMonthly: 18_000,

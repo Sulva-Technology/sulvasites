@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
-import { COMPARE_ROWS, effectiveAiLimit, featuresForSite, planFeatures } from "../src/lib/billing/planFeatures.ts";
+import { COMPARE_ROWS, INSIGHTS_KEPT_BEFORE, effectiveAiLimit, featuresForSite, insightsIncluded, planFeatures } from "../src/lib/billing/planFeatures.ts";
 
 test("tier features match the spec table", () => {
-  assert.deepEqual(planFeatures("starter"), { badge: true, customDomain: false, businessData: false, insights: false, aiMonthly: 15, staffSeats: 0, shop: false, waAlertsMonthly: 15 });
-  assert.deepEqual(planFeatures("business"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 25, staffSeats: 2, shop: false, waAlertsMonthly: 40 });
-  assert.deepEqual(planFeatures("commerce"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 40, staffSeats: 5, shop: true, waAlertsMonthly: 50 });
+  assert.deepEqual(planFeatures("starter"), { badge: true, customDomain: false, businessData: false, insights: false, aiMonthly: 15, staffSeats: 0, cardCheckout: false, waAlertsMonthly: 15 });
+  assert.deepEqual(planFeatures("business"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 25, staffSeats: 2, cardCheckout: false, waAlertsMonthly: 40 });
+  assert.deepEqual(planFeatures("commerce"), { badge: false, customDomain: true, businessData: true, insights: true, aiMonthly: 40, staffSeats: 5, cardCheckout: true, waAlertsMonthly: 50 });
 });
 
 test("manual, missing or unknown subscriptions have no plan limits", () => {
@@ -34,4 +35,20 @@ test("compare rows render for every tier", () => {
       assert.ok(typeof v === "string" || typeof v === "boolean", row.label);
     }
   }
+});
+
+test("insights: Business and up, and Starter sites from before the change", () => {
+  const created_at = "2027-01-05T09:00:00+00:00";
+  assert.equal(insightsIncluded({ status: "active", tier: "starter", created_at }), false);
+  assert.equal(insightsIncluded({ status: "trialing", tier: "starter", created_at }), false);
+  assert.equal(insightsIncluded({ status: "active", tier: "starter", created_at: "2026-12-20T09:00:00+00:00" }), true);
+  assert.equal(insightsIncluded({ status: "trialing", tier: "business", created_at }), true);
+  assert.equal(insightsIncluded({ status: "active", tier: "commerce", created_at }), true);
+  assert.equal(insightsIncluded({ status: "manual", tier: "starter", created_at }), true);
+  assert.equal(insightsIncluded(null), true);
+});
+
+test("the insights cut-off is the same in the database", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/046_insights_plan_gate.sql", import.meta.url), "utf8");
+  assert.ok(sql.includes(`timestamptz '${INSIGHTS_KEPT_BEFORE}'`));
 });

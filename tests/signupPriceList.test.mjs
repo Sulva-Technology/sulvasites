@@ -76,7 +76,7 @@ test("the signup form sends the price box through to the writer", () => {
 });
 
 const details = (services, projects = []) => parseDetails(JSON.stringify({ services, projects }));
-const run = (templateKey, d, extra = {}) => startingItems({ templateKey, tier: "business", sellOnline: false, details: d, pages: [], ...extra });
+const run = (templateKey, d, extra = {}) => startingItems({ templateKey, sellOnline: false, details: d, pages: [], ...extra });
 
 test("a salon gets its price list, with the page's own copy kept", () => {
   const page = { seo: { title: "", description: "" }, sections: [{ type: "services", items: [{ title: "Wig install", desc: "Clean, secure installs." }, { title: "Pedicure", desc: "Only ₦1,000!" }] }] };
@@ -102,12 +102,12 @@ test("a shop gets products; prices that are not exact stay hidden, missing ones 
   assert.match(r.notes[1], /1 product had no clear price/);
 });
 
-test("a restaurant keeps one list: dishes for sale on Commerce, a menu otherwise", () => {
+test("a restaurant keeps one list: dishes for sale when it sells online, a menu otherwise", () => {
   const d = details([{ name: "Jollof", price: "2,500", category: "Mains", description: "Smoky." }]);
-  assert.equal(run("t7", d, { sellOnline: true, tier: "commerce" }).products.length, 1);
-  assert.equal(run("t7", d, { sellOnline: true, tier: "commerce" }).items.length, 0);
-  assert.deepEqual(run("t7", d, { sellOnline: true }).items[0].data, { category: "Mains", description: "Smoky." });
-  assert.equal(offerIsProducts("t5", "commerce", true), false);
+  assert.equal(run("t7", d, { sellOnline: true }).products.length, 1);
+  assert.equal(run("t7", d, { sellOnline: true }).items.length, 0);
+  assert.deepEqual(run("t7", d).items[0].data, { category: "Mains", description: "Smoky." });
+  assert.equal(offerIsProducts("t5", true), false);
 });
 
 test("priced cars become listings; unpriced ones stay with the page", () => {

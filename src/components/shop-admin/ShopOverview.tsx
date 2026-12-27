@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
 import { MAX_DELIVERY_ZONES, MAX_ZONE_NAME, configuredDeliveryZones, parseDeliveryZones } from "@/lib/shop/deliveryZones";
 import {
-  apiFetch, btnCls, btnGhostCls, cardCls, errMsg, inputCls, NairaInput, NoAccess, Notice, parseNaira, type ShopAdminProps,
+  apiFetch, btnCls, btnGhostCls, cardCls, errMsg, inputCls, NairaInput, NoAccess, Notice, parseNaira, useCardCheckout, type ShopAdminProps,
 } from "./common";
 import ShopAdminTabs from "./ShopAdminTabs";
 
@@ -37,7 +37,8 @@ function Inner(props: ShopAdminProps) {
   const [pay, setPay] = useState<PaymentStatus | null>(null);
   const [payErr, setPayErr] = useState(false);
   const [counts, setCounts] = useState<{ products: number; paid: number } | null>(null);
-  const [whatsappOnly, setWhatsappOnly] = useState(false);
+  const [savedWhatsappOnly, setSavedWhatsappOnly] = useState(false);
+  const whatsappOnly = !useCardCheckout(siteId) || savedWhatsappOnly;
 
   const load = useCallback(async () => {
     setLoaded(false);
@@ -69,7 +70,7 @@ function Inner(props: ShopAdminProps) {
         db.from("shop_settings").select("checkout_mode").eq("site_id", siteId).maybeSingle(),
       ]);
       setCounts({ products: p.count ?? 0, paid: o.count ?? 0 });
-      setWhatsappOnly(!m.error && m.data?.checkout_mode === "whatsapp");
+      setSavedWhatsappOnly(!m.error && m.data?.checkout_mode === "whatsapp");
       if (role === "admin" || role === "owner") {
         const res = await apiFetch<PaymentStatus>(`/api/admin/sites/${encodeURIComponent(siteId)}/shop/payment`);
         if (res.ok) setPay(res.data);

@@ -67,9 +67,8 @@ export const loadPublicShop = cache(async (siteId: string, strict = false): Prom
       products: (prods.data ?? []) as Record<string, unknown>[],
       variants: (vars.data ?? []) as Record<string, unknown>[],
     });
-    // Plan limits: no shop below Commerce; WhatsApp-only while trialing.
+    // Plan limits: WhatsApp orders only below Commerce and while trialing.
     const mode = planCheckoutMode(shop.settings.checkoutMode, await getSiteBillingState(siteId));
-    if (mode === null) return null;
     return { ...shop, settings: { ...shop.settings, checkoutMode: mode } };
   } catch (err) {
     console.error("[shop] loadPublicShop failed", { error: err instanceof Error ? err.message : "error" });

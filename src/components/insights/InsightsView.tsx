@@ -80,6 +80,7 @@ function friendlyError(e: unknown): string {
   if (/insights_overview|PGRST202|42883/.test(raw)) {
     return "Insights are not set up yet. Ask Sulvatech to run the insights migration (011).";
   }
+  if (/SI402/.test(raw)) return "Visitor insights come with the Business plan. You can upgrade under Billing.";
   if (/42501|Not allowed/i.test(raw)) return "Your role does not have access to Insights.";
   return msg;
 }

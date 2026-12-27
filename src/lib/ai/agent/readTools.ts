@@ -10,8 +10,8 @@ import type { JsonSchema, ToolSpec } from "./types.ts";
 /** Where read tools get their data. Each loader returns null when that data is unavailable. */
 export type ReadEnv = {
   snapshot: SiteSnapshot;
-  /** Visitor, inbox and sales summary for the last `days` days. */
-  traffic: (days: number) => Promise<Overview | null>;
+  /** Visitor, inbox and sales summary for the last `days` days; "not-in-plan" when the site's plan has no insights. */
+  traffic: (days: number) => Promise<Overview | "not-in-plan" | null>;
 };
 
 export type ReadTool = {

@@ -11,11 +11,11 @@ test("AI limit points one tier up; Commerce has nowhere to go", () => {
   assert.equal(upgradeNudge(on("commerce"), "ai"), null);
 });
 
-test("domain needs Business, selling needs Commerce", () => {
+test("domain needs Business, card payments need Commerce", () => {
   assert.equal(upgradeNudge(on("starter"), "domain"), "Your own domain comes with Business.");
   assert.equal(upgradeNudge(on("business"), "domain"), null);
-  assert.equal(upgradeNudge(on("starter"), "shop"), "Selling online comes with Commerce.");
-  assert.equal(upgradeNudge(on("business"), "shop"), "Selling online comes with Commerce.");
+  assert.equal(upgradeNudge(on("starter"), "shop"), "Your shop takes orders on WhatsApp. Card payments come with Commerce.");
+  assert.equal(upgradeNudge(on("business"), "shop"), "Your shop takes orders on WhatsApp. Card payments come with Commerce.");
   assert.equal(upgradeNudge(on("commerce"), "shop"), null);
 });
 

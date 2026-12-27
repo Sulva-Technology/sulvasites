@@ -16,7 +16,10 @@ test("shop gate", () => {
   assert.match(shopGateMessage(sub({ status: "manual", tier: "starter", blocked: true }), "card", NOW), /isn't taking orders/);
   assert.equal(shopGateMessage(sub(), "card", NOW), null);
   assert.match(shopGateMessage(sub({ status: "paused" }), "whatsapp", NOW), /isn't taking orders/);
-  assert.match(shopGateMessage(sub({ tier: "business" }), "whatsapp", NOW), /isn't included/);
+  for (const tier of ["starter", "business"]) {
+    assert.equal(shopGateMessage(sub({ tier }), "whatsapp", NOW), null);
+    assert.match(shopGateMessage(sub({ tier }), "card", NOW), /takes orders on WhatsApp/);
+  }
   assert.match(shopGateMessage(sub({ status: "trialing", trial_ends_at: future }), "card", NOW), /order on WhatsApp/);
   assert.equal(shopGateMessage(sub({ status: "trialing", trial_ends_at: future }), "whatsapp", NOW), null);
 });
@@ -37,7 +40,8 @@ test("staff gate", () => {
 test("checkout mode under a plan", () => {
   assert.equal(planCheckoutMode("card", { status: null, tier: null }), "card");
   assert.equal(planCheckoutMode("card", { status: "manual", tier: "starter" }), "card");
-  assert.equal(planCheckoutMode("card_and_whatsapp", { status: "active", tier: "business" }), null);
+  assert.equal(planCheckoutMode("card_and_whatsapp", { status: "active", tier: "business" }), "whatsapp");
+  assert.equal(planCheckoutMode("card", { status: "active", tier: "starter" }), "whatsapp");
   assert.equal(planCheckoutMode("card_and_whatsapp", { status: "trialing", tier: "commerce" }), "whatsapp");
   assert.equal(planCheckoutMode("card", { status: "active", tier: "commerce" }), "card");
 });

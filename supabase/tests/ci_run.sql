@@ -71,3 +71,6 @@
 \ir 044_bookings_check.sql
 \ir ../migrations/045_gallery_videos.sql
 \ir 045_gallery_videos_check.sql
+\ir ../migrations/046_insights_plan_gate.sql
+\ir 011_insights_check.sql
+\ir 046_insights_plan_gate_check.sql

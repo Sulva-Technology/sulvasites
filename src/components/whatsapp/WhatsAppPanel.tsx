@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { apiFetch, Badge, btnCls, btnDangerCls, btnGhostCls, cardCls, Notice } from "@/components/shop-admin/common";
+import { ALERTS_VISIBLE } from "@/lib/whatsapp/alerts";
 
 type Status = {
   role: "owner" | "staff" | "admin";
@@ -68,7 +69,7 @@ export default function WhatsAppPanel({ siteId }: { siteId: string }) {
       if (s?.linked && !wasLinked.current) {
         wasLinked.current = true;
         setLink(null);
-        setOk("Your WhatsApp is linked. New enquiries and bookings will arrive there.");
+        setOk(ALERTS_VISIBLE ? "Your WhatsApp is linked. New enquiries and bookings will arrive there." : "Your WhatsApp is linked.");
       }
     }, 3000);
     return () => clearInterval(t);
@@ -92,7 +93,7 @@ export default function WhatsAppPanel({ siteId }: { siteId: string }) {
   }
 
   async function unlink() {
-    if (!window.confirm("Stop WhatsApp alerts and unlink this number?")) return;
+    if (!window.confirm(ALERTS_VISIBLE ? "Stop WhatsApp alerts and unlink this number?" : "Unlink this number?")) return;
     setError(null);
     setOk(null);
     setBusy(true);
@@ -135,7 +136,7 @@ export default function WhatsAppPanel({ siteId }: { siteId: string }) {
     <div className="space-y-6">
       <section className={cardCls}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold tracking-tight text-koi-ink">WhatsApp alerts</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-koi-ink">{ALERTS_VISIBLE ? "WhatsApp alerts" : "Your WhatsApp number"}</h2>
           {status.linked ? (
             <Badge tone={status.linked.optedOut ? "amber" : "green"}>{status.linked.optedOut ? "Paused" : "Linked"}</Badge>
           ) : (
@@ -143,7 +144,9 @@ export default function WhatsAppPanel({ siteId }: { siteId: string }) {
           )}
         </div>
         <p className="mt-1 text-sm text-koi-ink/60">
-          Get every new enquiry and booking on WhatsApp, with a button to reply to the customer and one to mark it done.
+          {ALERTS_VISIBLE
+            ? "Get every new enquiry and booking on WhatsApp, with a button to reply to the customer and one to mark it done."
+            : "Link your number to edit your site by chat."}
         </p>
 
         {status.mode === "mock" && status.role === "admin" ? (
@@ -164,11 +167,11 @@ export default function WhatsAppPanel({ siteId }: { siteId: string }) {
                 Linked number: <span className="font-medium">{status.linked.phone}</span>
               </p>
               {status.linked.optedOut ? (
-                <Notice kind="warn">Alerts are paused because you sent STOP. Send START to the Sulva Sites number to turn them back on.</Notice>
+                <Notice kind="warn">Messages are paused because you sent STOP. Send START to the Sulva Sites number to turn them back on.</Notice>
               ) : (
-                <p className="text-sm text-koi-ink/60">Send STOP to the Sulva Sites number any time to pause alerts.</p>
+                <p className="text-sm text-koi-ink/60">Send STOP to the Sulva Sites number any time to pause messages from us.</p>
               )}
-              {!isOwner && !status.staffAlerts ? (
+              {ALERTS_VISIBLE && !isOwner && !status.staffAlerts ? (
                 <Notice kind="info">Your site owner hasn&apos;t turned on staff alerts for this site yet.</Notice>
               ) : null}
               <div className="flex flex-wrap gap-2">
@@ -241,7 +244,7 @@ export default function WhatsAppPanel({ siteId }: { siteId: string }) {
         </section>
       ) : null}
 
-      {isOwner ? (
+      {ALERTS_VISIBLE && isOwner ? (
         <section className={cardCls}>
           <h2 className="text-lg font-semibold tracking-tight text-koi-ink">Site settings</h2>
           <label className="mt-3 flex items-start gap-3 text-sm text-koi-ink">

@@ -17,7 +17,7 @@ export const metadata: Metadata = pageMetadata({
   path: "/",
   title: "Website Builder for Nigerian Businesses | Sulva Sites",
   shareTitle: "Your business website, live today",
-  description: `A professional website for your business, written for you and live in minutes. Dashboard, enquiry inbox, online shop with Paystack and a blog, from ${formatNaira(monthlyPrice("starter", isPromoActive()))} a month. ${TRIAL_DAYS} days free, no card.`,
+  description: `A professional website for your business, written for you and live in minutes. Dashboard, enquiry inbox, online shop with WhatsApp orders and a blog, from ${formatNaira(monthlyPrice("starter", isPromoActive()))} a month. ${TRIAL_DAYS} days free, no card.`,
 });
 
 export default function HomePage() {

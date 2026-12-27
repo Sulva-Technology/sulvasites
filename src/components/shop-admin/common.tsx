@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { toKobo } from "@/lib/shop/money";
 import type { ShopRole } from "@/lib/shop/orderStatus";
@@ -45,6 +45,18 @@ export async function apiFetch<T>(
     body = {};
   }
   return { ok: res.ok, status: res.status, data: body as T & { error?: string } };
+}
+
+/** Whether the site's plan includes card checkout. True until known, and when the plan can't be read (the server decides). */
+export function useCardCheckout(siteId: string): boolean {
+  const [card, setCard] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<{ cardCheckout?: boolean }>(`/api/billing/${encodeURIComponent(siteId)}`)
+      .then((r) => { if (!cancelled) setCard(r.data.cardCheckout !== false); }, () => {});
+    return () => { cancelled = true; };
+  }, [siteId]);
+  return card;
 }
 
 export function Notice({ kind, children }: { kind: "error" | "ok" | "warn" | "info"; children: ReactNode }) {

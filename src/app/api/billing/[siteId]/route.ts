@@ -4,6 +4,7 @@ import { deliverOneDomainRequest } from "@/lib/billing/domainRequestDelivery.ser
 import { manageLink, verifyTransaction } from "@/lib/billing/paystackBilling.server";
 import { processSubscriptionCancellation } from "@/lib/billing/cancellation.server";
 import { isBillingReference } from "@/lib/billing/reference";
+import { featuresForSite, insightsIncluded } from "@/lib/billing/planFeatures";
 import { daysLeft, isLive } from "@/lib/billing/subscriptionState";
 import { billingContactFor, loadSubscription } from "@/lib/billing/subscriptions.server";
 import { settleFirstCharge } from "@/lib/billing/webhook.server";
@@ -90,6 +91,8 @@ export async function GET(req: Request, ctx: Ctx) {
       trial_ends_at: sub.trial_ends_at, current_period_end: sub.current_period_end,
       grace_ends_at: sub.grace_ends_at, hasCard: !!sub.paystack_subscription_code,
     },
+    insightsIncluded: auth.role === "admin" || insightsIncluded(sub),
+    cardCheckout: featuresForSite(sub)?.cardCheckout ?? true,
     live: sub ? isLive(sub, now) : true,
     trialDaysLeft: sub ? daysLeft(sub.trial_ends_at, now) : 0,
     plans: plansFor(new Date(now), sub?.plan_id, sub?.tier),

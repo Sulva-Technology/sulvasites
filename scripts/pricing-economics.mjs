@@ -69,7 +69,7 @@ ${table(["Action", "Starter", "Business", "Commerce"], [
 Bigger tiers carry more context per edit (shop and business data are sent with every step).`);
 
   const allowances = table(["Plan", "Ask AI edits / month", "WhatsApp alerts / month", "Staff seats", "Own domain", "Shop"],
-    TIERS.map((t) => { const f = planFeatures(t); return [name(t), String(f.aiMonthly), String(f.waAlertsMonthly), String(f.staffSeats), f.customDomain ? "Yes" : "No", f.shop ? "Yes" : "No"]; }));
+    TIERS.map((t) => { const f = planFeatures(t); return [name(t), String(f.aiMonthly), String(f.waAlertsMonthly), String(f.staffSeats), f.customDomain ? "Yes" : "No", f.cardCheckout ? "Card + WhatsApp" : "WhatsApp orders"]; }));
 
   const founding = TIERS.map((t) => economics(t, monthlyPrice(t, true), "monthly"));
   out.push(`## 2. Cost per customer per month (full use, founding price, billed monthly)

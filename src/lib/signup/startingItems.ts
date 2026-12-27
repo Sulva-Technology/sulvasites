@@ -4,7 +4,6 @@ import type { PageData } from "../pageSchema.ts";
 import { uniqueProductSlug } from "../ai/shopAssistant.ts";
 import { kindDefForTemplate, kindsForTemplate } from "../businessData/kinds.ts";
 import type { BusinessItemInput, BusinessKind } from "../businessData/types.ts";
-import type { Tier } from "../marketing/pricing.ts";
 import { templateSupportsShop } from "../../templates/meta.ts";
 import { shopOnByDefault } from "../shop/autoEnable.ts";
 import type { OwnerDetails, ParsedDetails } from "./ownerDetails.ts";
@@ -21,7 +20,7 @@ export type StartingItems = {
   notes: string[];
 };
 
-type Input = { templateKey: string; tier: Tier; sellOnline: boolean; details: ParsedDetails; pages: PageData[] };
+type Input = { templateKey: string; sellOnline: boolean; details: ParsedDetails; pages: PageData[] };
 
 const clip = (s: string, max: number) => (s.length <= max ? s.trim() : s.slice(0, max - 1).replace(/\s+\S*$/, "") + "…");
 const LOOKS_PRICED = /₦|\bNGN\b|\bnaira\b|\d,\d{3}\b|\d+k\b/i;
@@ -31,9 +30,9 @@ function offerKind(templateKey: string): BusinessKind | null {
   return kindsForTemplate(templateKey).find((k) => k !== "timetable_slot" && kindDefForTemplate(k, templateKey).target === "services") ?? null;
 }
 
-/** True when the offer goes in the shop. A restaurant on the Commerce plan sells its dishes there, so there is one list to keep, not two. */
-export function offerIsProducts(templateKey: string, tier: Tier, sellOnline: boolean): boolean {
-  return shopOnByDefault(templateKey) || (templateSupportsShop(templateKey) && sellOnline && tier === "commerce");
+/** True when the offer goes in the shop. A restaurant that sells online sells its dishes there, so there is one list to keep, not two. */
+export function offerIsProducts(templateKey: string, sellOnline: boolean): boolean {
+  return shopOnByDefault(templateKey) || (templateSupportsShop(templateKey) && sellOnline);
 }
 
 /** What the site's own pages say about each item, so the price list does not replace that copy with a bare price. */
@@ -114,7 +113,7 @@ export function startingItems(i: Input): StartingItems {
   const services = d.services.filter((s) => !seen.has(s.name.toLowerCase()) && seen.add(s.name.toLowerCase()));
   const copy = writtenCopy(i.pages);
 
-  if (offerIsProducts(i.templateKey, i.tier, i.sellOnline)) {
+  if (offerIsProducts(i.templateKey, i.sellOnline)) {
     const slugs: string[] = [];
     let unpriced = 0;
     for (const s of services) {

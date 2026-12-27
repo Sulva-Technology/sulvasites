@@ -7,7 +7,7 @@ import { whatsAppNumber } from "@/lib/shop/whatsappOrder";
 import {
   cardCheckoutOpen, parseCheckoutMode, parseOrdersNumber, whatsAppOrdersOpen, type CheckoutMode,
 } from "@/lib/shop/checkoutMode";
-import { btnCls, cardCls, errMsg, inputCls, Notice } from "./common";
+import { btnCls, cardCls, errMsg, inputCls, Notice, useCardCheckout } from "./common";
 
 const MODES: Array<{ id: CheckoutMode; label: string; hint: string }> = [
   {
@@ -25,7 +25,10 @@ const MODES: Array<{ id: CheckoutMode; label: string; hint: string }> = [
 
 /** "How customers buy": Paystack, WhatsApp or both, and which number WhatsApp orders go to (migration 018). */
 export default function CheckoutModeSettings({ siteId, paymentsReady }: { siteId: string; paymentsReady: boolean }) {
+  const cardPlan = useCardCheckout(siteId);
+  // `mode` is what the owner saved and is kept for an upgrade; without card checkout only WhatsApp applies.
   const [mode, setMode] = useState<CheckoutMode>("card_and_whatsapp");
+  const active: CheckoutMode = cardPlan ? mode : "whatsapp";
   const [number, setNumber] = useState("");
   const [profileWhatsApp, setProfileWhatsApp] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -67,7 +70,7 @@ export default function CheckoutModeSettings({ siteId, paymentsReady }: { siteId
       setErr(parsed.error);
       return;
     }
-    if (whatsAppOrdersOpen(mode) && !parsed.value && !profileWhatsApp) {
+    if (whatsAppOrdersOpen(active) && !parsed.value && !profileWhatsApp) {
       setErr("Add the WhatsApp number orders should go to.");
       return;
     }
@@ -90,14 +93,18 @@ export default function CheckoutModeSettings({ siteId, paymentsReady }: { siteId
   return (
     <section className={cardCls}>
       <h2 className="mb-1 text-sm font-semibold text-koi-ink">How customers buy</h2>
-      <p className="mb-3 text-sm text-koi-ink/70">Choose card payments, WhatsApp orders, or both.</p>
+      <p className="mb-3 text-sm text-koi-ink/70">
+        {cardPlan
+          ? "Choose card payments, WhatsApp orders, or both."
+          : "Customers send their order on WhatsApp and you agree payment in the chat. Card payments come with Commerce."}
+      </p>
       {!loaded ? (
         <div className="text-sm text-koi-ink/60">Loading…</div>
       ) : missingColumns ? (
         <Notice kind="warn">This setting needs a database update (migration 018). Contact Sulvatech to turn it on.</Notice>
       ) : (
         <>
-          <div role="radiogroup" aria-label="How customers buy" className="grid gap-2 md:grid-cols-3">
+          {cardPlan ? <div role="radiogroup" aria-label="How customers buy" className="grid gap-2 md:grid-cols-3">
             {MODES.map((m) => (
               <label
                 key={m.id}
@@ -112,9 +119,9 @@ export default function CheckoutModeSettings({ siteId, paymentsReady }: { siteId
                 <span className="mt-1 block text-koi-ink/65">{m.hint}</span>
               </label>
             ))}
-          </div>
+          </div> : null}
 
-          {whatsAppOrdersOpen(mode) ? (
+          {whatsAppOrdersOpen(active) ? (
             <label className="mt-4 block text-sm font-medium text-koi-ink/80">
               WhatsApp number for orders
               <input
@@ -135,7 +142,7 @@ export default function CheckoutModeSettings({ siteId, paymentsReady }: { siteId
             </label>
           ) : null}
 
-          {cardCheckoutOpen(mode) && !paymentsReady ? (
+          {cardCheckoutOpen(active) && !paymentsReady ? (
             <div className="mt-3">
               <Notice kind="warn">Card payments are not set up yet, so customers cannot pay by card. Set them up below.</Notice>
             </div>
