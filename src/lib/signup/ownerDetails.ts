@@ -6,11 +6,14 @@ import { normalizeBrief, type Brief } from "../ai/brief.ts";
 import { getPageJobs, type PageJob } from "../ai/pagePlans.ts";
 import { industryFor } from "../ai/templateChoice.ts";
 import { contentKit, type ContentKit } from "./contentKits.ts";
+import { MAX_PRICE_LIST_ITEMS, parsePriceList } from "./priceList.ts";
 import { getPagePresets } from "../../templates/pagePresets.ts";
 import { TEMPLATE_META } from "../../templates/meta.ts";
 
 type Item = { title: string; description: string };
-type Service = { name: string; description: string; price: string };
+/** Fields with a place of their own in the dashboard; `description` also carries them as text for the writer. */
+type Listing = Item & { price?: string; location?: string };
+type Service = { name: string; description: string; price: string; duration?: string; category?: string };
 type Person = { name: string; role: string; bio: string };
 type Review = { name: string; role: string; quote: string };
 type Faq = { question: string; answer: string };
@@ -29,7 +32,7 @@ export type OwnerDetails = {
   contact: { phone: string; whatsapp: string; email: string; instagram: string; facebook: string; tiktok: string; x: string };
   services: Service[];
   whyChooseUs: Item[];
-  projects: Item[];
+  projects: Listing[];
   highlights: string[];
   testimonials: Review[];
   team: Person[];
@@ -40,6 +43,8 @@ export type OwnerDetails = {
   brandColors: string;
   languages: string[];
   sellOnline: boolean | null;
+  /** Sentences typed in the price box that are not items. */
+  notes: string;
 };
 
 /** The longest paste we accept (a long AI answer is ~6-10k characters). */
@@ -64,7 +69,7 @@ function pageNeeds(job: PageJob, kit: ContentKit): string {
     has("values") && "what a customer can expect",
     has("gallery") && "photos (you upload these on Sulva Sites)",
   ].filter(Boolean);
-  return needs.length ? needs.join("; ") : "your products (you add them later in the Shop tab)";
+  return needs.length ? needs.join("; ") : 'your products (list them under "services", with prices)';
 }
 
 function itemShape(fields: string[]): string {
@@ -123,7 +128,7 @@ export function buildDetailsPrompt(a: PromptInput): string {
     "What I have told them so far:",
     ...(known.length ? known : ["- (nothing yet)"]),
     `- Design: ${meta ? `${meta.name} (${meta.category})` : "a business website"}.`,
-    ...(meta?.shop ? ["- It has an online shop. Products are added later, so here just describe what I sell under services."] : []),
+    ...(meta?.shop ? ["- It has an online shop. List each product I sell under \"services\", with its exact price in naira: they go straight into my shop."] : []),
     "",
     "My website will have these pages, and each one needs real information:",
     ...jobs.map((j) => `- ${j.label}: ${pageNeeds(j, kit)}`),
@@ -164,7 +169,7 @@ function strList(v: unknown, maxItems: number, maxLen: number): string[] {
   return list(v, maxItems, (x) => str(x.value ?? x.name ?? x.title, maxLen) || null);
 }
 
-const ITEM_KEYS = new Set(["name", "title", "value", "description", "desc", "price"]);
+const ITEM_KEYS = new Set(["name", "title", "value", "description", "desc", "price", "fee", "fees"]);
 
 /** "Neat braids. Duration: 4 hours" from a description plus whatever other fields the item carries. */
 function withExtras(x: Record<string, unknown>, keys: Set<string>): string {
@@ -186,7 +191,7 @@ export function emptyDetails(): OwnerDetails {
     businessName: "", tagline: "", whatWeDo: "", story: "", customers: "", tone: "", address: "", city: "", areasServed: "", openingHours: "",
     contact: { phone: "", whatsapp: "", email: "", instagram: "", facebook: "", tiktok: "", x: "" },
     services: [], whyChooseUs: [], projects: [], highlights: [], testimonials: [], team: [], faqs: [], goodToKnow: [], partners: [],
-    brandColors: "", languages: [], sellOnline: null,
+    brandColors: "", languages: [], sellOnline: null, notes: "",
   };
 }
 
@@ -209,7 +214,10 @@ export function normalizeDetails(raw: unknown): OwnerDetails {
   for (const k of Object.keys(d.contact) as Array<keyof OwnerDetails["contact"]>) d.contact[k] = str(c[k] ?? (k === "x" ? c.twitter : undefined), 120);
   d.services = list(r.services, 30, (x) => {
     const name = str(x.name ?? x.title ?? x.value, 60);
-    return name ? { name, description: withExtras(x, ITEM_KEYS), price: str(x.price, 40) } : null;
+    if (!name) return null;
+    const duration = str(x.duration, 60);
+    const category = str(x.category, 60);
+    return { name, description: withExtras(x, ITEM_KEYS), price: str(x.price ?? x.fees ?? x.fee, 40), ...(duration ? { duration } : {}), ...(category ? { category } : {}) };
   });
   const item = (x: Record<string, unknown>) => {
     const title = str(x.title ?? x.name ?? x.value, 60);
@@ -219,7 +227,10 @@ export function normalizeDetails(raw: unknown): OwnerDetails {
   d.projects = list(r.projects, 12, (x) => {
     const title = str(x.title ?? x.name ?? x.value, 60);
     // A listing's price has no field of its own, so it travels with the description.
-    return title ? { title, description: withExtras(x, new Set(["name", "title", "value", "description", "desc"])) } : null;
+    if (!title) return null;
+    const price = str(x.price, 80);
+    const location = str(x.location, 80);
+    return { title, description: withExtras(x, new Set(["name", "title", "value", "description", "desc"])), ...(price ? { price } : {}), ...(location ? { location } : {}) };
   });
   d.highlights = strList(r.highlights, 8, 120);
   d.testimonials = list(r.testimonials ?? r.reviews, 6, (x) => {
@@ -278,6 +289,30 @@ export function parseDetails(input: unknown): ParsedDetails {
   return { kind: "text", text: text.replace(CONTROL, " ").slice(0, MAX_FREE_TEXT) };
 }
 
+/**
+ * What the owner typed in the "what do you sell" box, on top of anything they pasted. The box wins on price;
+ * a pasted description of the same item is kept.
+ */
+export function withPriceList(parsed: ParsedDetails, text: string): ParsedDetails {
+  const { items, notes } = parsePriceList(text);
+  if (!items.length && !notes) return parsed;
+  const base = parsed.kind === "json" ? parsed.details : emptyDetails();
+  const pasted = new Map(base.services.map((s) => [s.name.toLowerCase(), s]));
+  const typed = items.map((i): Service => {
+    const same = pasted.get(i.name.toLowerCase());
+    pasted.delete(i.name.toLowerCase());
+    return { description: "", ...same, name: i.name, price: i.price || same?.price || "" };
+  });
+  return {
+    kind: "json",
+    details: {
+      ...base,
+      services: [...typed, ...pasted.values()].slice(0, MAX_PRICE_LIST_ITEMS),
+      notes: [notes, parsed.kind === "text" ? parsed.text : ""].filter(Boolean).join("\n").slice(0, MAX_FREE_TEXT),
+    },
+  };
+}
+
 /** Short "what we found" list for the wizard. */
 export function detailsSummary(d: OwnerDetails): string[] {
   const n = (count: number, one: string, many: string) => (count ? `${count} ${count === 1 ? one : many}` : "");
@@ -313,6 +348,7 @@ export function detailsFactsText(d: OwnerDetails): string {
   if (d.team.length) lines.push("Team:", ...d.team.map((t) => `- ${t.name}${t.role ? `, ${t.role}` : ""}${t.bio ? `: ${t.bio}` : ""}`));
   if (d.faqs.length) lines.push("Customer questions:", ...d.faqs.map((f) => `- Q: ${f.question} A: ${f.answer}`));
   if (d.goodToKnow.length) lines.push("How we work (answered by the owner):", ...d.goodToKnow.map((f) => `- ${f.question} ${f.answer}`));
+  add("Notes from the owner", d.notes);
   if (d.partners.length) lines.push(`Clients/partners we may name: ${d.partners.join(", ")}`);
   return lines.join("\n");
 }

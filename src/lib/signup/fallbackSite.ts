@@ -5,7 +5,7 @@ import { emptyBrief, type Brief } from "../ai/brief.ts";
 import { normalizePhoneNg } from "../billing/identity.ts";
 import { isInterval, isOfferedTier, type Interval, type Tier } from "../marketing/pricing.ts";
 import { colorWordsToChoice, expandPalette, type ColorChoice } from "../ai/setupPalette.ts";
-import { applyDetailsToBrief, applyDetailsToPages, parseDetails, type ParsedDetails } from "./ownerDetails.ts";
+import { applyDetailsToBrief, applyDetailsToPages, parseDetails, withPriceList, type ParsedDetails } from "./ownerDetails.ts";
 
 export type SignupAnswers = { businessName: string; whatTheyDo: string; city: string; whatsapp: string; sellOnline: boolean };
 export type SignupBody = {
@@ -13,7 +13,7 @@ export type SignupBody = {
   templateKey: string;
   tier: Tier;
   interval: Interval;
-  /** What the owner pasted from their own AI (optional). */
+  /** What the owner pasted from their own AI and typed in the price box (both optional). */
   details: ParsedDetails;
   /** Colours pulled from the uploaded logo (or tweaked by hand); null = template default. */
   color: ColorChoice | null;
@@ -54,7 +54,7 @@ export function parseSignupBody(body: unknown, isKey: (k: string) => boolean): {
       templateKey: b.templateKey,
       tier: b.tier,
       interval: b.interval,
-      details: parseDetails(b.details),
+      details: withPriceList(parseDetails(b.details), typeof b.priceList === "string" ? b.priceList : ""),
       color: parseColor(b.color),
     },
   };

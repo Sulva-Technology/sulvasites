@@ -18,6 +18,7 @@ import type { ParsedDetails } from "@/lib/signup/ownerDetails";
 import { validatePageData } from "@/lib/pageSchema";
 import { safeSlug } from "@/lib/reservedSlugs";
 import { shopOnByDefault } from "@/lib/shop/autoEnable";
+import { startingItems, type StartingItems } from "@/lib/signup/startingItems";
 
 export type TrialSiteInput = {
   userId: string;
@@ -53,6 +54,17 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
       (e) => { clearTimeout(t); reject(e); },
     );
   });
+}
+
+/** Puts what the owner sells in their Shop or price-list tab. Returns a sentence for the owner when that failed. */
+async function saveStartingItems(db: SupabaseClient, siteId: string, s: StartingItems): Promise<string | null> {
+  const rows = s.products.length ? { table: "products", data: s.products } : { table: "business_items", data: s.items };
+  if (!rows.data.length) return null;
+  // One insert, so it is all or nothing. The site is already saved: this never fails the signup.
+  const { error } = await db.from(rows.table).insert(rows.data.map((r) => ({ ...r, site_id: siteId })));
+  if (!error) return null;
+  console.error("[signup] starting items failed", rows.table, error.code);
+  return "We couldn't save your items and prices. Please add them from your dashboard.";
 }
 
 export async function createTrialSite(db: SupabaseClient, i: TrialSiteInput): Promise<TrialSiteResult> {
@@ -134,7 +146,14 @@ export async function createTrialSite(db: SupabaseClient, i: TrialSiteInput): Pr
     return { ok: false, status: 500, error: "Required content could not be built. Please try again." };
   }
   const extraPages = finished.extraPages.filter((page) => validatePageData(page.data).ok);
-  const warnings = extraPages.length === finished.extraPages.length ? [] : ["Some optional pages were skipped because their content could not be built."];
+  const starting = startingItems({
+    templateKey: i.templateKey, tier: i.tier, sellOnline: input.state.shopIntent === true, details,
+    pages: [...extraPages.map((page) => page.data), ...Object.values(finished.pages)],
+  });
+  const warnings = [
+    ...(extraPages.length === finished.extraPages.length ? [] : ["Some optional pages were skipped because their content could not be built."]),
+    ...starting.notes,
+  ];
   const now = Date.now();
   const { data, error } = await db.rpc("complete_signup_build", {
     p_user: i.userId,
@@ -146,7 +165,7 @@ export async function createTrialSite(db: SupabaseClient, i: TrialSiteInput): Pr
       pausedAt: start.trial || start.comped ? null : new Date(now).toISOString(),
       flagged: flags.length ? flags.join(",") : null,
       hourlyLimit: IP_HOURLY_LIMIT,
-      publish: i.publish !== false, enableShop: shopOnByDefault(i.templateKey), usedAi, warnings,
+      publish: i.publish !== false, enableShop: shopOnByDefault(i.templateKey) || starting.products.length > 0, usedAi, warnings,
     },
     p_build: { ...finished, extraPages, themeColors: finished.themeColors ? { [i.templateKey]: finished.themeColors } : undefined },
     p_signal: { email, phone: keys.phoneKey, device: keys.deviceHash, ip: keys.ipHash, business: keys.businessKey, flags },
@@ -158,6 +177,7 @@ export async function createTrialSite(db: SupabaseClient, i: TrialSiteInput): Pr
     return { ok: false, status: 500, error: "Could not save your site. Please try again." };
   }
   const completed = data as Omit<Extract<TrialSiteResult, { ok: true }>, "ok">;
+  const itemsWarning = completed.reused ? null : await saveStartingItems(db, completed.siteId, starting);
   if (completed.trial && !completed.reused) await sendLifecycleEmail(db, completed.siteId, "welcome");
-  return { ok: true, ...completed };
+  return { ok: true, ...completed, warnings: itemsWarning ? [...completed.warnings, itemsWarning] : completed.warnings };
 }
