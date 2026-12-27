@@ -69,6 +69,7 @@ fill content (by hand or with AI), and publish it to `<slug>.soothecontrols.site
    - `supabase/migrations/044_bookings.sql` before deploying online booking (`/book`).
    - `supabase/migrations/045_gallery_videos.sql` before deploying video uploads in galleries.
    - `supabase/migrations/046_insights_plan_gate.sql` so the database also refuses visitor insights on Starter. Verify with `supabase/tests/046_insights_plan_gate_check.sql`.
+   - `supabase/migrations/047_site_handovers.sql` before using **Send to client** on an admin site page (it emails a client a link to take ownership of a site; needs `RESEND_API_KEY` and `RESEND_FROM`). Verify with `supabase/tests/047_site_handovers_check.sql`.
    - `supabase/fixes/fix_storage_rls.sql` (bucket `site-assets`)
 4. Supabase → Authentication:
    - **SMTP settings:** use Resend (host `smtp.resend.com`, port 465, user `resend`, password = `RESEND_API_KEY`,

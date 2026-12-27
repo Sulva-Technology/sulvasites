@@ -13,6 +13,7 @@ import AiSeoAllPages from "@/components/admin/AiSeoAllPages";
 import AiSiteContentGenerator from "@/components/admin/AiSiteContentGenerator";
 import DomainsSection, { type DomainRow } from "@/components/admin/site/DomainsSection";
 import ExtraPagesSection from "@/components/admin/site/ExtraPagesSection";
+import HandoverCard from "@/components/admin/site/HandoverCard";
 import SearchEnginesSection from "@/components/admin/site/SearchEnginesSection";
 import ShopAdminLink from "@/components/admin/site/ShopAdminLink";
 import ProfileEditor from "@/components/site-editor/ProfileEditor";
@@ -364,6 +365,7 @@ export default function SiteOverviewPage({
   return (
     <div className="space-y-6">
       {publishCard}
+      <HandoverCard siteId={siteId} published={site.status === "published"} />
       <ChangeTemplateCard siteId={siteId} templateKey={site.template_key} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">

@@ -74,3 +74,6 @@
 \ir ../migrations/046_insights_plan_gate.sql
 \ir 011_insights_check.sql
 \ir 046_insights_plan_gate_check.sql
+\ir ../migrations/047_site_handovers.sql
+\ir ../migrations/047_site_handovers.sql
+\ir 047_site_handovers_check.sql
