@@ -141,15 +141,17 @@ export async function createTrialSite(db: SupabaseClient, i: TrialSiteInput): Pr
   // Numbers only (stages, providers, page keys, counts): no business details reach the logs.
   console.info("[signup-build]", traceLogLine(trace.summary()));
   const build = { templateKey: i.templateKey, profile: result.profile, pages: result.pages, extraPages: result.extraPages };
-  const finished = finishTrialBuild(build, details, i.color ?? null);
+  const starting = startingItems({
+    templateKey: i.templateKey, tier: i.tier, sellOnline: input.state.shopIntent === true, details,
+    pages: [...build.extraPages.map((page) => page.data), ...Object.values(build.pages)],
+  });
+  // One place to change a price: once the shop or price list holds them, the page text does not repeat them.
+  const pricesSaved = starting.products.length > 0 || starting.items.some((item) => item.kind !== "project");
+  const finished = finishTrialBuild(build, details, i.color ?? null, !pricesSaved);
   if (Object.values(finished.pages).some((page) => !validatePageData(page).ok)) {
     return { ok: false, status: 500, error: "Required content could not be built. Please try again." };
   }
   const extraPages = finished.extraPages.filter((page) => validatePageData(page.data).ok);
-  const starting = startingItems({
-    templateKey: i.templateKey, tier: i.tier, sellOnline: input.state.shopIntent === true, details,
-    pages: [...extraPages.map((page) => page.data), ...Object.values(finished.pages)],
-  });
   const warnings = [
     ...(extraPages.length === finished.extraPages.length ? [] : ["Some optional pages were skipped because their content could not be built."]),
     ...starting.notes,

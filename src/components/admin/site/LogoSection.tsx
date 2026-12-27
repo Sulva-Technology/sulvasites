@@ -84,7 +84,7 @@ export default function LogoSection({
     <section className="rounded-3xl bg-white p-4 sm:p-6 shadow-[0_1px_0_rgba(10,15,31,.04),0_12px_40px_-20px_rgba(10,63,196,.25)] ring-1 ring-koi-ink/5">
       <h2 className="text-lg font-semibold tracking-tight text-koi-ink">Logo</h2>
       <p className="mt-1 text-sm text-koi-ink/60">
-        Upload a logo (stored in Supabase Storage: bucket <span className="font-mono">site-assets</span>).
+        Choose a picture of your logo. It shows at the top of every page.
       </p>
 
       <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -139,16 +139,6 @@ export default function LogoSection({
               alt="Site logo"
               className="h-16 w-16 rounded bg-white object-contain ring-1 ring-koi-ink/10"
             />
-            <div className="text-xs text-koi-ink/60">
-              <div>
-                <span className="font-medium">Asset ID:</span>{" "}
-                <span className="font-mono">{logoAsset?.id ?? "—"}</span>
-              </div>
-              <div>
-                <span className="font-medium">Path:</span>{" "}
-                <span className="font-mono">{logoAsset?.path ?? "—"}</span>
-              </div>
-            </div>
           </div>
         ) : (
           <div className="text-sm text-koi-ink/60">No logo uploaded.</div>

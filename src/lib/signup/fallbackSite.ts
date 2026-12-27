@@ -5,7 +5,7 @@ import { emptyBrief, type Brief } from "../ai/brief.ts";
 import { normalizePhoneNg } from "../billing/identity.ts";
 import { isInterval, isOfferedTier, type Interval, type Tier } from "../marketing/pricing.ts";
 import { colorWordsToChoice, expandPalette, type ColorChoice } from "../ai/setupPalette.ts";
-import { applyDetailsToBrief, applyDetailsToPages, parseDetails, withPriceList, type ParsedDetails } from "./ownerDetails.ts";
+import { applyDetailsToBrief, applyDetailsToPages, hoursRows, parseDetails, withPriceList, type ParsedDetails } from "./ownerDetails.ts";
 
 export type SignupAnswers = { businessName: string; whatTheyDo: string; city: string; whatsapp: string; sellOnline: boolean };
 export type SignupBody = {
@@ -13,7 +13,7 @@ export type SignupBody = {
   templateKey: string;
   tier: Tier;
   interval: Interval;
-  /** What the owner pasted from their own AI and typed in the price box (both optional). */
+  /** Their answers, anything they pasted, and what they sell with its prices (all optional). */
   details: ParsedDetails;
   /** Colours pulled from the uploaded logo (or tweaked by hand); null = template default. */
   color: ColorChoice | null;
@@ -85,7 +85,7 @@ export type TrialBuild = {
  * Last touches on any trial build (AI or written from the answers): the owner's real reviews, team, FAQs and partners
  * go into the pages, their tagline and contacts into the profile, and logo colours become the theme.
  */
-export function finishTrialBuild(build: TrialBuild, details: ParsedDetails, color: ColorChoice | null): TrialBuild {
+export function finishTrialBuild(build: TrialBuild, details: ParsedDetails, color: ColorChoice | null, pricesInText = true): TrialBuild {
   let out = build;
   if (details.kind === "json") {
     const d = details.details;
@@ -93,6 +93,7 @@ export function finishTrialBuild(build: TrialBuild, details: ParsedDetails, colo
       { ...build.pages, ...Object.fromEntries(build.extraPages.map((e) => [e.key, e.data])) } as Record<string, PageData>,
       d,
       build.templateKey,
+      pricesInText,
     );
     const p = build.profile;
     const c = d.contact;
@@ -111,6 +112,8 @@ export function finishTrialBuild(build: TrialBuild, details: ParsedDetails, colo
           facebook: c.facebook || p.socials.facebook,
           twitter: c.x || p.socials.twitter,
           tiktok: c.tiktok || p.socials.tiktok,
+          // Designs, search data and the contact blocks read opening hours from here.
+          ...(d.openingHours ? { hours: hoursRows(d.openingHours) } : {}),
         },
       },
     };

@@ -62,7 +62,7 @@ test("a delivery fee and sentences stay as notes", () => {
 test("the price box joins what was pasted, and wins on price", () => {
   const pasted = parseDetails('{"tagline":"Hi","services":[{"name":"Braids","description":"Neat.","price":"₦9,000"},{"name":"Wigs","price":"₦30,000"}]}');
   const d = withPriceList(pasted, "braids 15k\nPedicure 5k").details;
-  assert.deepEqual(d.services.map((s) => [s.name, s.price, s.description]), [["Braids", "15k", "Neat."], ["Pedicure", "5k", ""], ["Wigs", "₦30,000", ""]]);
+  assert.deepEqual(d.services.map((s) => [s.name, s.price, s.description]), [["Braids", "₦15,000", "Neat."], ["Pedicure", "₦5,000", ""], ["Wigs", "₦30,000", ""]]);
   assert.equal(d.tagline, "Hi");
   assert.equal(withPriceList({ kind: "text", text: "Open on Sundays" }, "Braids 15k").details.notes, "Open on Sundays");
   assert.deepEqual(withPriceList({ kind: "empty" }, "  "), { kind: "empty" });
@@ -71,7 +71,7 @@ test("the price box joins what was pasted, and wins on price", () => {
 test("the signup form sends the price box through to the writer", () => {
   const body = { answers: { businessName: "Ada Hair", whatTheyDo: "Salon", city: "Lagos", whatsapp: "08031234567" }, templateKey: "t5", tier: "business", interval: "monthly", priceList: "Braids 15k" };
   const { value } = parseSignupBody(body, () => true);
-  assert.match(briefFromAnswers(value.answers, "a@b.co", value.details).facts, /Braids \(15k\)/);
+  assert.match(briefFromAnswers(value.answers, "a@b.co", value.details).facts, /Braids \(₦15,000\)/);
   assert.equal(parseSignupBody({ ...body, priceList: 7 }, () => true).value.details.kind, "empty");
 });
 

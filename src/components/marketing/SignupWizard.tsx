@@ -14,8 +14,8 @@ import {
   type Interval, type Tier,
 } from "@/lib/marketing/pricing";
 import type { SignupAnswers } from "@/lib/signup/fallbackSite";
+import { MAX_ANSWER_CHARS, composeDetails, interviewQuestions, type InterviewAnswers } from "@/lib/signup/interview";
 import { MAX_DETAILS_CHARS } from "@/lib/signup/ownerDetails";
-import { MAX_PRICE_LIST_CHARS } from "@/lib/signup/priceList";
 import { suggestTemplates } from "@/lib/signup/suggest";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { businessFitsTemplate } from "@/lib/templateFit";
@@ -28,10 +28,10 @@ type Saved = {
   templateKey: string;
   tier: Tier;
   interval: Interval;
-  /** What the owner pasted from their own AI. */
+  /** Answers to the content questions, by question id. */
+  interview: InterviewAnswers;
+  /** Business details the owner already had written down and pasted. */
   detailsText: string;
-  /** What they sell and for how much, as typed. */
-  priceList: string;
   /** Colours read from the logo (or tweaked). */
   color: ColorChoice | null;
 };
@@ -54,11 +54,17 @@ function signupBuildKey(): string | undefined {
 }
 /** Logos above this are kept in memory only (sessionStorage is ~5 MB). */
 const MAX_STORED_LOGO_BYTES = 1_500_000;
-const LABELS = ["Your business", "Pick a look", "Your content", "Pick a plan", "Your account", "Building"];
+const LABELS = ["Your business", "Pick a look", "Your details", "Pick a plan", "Your account", "Building"];
 const HEX = /^#[0-9a-f]{6}$/i;
 const BUILD_MESSAGES = ["Setting up your site…", "Writing your pages…", "Choosing photos…", "Publishing…"];
 const BLANK_ANSWERS: SignupAnswers = { businessName: "", whatTheyDo: "", city: "", whatsapp: "", sellOnline: false };
 const input = "w-full rounded-2xl bg-white px-4 py-3 ring-1 ring-koi-ink/10 focus:outline-none focus:ring-2 focus:ring-koi-deep";
+
+/** The content questions for this owner's trade and design. */
+function questionsFor(s: Saved) {
+  const { businessName, whatTheyDo, city } = s.answers;
+  return interviewQuestions({ businessName, whatTheyDo, city, templateKey: s.templateKey });
+}
 
 type Params = { get(name: string): string | null };
 
@@ -75,7 +81,7 @@ function fromParams(params: Params): Partial<Saved> {
 }
 
 function blankState(params: Params): Saved {
-  return { step: 1, answers: { ...BLANK_ANSWERS }, templateKey: "", tier: "business", interval: "monthly", detailsText: "", priceList: "", color: null, ...fromParams(params) };
+  return { step: 1, answers: { ...BLANK_ANSWERS }, templateKey: "", tier: "business", interval: "monthly", interview: {}, detailsText: "", color: null, ...fromParams(params) };
 }
 
 /** Read stored progress, validating the shape. A saved build step comes back as the plan step (never auto-rebuild). */
@@ -101,8 +107,10 @@ function load(): Saved | null {
       templateKey: typeof v.templateKey === "string" && TEMPLATE_META.some((t) => t.key === v.templateKey) ? v.templateKey : "",
       tier: isOfferedTier(v.tier) ? v.tier : "business",
       interval: isInterval(v.interval) ? v.interval : "monthly",
+      interview: v.interview && typeof v.interview === "object"
+        ? Object.fromEntries(Object.entries(v.interview).map(([id, answer]) => [id, str(answer).slice(0, MAX_ANSWER_CHARS)]))
+        : {},
       detailsText: str(v.detailsText).slice(0, MAX_DETAILS_CHARS),
-      priceList: str(v.priceList).slice(0, MAX_PRICE_LIST_CHARS),
       color: c && HEX.test(str(c.accent)) && HEX.test(str(c.accent2)) ? { accent: c.accent!, accent2: c.accent2!, source: c.source === "custom" ? "custom" : "logo" } : null,
     };
   } catch {
@@ -200,12 +208,13 @@ export default function SignupWizard() {
           <ContentStep
             answers={s.answers}
             templateKey={s.templateKey}
+            questions={questionsFor(s)}
+            interview={s.interview}
             detailsText={s.detailsText}
-            priceList={s.priceList}
             color={s.color}
             logo={logo}
+            onInterview={(id, answer) => setS((prev) => ({ ...prev, interview: { ...prev.interview, [id]: answer } }))}
             onDetails={(detailsText) => set({ detailsText })}
-            onPriceList={(priceList) => set({ priceList })}
             onColor={(color) => set({ color })}
             onLogo={setLogo}
             onBack={() => go(2)}
@@ -510,7 +519,10 @@ function BuildStep({ s, logo, onDone, onError }: { s: Saved; logo: LogoPick | nu
           method: "POST",
           headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}),
             ...(buildKey.current ? { "idempotency-key": buildKey.current } : {}) },
-          body: JSON.stringify({ answers: s.answers, templateKey: s.templateKey, tier: s.tier, interval: s.interval, details: s.detailsText, priceList: s.priceList, color: s.color }),
+          body: JSON.stringify({
+            answers: s.answers, templateKey: s.templateKey, tier: s.tier, interval: s.interval, color: s.color,
+            details: composeDetails(questionsFor(s), s.interview, s.detailsText), priceList: s.interview.offer ?? "",
+          }),
         });
         const body = (await res.json().catch(() => ({}))) as { siteId?: string; error?: string; warnings?: string[]; usedAi?: boolean; reused?: boolean };
         if (!mounted.current) return;

@@ -70,7 +70,7 @@ export type SiteProfile = {
   phone: string | null;
   email: string | null;
   whatsapp: string | null;
-  socials: { instagram: string | null; facebook: string | null; twitter: string | null; tiktok: string | null };
+  socials: { instagram: string | null; facebook: string | null; twitter: string | null; tiktok: string | null; hours?: string | null };
 };
 
 export type PageResult = {

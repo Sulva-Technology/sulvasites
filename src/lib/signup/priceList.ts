@@ -1,6 +1,6 @@
 // "Knotless braids - 15k" → an item and its price. Reads prices the way owners type them, both in the
 // signup price box and in the `price` field of a pasted AI answer. Pure: no imports from the app but types.
-import { MAX_PRICE_KOBO } from "../businessData/price.ts";
+import { MAX_PRICE_KOBO, formatKobo } from "../businessData/price.ts";
 
 export type Price = {
   kobo: number;
@@ -63,6 +63,13 @@ export function readPrice(text: string): Price | null {
   // More than one amount: a range, or a price per size. The first is only where it starts.
   if (all.slice(1).some((m) => toKobo(m) !== null)) return { kobo: Math.min(...all.map(toKobo).filter((k): k is number => k !== null)), from: true, note: text.replace(/\s+/g, " ").trim().slice(0, 80) };
   return { kobo, from: FROM_BEFORE.test(text.slice(0, first.start)) || FROM_AFTER.test(rest), note: tidyNote(rest.replace(FROM_AFTER, "")) };
+}
+
+/** A typed price as customers should read it: "15k" → "₦15,000". Ranges and anything unclear stay as typed. */
+export function displayPrice(raw: string): string {
+  const p = readPrice(raw);
+  if (!p || (p.from && /\d/.test(p.note))) return raw.trim();
+  return `${p.from ? "from " : ""}${formatKobo(p.kobo)}${p.note ? ` ${p.note}` : ""}`;
 }
 
 /** Splits one line into a name and the price text after it. Price "" when the line has no clear price. */

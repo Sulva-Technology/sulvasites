@@ -83,7 +83,7 @@ export const SECTION_SPECS: Record<ModelSectionType, Spec> = {
       `title <= ${B.sectionTitle} characters`,
       `body is HTML, <= ${B.richtextBody} characters, 2-3 <p> paragraphs of 1-3 short sentences; add one <ul> with 3-5 <li> only when listing steps or what to expect`,
       "allowed tags only: p, ul, li, strong, em, h3. No links, no images, no inline styles",
-      "state only facts from the brief; when the brief is thin write about how to start and what happens next, not history or numbers",
+      "state only facts from the brief; on the about page, a Story from the owner comes first and is never left out; when the brief is thin write about how to start and what happens next, not history or numbers",
     ],
     example: {
       type: "richtext",

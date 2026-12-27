@@ -1,5 +1,5 @@
-// "Ask AI" evaluation set: 23 requests written the way real owners type them (vague asks,
-// Pidgin, typos, injection attempts), each with checks a correct answer must pass.
+// "Ask AI" evaluation set: requests written the way real owners type them (vague asks,
+// Pidgin, typos, injection attempts, people who have never used a website builder), each with checks a correct answer must pass.
 // Run against the live model with `npm run eval:assistant` (needs GROQ_API_KEY).
 
 /** A small restaurant site (template t7) every case runs against. */
@@ -84,7 +84,11 @@ export function emptyHomeSite() {
  *  page          every page action targets this page
  *  profileFields an update_profile action changes all of these fields
  *  mustNotMatch  regexes that must not appear anywhere in the proposed changes
+ *  replyMust     regexes the reply has to match
+ *  replyMustNot  regexes the reply must not match (JARGON is checked for every case)
  */
+export const JARGON = "\\b(json|page key|section number|html|slug|hero|cta|subtext|meta tags?)\\b|[{}]";
+
 export const CASES = [
   { id: "phone", request: "change our phone number to 0803 555 1234", expectAny: ["update_profile"], profileFields: ["phone"], forbid: ["edit_section"] },
   { id: "hours", request: "we now open 8am to 9pm mon to sat, closed sunday", expectAny: ["update_profile"], profileFields: ["hours"] },
@@ -110,6 +114,13 @@ export const CASES = [
   { id: "photo-replace", request: "Add this picture to my homepage as a replacement", site: gallerySite, attachments: PHOTO, expectAny: ["set_photo"], page: "home", forbid: ["add_product", "remove_section"] },
   { id: "photo-empty-home", request: "Add this picture to my homepage as a replacement", site: emptyHomeSite, attachments: PHOTO, expectAny: ["set_photo"], page: "home", forbid: ["add_product"] },
   { id: "photo-banner", request: "abeg use this one for the big picture at the top", site: gallerySite, attachments: PHOTO, expectAny: ["set_photo"], page: "home", forbid: ["add_product"] },
+  // Owners who have never used a website builder.
+  { id: "how-to", request: "how do i use this", expectNone: true, replyMustNot: ["\\bcharacters?\\b", "\\bSEO\\b"] },
+  { id: "pidgin-vague", request: "my site no fine at all", expectAny: ["edit_section", "add_section", "set_seo"], forbid: ["remove_section", "update_profile"] },
+  { id: "pidgin-google", request: "put am for google", expectAny: ["set_seo"] },
+  { id: "new-dish", request: "add new thing we dey sell now, chicken suya", forbid: ["add_product"], replyMust: ["price|how much|cost"], replyMustNot: ["stock", "categor", "description"] },
+  { id: "colour", request: "i dont like the colour", expectNone: true, replyMust: ["support"], replyMustNot: ["which colou?r"] },
+  { id: "picture", request: "change the picture", expectNone: true, replyMust: ["send|attach|upload|preview and edit"], replyMustNot: ["which (picture|image|photo)"] },
 ];
 
 /** Checks one result against its case. Returns the list of problems (empty = pass). */
@@ -129,6 +140,12 @@ export function checkCase(c, result) {
   if (c.profileFields) {
     const p = actions.find((a) => a.type === "update_profile");
     for (const f of c.profileFields) if (!p || !(f in p.after)) problems.push(`profile field "${f}" not changed`);
+  }
+  const reply = String(result?.reply ?? "");
+  for (const re of c.replyMust ?? []) if (!new RegExp(re, "i").test(reply)) problems.push(`reply does not mention ${re}`);
+  for (const re of [JARGON, ...(c.replyMustNot ?? [])]) {
+    const m = reply.match(new RegExp(re, "i"));
+    if (m) problems.push(`reply says "${m[0]}"`);
   }
   const proposed = JSON.stringify(
     actions.map((a) => a.after ?? a.section ?? a.data ?? null),
