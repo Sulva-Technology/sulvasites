@@ -49,13 +49,17 @@ export function isNotifiable(c: { apiKey?: string | null; from?: string | null; 
 
 /** Sends via the Resend REST API. Returns true on success; never throws. */
 export async function sendResend(
-  c: { apiKey: string; from: string; to: string; replyTo?: string | null },
+  c: { apiKey: string; from: string; to: string; replyTo?: string | null; /** Resend sends one email per key in 24 hours. */ idempotencyKey?: string },
   mail: { subject: string; text: string; html: string },
 ): Promise<boolean> {
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
-      headers: { Authorization: `Bearer ${c.apiKey}`, "Content-Type": "application/json" },
+      headers: {
+        Authorization: `Bearer ${c.apiKey}`,
+        "Content-Type": "application/json",
+        ...(c.idempotencyKey ? { "Idempotency-Key": c.idempotencyKey } : {}),
+      },
       body: JSON.stringify({
         from: c.from,
         to: [c.to],

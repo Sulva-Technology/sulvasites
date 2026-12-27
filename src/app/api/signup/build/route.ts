@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { cookies } from "next/headers";
 import { NextResponse, after } from "next/server";
 
+import { reportIfFailed } from "@/lib/alerts/report.server";
 import { isTemplateKey } from "@/lib/ai/templateChoice";
 import { normalizeEmail } from "@/lib/billing/identity";
 import { isUnlimitedBuilder } from "@/lib/billing/signupGuard";
@@ -26,6 +27,10 @@ const AI_BUDGET_MS = 40_000;
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
 export async function POST(req: Request) {
+  return reportIfFailed("A new customer could not finish signup", req, await build(req));
+}
+
+async function build(req: Request): Promise<NextResponse> {
   const ip = signupNetworkIp(req, process.env.VERCEL === "1");
   const auth = await requireUser(req);
   if (!auth.ok) return auth.response;

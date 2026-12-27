@@ -4,7 +4,8 @@ import type { NextRequest } from "next/server";
 import { resolveSiteByHostname, resolveSiteBySlug } from "@/lib/siteResolver.server";
 import { isPageKey, type PageKey } from "@/lib/pageSchema";
 
-export const runtime = "edge";
+// Node, not edge: loading a site can send an error alert, which needs Node.
+export const runtime = "nodejs";
 
 function toPublicAssetUrl(path: string) {
   const base = process.env.NEXT_PUBLIC_SUPABASE_URL;

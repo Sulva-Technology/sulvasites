@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createHmac, randomUUID } from "node:crypto";
+import { reportProblem } from "@/lib/alerts/report.server";
 import { shopRateLimit } from "@/lib/shop/rateLimit";
 import { paystackRequest, PaystackError } from "@/lib/shop/paystack.server";
 import { requireServiceClient, SHOP_NOT_CONFIGURED } from "@/lib/shop/serviceClient.server";
@@ -186,6 +187,7 @@ export async function POST(req: Request, ctx: Ctx) {
         order: order.id,
         status: err instanceof PaystackError ? err.status : undefined,
       });
+      await reportProblem({ what: "A shopper could not pay by card", host: req.headers.get("host"), route: "checkout", error: err });
       return json({ error: PAYMENT_FAILED }, 502);
     }
     if (!authorizationUrl.startsWith("https://")) {
@@ -199,6 +201,7 @@ export async function POST(req: Request, ctx: Ctx) {
     return json({ authorizationUrl, reference: order.reference });
   } catch (err) {
     console.error("[shop] checkout failed", { site: siteId, error: err instanceof Error ? err.message : "error" });
+    await reportProblem({ what: "A shopper could not check out", host: req.headers.get("host"), route: "checkout", error: err });
     return json({ error: "Something went wrong. Please try again." }, 500);
   }
 }

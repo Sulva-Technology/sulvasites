@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { reportIfFailed } from "@/lib/alerts/report.server";
 import { requireServiceClient } from "@/lib/shop/serviceClient.server";
 import { drainWhatsAppEvents } from "@/lib/whatsapp/eventQueue.server";
 
@@ -6,7 +7,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-export async function GET(request: Request) {
+export async function GET(req: Request) {
+  return reportIfFailed("The daily WhatsApp job failed", req, await run(req));
+}
+
+async function run(request: Request): Promise<Response> {
   const secret = process.env.CRON_SECRET;
   if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

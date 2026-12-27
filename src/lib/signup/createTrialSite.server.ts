@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHmac } from "node:crypto";
 
+import { reportProblem } from "@/lib/alerts/report.server";
 import { BuildTrace, traceLogLine } from "@/lib/ai/buildTrace";
 import type { ColorChoice } from "@/lib/ai/setupPalette";
 import { buildSite, buildSiteOffline, type BuildResult } from "@/lib/ai/siteBuilder";
@@ -135,6 +136,7 @@ export async function createTrialSite(db: SupabaseClient, i: TrialSiteInput): Pr
     trace.path = "offline";
     trace.extra.offlineReason = err instanceof Error && "code" in err ? String((err as { code: unknown }).code) : err instanceof Error && err.message === "timeout" ? "timeout" : "error";
     console.warn("[signup] AI build failed, writing the site from the owner's answers", err instanceof Error ? err.message : "error");
+    await reportProblem({ what: "The AI site builder failed, so a new customer got the plain starter site", route: "signup", error: err });
     result = await buildSiteOffline(input);
   }
   if (result.quality) trace.gate = { ...result.quality };

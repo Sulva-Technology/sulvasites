@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
+import { reportIfFailed } from "@/lib/alerts/report.server";
 import { sendLifecycleEmail, sendSalesEmail } from "@/lib/billing/email.server";
 import { ensureSubscriptionDisabled } from "@/lib/billing/paystackBilling.server";
 import { retrySubscriptionCancellations } from "@/lib/billing/cancellation.server";
@@ -47,6 +48,10 @@ async function disableArchived(db: SupabaseClient, siteId: string, code: string,
 }
 
 export async function GET(req: Request) {
+  return reportIfFailed("The daily billing job failed", req, await run(req));
+}
+
+async function run(req: Request): Promise<Response> {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

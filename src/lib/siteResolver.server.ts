@@ -1,3 +1,4 @@
+import { reportProblem } from "@/lib/alerts/report.server";
 import type { PageData, PageKey } from "@/lib/pageSchema";
 import { defaultPageData, validatePageData } from "@/lib/pageSchema";
 import { normalizeHostname } from "@/lib/domains";
@@ -70,6 +71,15 @@ function toDefaultPages(keys: PageKey[]) {
   return pagesMap;
 }
 
+/** "No such row" is a normal 404. Any other error means a real site looks missing to its visitors, so someone is told. */
+async function missing(step: string, error: { code?: string; message?: string } | null): Promise<null> {
+  if (error && error.code !== "PGRST116") {
+    console.error("[site] could not be loaded", { step, code: error.code });
+    await reportProblem({ what: "Customer websites could not be loaded", route: step, error });
+  }
+  return null;
+}
+
 export async function resolveSiteBySlug(slug: string): Promise<SiteData | null> {
   const supabase = supabaseServer();
 
@@ -80,7 +90,7 @@ export async function resolveSiteBySlug(slug: string): Promise<SiteData | null> 
     .eq("status", "published")
     .single();
 
-  if (siteError || !site) return null;
+  if (siteError || !site) return missing("site", siteError);
 
   const { data: profile, error: profileError } = await supabase
     .from("business_profiles")
@@ -90,7 +100,7 @@ export async function resolveSiteBySlug(slug: string): Promise<SiteData | null> 
     .eq("site_id", site.id)
     .single();
 
-  if (profileError || !profile) return null;
+  if (profileError || !profile) return missing("profile", profileError);
 
   // Load logo path if logo_asset_id exists
   let logoPath: string | null = null;
@@ -124,7 +134,7 @@ export async function resolveSiteBySlug(slug: string): Promise<SiteData | null> 
       .eq("status", "published")
       .in("key", keys);
 
-    if (minimalError || !(minimalRows && minimalRows.length > 0)) return null;
+    if (minimalError || !(minimalRows && minimalRows.length > 0)) return missing("pages", minimalError);
     pagesMap = toDefaultPages(keys);
   } else {
     pagesMap = toPageDataMap((pagesRows ?? []) as Array<{ key: string; data: unknown }>);
@@ -168,7 +178,7 @@ export async function resolveSiteByHostname(hostname: string): Promise<SiteData 
     .eq("status", "active")
     .single();
 
-  if (domainError || !domain) return null;
+  if (domainError || !domain) return missing("domain", domainError);
 
   const { data: site, error: siteError } = await supabase
     .from("sites")
@@ -177,7 +187,7 @@ export async function resolveSiteByHostname(hostname: string): Promise<SiteData 
     .eq("status", "published")
     .single();
 
-  if (siteError || !site) return null;
+  if (siteError || !site) return missing("site", siteError);
 
   const { data: profile, error: profileError } = await supabase
     .from("business_profiles")
@@ -186,7 +196,7 @@ export async function resolveSiteByHostname(hostname: string): Promise<SiteData 
     .eq("site_id", (site as { id: string }).id)
     .single();
 
-  if (profileError || !profile) return null;
+  if (profileError || !profile) return missing("profile", profileError);
 
   let logoPath: string | null = null;
   if ((profile as { logo_asset_id: string | null }).logo_asset_id) {
@@ -216,7 +226,7 @@ export async function resolveSiteByHostname(hostname: string): Promise<SiteData 
       .eq("status", "published")
       .in("key", keys);
 
-    if (minimalError || !(minimalRows && minimalRows.length > 0)) return null;
+    if (minimalError || !(minimalRows && minimalRows.length > 0)) return missing("pages", minimalError);
     pagesMap = toDefaultPages(keys);
   } else {
     pagesMap = toPageDataMap((pagesRows ?? []) as Array<{ key: string; data: unknown }>);

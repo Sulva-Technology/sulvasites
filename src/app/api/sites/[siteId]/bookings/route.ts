@@ -9,6 +9,7 @@ import { announceBooking, findBooking, unitsInUse } from "@/lib/booking/server";
 import { resolveCallbackUrl } from "@/lib/shop/callbackUrl";
 import { keyRefFor } from "@/lib/shop/keyIdentity";
 import { loadActiveHostnames } from "@/lib/shop/loadShop.server";
+import { reportProblem } from "@/lib/alerts/report.server";
 import { platformFeeKobo } from "@/lib/shop/money";
 import { canonicalSiteId } from "@/lib/shop/paymentInput";
 import { paystackRequest } from "@/lib/shop/paystack.server";
@@ -206,12 +207,14 @@ export async function POST(req: Request, ctx: Ctx) {
       });
       if (typeof result?.authorization_url !== "string" || !result.authorization_url.startsWith("https://")) throw new Error("no url");
       return json({ ok: true, reference, status: "held", authorizationUrl: result.authorization_url });
-    } catch {
+    } catch (err) {
       await release();
+      await reportProblem({ what: "A customer could not pay a booking deposit", host: req.headers.get("host"), route: "bookings", error: err });
       return json({ error: "We couldn't start your payment. Please try again." }, 502);
     }
   } catch (err) {
     console.error("[booking] submit failed", { step: err instanceof Error ? err.message : "error" });
+    await reportProblem({ what: "A customer could not book", host: req.headers.get("host"), route: "bookings", error: err });
     return json({ error: UNAVAILABLE }, 500);
   }
 }

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { reportIfFailed } from "@/lib/alerts/report.server";
 import { googleConfigured } from "@/lib/search/google.server";
 import { indexNowKey } from "@/lib/search/indexNow.server";
 import { ROW_COLUMNS, processRow, syncRows, type IndexRow } from "@/lib/search/searchIndex.server";
@@ -16,6 +17,10 @@ const BUDGET_MS = 45_000;
 
 /** Daily: keep site_search_index in step with published sites, advance Google, push changes to IndexNow. */
 export async function GET(req: Request) {
+  return reportIfFailed("The daily Google and Bing job failed", req, await run(req));
+}
+
+async function run(req: Request): Promise<Response> {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

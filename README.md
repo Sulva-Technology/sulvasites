@@ -66,6 +66,8 @@ fill content (by hand or with AI), and publish it to `<slug>.soothecontrols.site
    - `supabase/migrations/041_billing_overdue_monitor.sql` before deploying billing sweep backlog metrics.
    - `supabase/migrations/042_blog_archive_paging.sql` before deploying server-paginated blog archives. Verify with `supabase/tests/042_blog_archive_check.sql`.
    - `supabase/migrations/043_archive_cancellation_retry.sql` before deploying rotating Paystack cancellation retries for archived sites.
+   - `supabase/migrations/044_bookings.sql` before deploying online booking (`/book`).
+   - `supabase/migrations/045_gallery_videos.sql` before deploying video uploads in galleries.
    - `supabase/fixes/fix_storage_rls.sql` (bucket `site-assets`)
 4. Supabase → Authentication:
    - **SMTP settings:** use Resend (host `smtp.resend.com`, port 465, user `resend`, password = `RESEND_API_KEY`,
@@ -188,7 +190,7 @@ Spec: `docs/superpowers/specs/2026-10-08-public-site-pricing-design.md`.
 1. Before running the migration, check no existing site uses a reserved slug: `select slug from sites where slug in ('about','admin','api','blog','change-password','contact','d','dashboard','dev','forgot-password','help','login','no-access','pricing','privacy','signup','start','templates','terms','www');` — if it returns any, agree a new address with that site's owner first — renaming changes the live URL, and the new constraint blocks edits to sites that keep a reserved slug.
 2. Run `supabase/migrations/019_billing.sql` in the Supabase SQL editor.
 3. Supabase → Authentication → Email Templates → Confirm signup: add `Your code: {{ .Token }}`.
-4. Env vars: `CRON_SECRET`, `SIGNUP_SECRET` (any long random strings), `SALES_NOTIFY_EMAIL`, optional `NEXT_PUBLIC_SALES_WHATSAPP` (digits, e.g. 2348012345678). Existing: `PAYSTACK_SECRET_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (the plan script needs the last two).
+4. Env vars: `CRON_SECRET`, `SIGNUP_SECRET` (any long random strings), `SALES_NOTIFY_EMAIL`, optional `NEXT_PUBLIC_SALES_WHATSAPP` (digits, e.g. 2348012345678). Existing: `PAYSTACK_SECRET_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (the plan script needs the last two). Problems on the live site (crashed pages, failed payments, bookings, signups and daily jobs) are emailed to `ERROR_ALERT_EMAIL`, or to `SALES_NOTIFY_EMAIL` when it is not set, at most once an hour for each problem.
 5. Create Paystack plans: `node --env-file=.env.local --experimental-strip-types --no-warnings scripts/paystack-plans.mjs`.
    The script needs Node 22.6+ (for `--experimental-strip-types`). It writes plan codes into whichever Supabase project the env points at. Plan codes differ between test and live mode: run it again with the live key when going live, and only against the production Supabase project (test plan codes there get replaced).
 6. Paystack dashboard → Settings → API Keys & Webhooks: webhook URL `https://<platform domain>/api/paystack/webhook` (shared by shop and billing).
