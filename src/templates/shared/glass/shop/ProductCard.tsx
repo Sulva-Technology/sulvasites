@@ -104,11 +104,13 @@ export default function ProductCard({ product, eager = false, wide = false }: { 
 }
 
 export function ProductGrid({ products, eager = 0, wideFirst = false }: { products: ShopProduct[]; eager?: number; wideFirst?: boolean }) {
+  // A wide first card needs others beside it. With one or two products it would stretch across the row and crop its photo to a strip.
+  const lead = wideFirst && products.length > 2;
   return (
     <ul className="gx-grid" data-count={Math.min(products.length, 4)}>
       {products.map((p, i) => (
-        <li key={p.id} data-wide={wideFirst && i === 0 ? true : undefined}>
-          <ProductCard product={p} eager={i < eager} wide={wideFirst && i === 0} />
+        <li key={p.id} data-wide={lead && i === 0 ? true : undefined}>
+          <ProductCard product={p} eager={i < eager} wide={lead && i === 0} />
         </li>
       ))}
     </ul>
