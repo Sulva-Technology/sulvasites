@@ -96,8 +96,9 @@ for (const key of ["t19", "t20", "t21", "t22", "t23", "t24"]) {
       expect(bar.links.length, `Shop stays at ${width}px`).toBeGreaterThan(0);
       expect(bar.more, `${width}px`).toBe(bar.links.length < all.length);
       expect(bar.burger, `${width}px`).toBe(false);
-      // More needs room of its own when it first appears, so that one step may take two links.
-      expect(last - bar.links.length, `links lost at once at ${width}px`).toBeLessThanOrEqual(last === all.length ? 2 : 1);
+      // More needs room of its own when it first appears, so that one step may take two links. So may a step in
+      // Carat, where the brand stands in the middle and both sides can fill up at the same width.
+      expect(last - bar.links.length, `links lost at once at ${width}px`).toBeLessThanOrEqual(last === all.length || key === "t23" ? 2 : 1);
       last = bar.links.length;
     }
     await page.setViewportSize({ width: 720, height: 900 });

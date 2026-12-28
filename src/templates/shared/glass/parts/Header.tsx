@@ -153,7 +153,7 @@ function SearchBox({ id, onDone, autoFocus = false }: { id: string; onDone: () =
 function useFit(count: number, split: boolean) {
   const barRef = useRef<HTMLDivElement>(null);
   const rulerRef = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState<number | null>(null);
+  const [fit, setFit] = useState<{ count: number; left: number } | null>(null);
   useLayoutEffect(() => {
     const bar = barRef.current;
     const ruler = rulerRef.current;
@@ -171,7 +171,8 @@ function useFit(count: number, split: boolean) {
       }
       const widths = [...ruler.children].map((el) => el.getBoundingClientRect().width);
       const more = widths.pop() ?? 0;
-      setFit(fitNav(widths, more, parseFloat(getComputedStyle(ruler).columnGap) || 0, (split ? room / 2 : room) - 1, split));
+      const next = fitNav(widths, more, parseFloat(getComputedStyle(ruler).columnGap) || 0, (split ? room / 2 : room) - 1, split);
+      setFit((was) => (was?.count === next.count && was.left === next.left ? was : next));
     };
     const watch = new ResizeObserver(measure);
     watch.observe(bar);
@@ -207,7 +208,7 @@ export default function Header({ logoUrl, currentPage, currentExtraKey }: { logo
   const items = [...(nav.all ? [nav.all] : []), ...(editing ? [nav.home] : []), ...nav.pages];
   const { barRef, rulerRef, fit } = useFit(items.length, split);
   const inShop = nav.all && !editing ? [...nav.cats, ...(nav.deals ? [nav.deals] : [])] : [];
-  const inBar = editing || fit === null ? items : items.slice(0, fit);
+  const inBar = editing || fit === null ? items : items.slice(0, fit.count);
   const more = items.slice(inBar.length).flatMap((it) => (it === nav.all ? [it, ...inShop] : [it]));
 
   // The search, shop and "More" sheets close on Escape (focus goes back to their button) and on a click elsewhere.
@@ -284,7 +285,7 @@ export default function Header({ logoUrl, currentPage, currentExtraKey }: { logo
       ) : null}
     </span>
   ) : null;
-  const half = Math.ceil(inBar.length / 2);
+  const half = editing || fit === null ? Math.ceil(inBar.length / 2) : fit.left;
   // Before the browser has measured, whatever does not fit is clipped rather than wrapped onto a second line.
   const clip = !editing && fit === null ? true : undefined;
 

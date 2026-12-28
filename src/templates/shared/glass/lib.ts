@@ -47,16 +47,19 @@ export function searchPrompt(shop: { categories: Array<{ id: string; name: strin
 
 /**
  * How many bar links fit, counted from the first; the rest go under "More", which needs room of its own.
- * `room` is the width a row of links may take. A split bar has two such rows, one each side of the brand.
+ * `room` is the width a row of links may take. A split bar has two such rows, one each side of the brand:
+ * `left` is how many stand before it, as near half as the widths allow.
  */
-export function fitNav(widths: number[], moreWidth: number, gap: number, room: number, split = false): number {
+export function fitNav(widths: number[], moreWidth: number, gap: number, room: number, split = false): { count: number; left: number } {
   const row = (list: number[]) => list.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, list.length - 1);
-  for (let n = widths.length; n > 0; n--) {
-    const half = split ? Math.ceil(n / 2) : 0;
-    const end = [...widths.slice(half, n), ...(n < widths.length ? [moreWidth] : [])];
-    if (row(widths.slice(0, half)) <= room && row(end) <= room) return n;
+  for (let count = widths.length; count > 0; count--) {
+    const more = count < widths.length ? [moreWidth] : [];
+    const half = Math.ceil(count / 2);
+    const lefts = split ? Array.from({ length: count + 1 }, (_, i) => i).sort((a, b) => Math.abs(a - half) - Math.abs(b - half)) : [0];
+    const left = lefts.find((n) => row(widths.slice(0, n)) <= room && row([...widths.slice(n, count), ...more]) <= room);
+    if (left !== undefined) return { count, left };
   }
-  return 0;
+  return { count: 0, left: 0 };
 }
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();

@@ -99,11 +99,13 @@ test("the search box names what the shop stocks, in the owner's order, and never
 
 test("bar links leave for More one at a time as the room shrinks", () => {
   const widths = [60, 80, 80, 80, 80];
-  const at = (room, split) => fitNav(widths, 50, 20, room, split);
+  const at = (room, split) => fitNav(widths, 50, 20, room, split).count;
   assert.equal(at(460), 5); // 380 of links + 4 gaps: everything fits, so no More
   const steps = Array.from({ length: 461 }, (_, i) => at(460 - i));
   for (let i = 1; i < steps.length; i++) assert.ok(steps[i] <= steps[i - 1] && steps[i - 1] - steps[i] <= 1, `room ${460 - i}`);
   assert.equal(steps.at(-1), 0);
   assert.equal(at(260, true), 5); // three left of the brand (260), two right
   assert.equal(at(259, true), 4);
+  // A side that is full hands a link across the brand instead of dropping two at once.
+  assert.deepEqual(fitNav([60, 80, 90, 40, 40, 60], 30, 20, 260, true), { count: 5, left: 2 });
 });
