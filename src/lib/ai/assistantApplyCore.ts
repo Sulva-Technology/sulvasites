@@ -4,10 +4,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { validatePageData, type PageData, type Section } from "@/lib/pageSchema";
-import { attachmentUrlPrefix } from "@/lib/ai/agent/attachments";
+import { attachmentFolder, attachmentUrlPrefix } from "@/lib/ai/agent/attachments";
 import { placePhoto } from "@/lib/ai/agent/photoPlacement";
 import { sameData as same } from "@/lib/sharedContent";
-import { carryToOtherPages, editorData, loadSitePages, type PageTable, type SitePage } from "@/lib/sitePages";
+import { carryToOtherPages, editorData, liveData, loadSitePages, type PageTable, type SitePage } from "@/lib/sitePages";
 import { slugify } from "@/lib/slugify";
 import { ensureShopEnabled } from "@/lib/shop/autoEnable";
 import { uniquePageKey } from "@/templates/pagePresets";
@@ -18,8 +18,14 @@ import {
   profileUpdatePayload,
   type AssistantAction,
   type ProfileFields,
+  type PostContent,
   uniquePostSlug,
 } from "./siteAssistant";
+import type { BusinessItemInput } from "@/lib/businessData/types";
+import type { ItemFields } from "./listItems";
+import { settingsFromRow, settingsToRow, type ShopSettings } from "./shopSettings";
+import { cleanPalette, samePalette } from "./siteColors";
+import type { ThemeSemanticColors } from "@/lib/templateTheme";
 import { priceGroups, type PriceGroup } from "./priceAdjust";
 import {
   STANDARD_VARIANT,
@@ -40,7 +46,20 @@ export type UndoRecord =
   | { kind: "product_update"; id: string; prev: Record<string, unknown>; next: Record<string, unknown>; categoryId: string | null }
   | { kind: "stock"; changes: Array<{ variantId: string; created: boolean; before: number | null; after: number | null }> }
   | { kind: "prices"; groups: PriceGroup[] }
-  | { kind: "blog_post"; id: string; title: string; body: string; published: boolean };
+  | { kind: "blog_post"; id: string; title: string; body: string; published: boolean }
+  | { kind: "product_photos"; id: string; urls: string[] }
+  | { kind: "new_items"; ids: string[] }
+  | { kind: "item_update"; id: string; before: ItemFields; after: ItemFields }
+  | { kind: "removed_items"; rows: Record<string, unknown>[] }
+  | { kind: "shop_settings"; before: Partial<ShopSettings>; after: Partial<ShopSettings> }
+  | { kind: "colors"; templateKey: string; before: ThemeSemanticColors | null; after: ThemeSemanticColors | null }
+  | { kind: "logo"; before: string | null; after: string | null }
+  | { kind: "page_status"; table: PageTable; id: string; publish: boolean; prevStatus: string; prevLive: PageData; prevDraft: PageData | null; written: PageData; shown: { before: PageData; after: PageData }; publishedAt: string | null }
+  | { kind: "post_update"; id: string; before: Partial<PostContent>; after: Partial<PostContent> }
+  | { kind: "post_status"; id: string; publish: boolean; publishedAt: string | null };
+
+/** Saves a palette for one design, if the saved one is still `before`. Returns why not, or null. */
+export type SaveColors = (siteId: string, templateKey: string, before: ThemeSemanticColors | null, after: ThemeSemanticColors | null) => Promise<string | null>;
 
 /** Choices made in the panel that are not part of the proposal itself. */
 export type ApplyOptions = {
@@ -50,6 +69,10 @@ export type ApplyOptions = {
   photoSlot?: number | null;
   /** Rounding for adjust_prices, in naira. Defaults to the suggested one. */
   roundTo?: number | null;
+  /** add_items: bring along what the page shows now. Defaults to yes. */
+  keepCurrent?: boolean;
+  /** How colours are saved. The browser goes through a server route, because owners cannot write them directly. */
+  saveColors?: SaveColors;
 };
 
 export type ApplyResult = { ok: true; key: string; undo: UndoRecord } | { ok: false; error: string };
@@ -58,7 +81,7 @@ export type UndoResult = { ok: true } | { ok: false; error: string };
 const STALE =
   "This part of the page changed after I suggested the edit, so I didn't overwrite it. Ask me again to get a fresh suggestion.";
 const PRICES_STALE = "Some of these prices changed after I suggested this, so I left them all as they are. Ask me again to get a fresh suggestion.";
-const PRICES_UNDO_STALE = "Some of these prices were changed again after this, so I left them all alone. Change them on your products page instead.";
+const PRICES_UNDO_STALE = "Some of these prices were changed again after this, so I left them all alone. Change them on your dashboard instead.";
 const UNDO_STALE = "This was edited again after it was applied, so I left it alone. Change it in the editor instead.";
 
 /** Where `before` is now: its original slot, else its only exact match (earlier edits may have shifted it). */
@@ -235,7 +258,7 @@ async function applySetStock(db: Db, siteId: string, action: Extract<AssistantAc
   return { ok: true, key: action.productId, undo: { kind: "stock", changes: done } };
 }
 
-const PRICES_HALF_DONE = "Some prices changed and some did not. Check them on your products page before you try again.";
+const PRICES_HALF_DONE = "Some prices changed and some did not. Check them on your dashboard before you try again.";
 
 /** The stored price (and "was" price) of every row in `groups` that still exists. */
 async function readPrices(db: Db, siteId: string, groups: PriceGroup[]): Promise<{ error: string } | { rows: Map<string, { price: number | null; was: number | null }> }> {
@@ -267,7 +290,9 @@ async function movePrices(db: Db, siteId: string, groups: PriceGroup[], back: bo
   const write = async (g: PriceGroup, toBefore: boolean) => {
     const patch: Record<string, unknown> = { price_kobo: toBefore ? g.before : g.after };
     if (g.clearedWas !== null) patch.compare_at_kobo = toBefore ? g.clearedWas : null;
-    return db.from(g.table).update(patch).eq("site_id", siteId).eq("price_kobo", toBefore ? g.after : g.before).in("id", g.ids).select("id");
+    const from = toBefore ? g.after : g.before;
+    const change = db.from(g.table).update(patch).eq("site_id", siteId);
+    return (from === null ? change.is("price_kobo", null) : change.eq("price_kobo", from)).in("id", g.ids).select("id");
   };
   const failed = await inBatches(groups, async (g) => {
     const { data, error } = await write(g, back);
@@ -324,6 +349,238 @@ async function applyBlogPost(db: Db, siteId: string, action: Extract<AssistantAc
   return { ok: true, key: id, undo: { kind: "blog_post", id, title: post.title, body: post.body, published: post.publish } };
 }
 
+const LIST_STALE = "Your list changed after I suggested this, so I left it as it is. Ask me again for a fresh suggestion.";
+
+async function applyAddItems(db: Db, siteId: string, action: Extract<AssistantAction, { type: "add_items" }>, opts: ApplyOptions): Promise<ApplyResult> {
+  const { data, error } = await db.from("business_items").select("name, position, active, data").eq("site_id", siteId).eq("kind", action.kind);
+  if (error) return { ok: false, error: error.message };
+  const rows = (data ?? []) as Array<{ name: string; position: number; active: boolean; data: Record<string, unknown> }>;
+  const slot = (i: { name: string; data: Record<string, unknown> }) =>
+    [i.name.trim().toLowerCase(), ...(action.kind === "timetable_slot" ? [i.data.day, i.data.start] : [])].join("|");
+  const have = new Set(rows.map(slot));
+  if (action.items.some((i) => have.has(slot(i)))) return { ok: false, error: LIST_STALE };
+  // The page's own items only need bringing along while the list shows nothing.
+  const names = new Set([...rows, ...action.items].map((i) => i.name.trim().toLowerCase()));
+  const keep = opts.keepCurrent === false || rows.some((r) => r.active) ? [] : action.keep.filter((i) => !names.has(i.name.trim().toLowerCase()));
+  const first = rows.reduce((n, r) => Math.max(n, Number(r.position) || 0), -1) + 1;
+  const all: BusinessItemInput[] = [...keep, ...action.items];
+  const made = await db.from("business_items").insert(all.map((i, n) => ({ site_id: siteId, kind: action.kind, position: first + n, ...i }))).select("id");
+  if (made.error) return { ok: false, error: made.error.message };
+  return { ok: true, key: action.kind, undo: { kind: "new_items", ids: ((made.data ?? []) as Array<{ id: string }>).map((r) => r.id) } };
+}
+
+type ItemRow = { name: string; price_kobo: number | string | null; active: boolean; data: Record<string, unknown> | null };
+const kobo = (v: number | string | null) => (v == null ? null : Number(v));
+
+/** True when the stored item still holds every one of these values. */
+function itemIs(row: ItemRow, f: ItemFields): boolean {
+  if (f.name !== undefined && row.name !== f.name) return false;
+  if (f.priceKobo !== undefined && kobo(row.price_kobo) !== f.priceKobo) return false;
+  if (f.active !== undefined && row.active !== f.active) return false;
+  return Object.entries(f.data ?? {}).every(([k, v]) => same(row.data?.[k] ?? null, v));
+}
+
+/** Moves one item from `from` to `to`, only if it still holds `from`. */
+async function writeItem(db: Db, siteId: string, id: string, from: ItemFields, to: ItemFields, stale: string): Promise<string | null> {
+  const { data, error } = await db.from("business_items").select("name, price_kobo, active, data").eq("id", id).eq("site_id", siteId).maybeSingle();
+  if (error) return error.message;
+  if (!data) return "That one is no longer in your list.";
+  const row = data as unknown as ItemRow;
+  if (!itemIs(row, from)) return stale;
+  const patch: Record<string, unknown> = {};
+  if (to.name !== undefined) patch.name = to.name;
+  if (to.priceKobo !== undefined) patch.price_kobo = to.priceKobo;
+  if (to.active !== undefined) patch.active = to.active;
+  if (to.data) {
+    // A field with nothing in it is left out of the row, as the list manager does.
+    patch.data = Object.fromEntries(Object.entries({ ...row.data, ...to.data }).filter(([, v]) => v !== null));
+  }
+  const saved = await db.from("business_items").update(patch).eq("id", id).eq("site_id", siteId).select("id");
+  return saved.error?.message ?? (saved.data?.length ? null : stale);
+}
+
+async function applyUpdateItem(db: Db, siteId: string, action: Extract<AssistantAction, { type: "update_item" }>): Promise<ApplyResult> {
+  const failed = await writeItem(db, siteId, action.itemId, action.before, action.after, LIST_STALE);
+  return failed ? { ok: false, error: failed } : { ok: true, key: action.itemId, undo: { kind: "item_update", id: action.itemId, before: action.before, after: action.after } };
+}
+
+async function applyRemoveItems(db: Db, siteId: string, action: Extract<AssistantAction, { type: "remove_items" }>): Promise<ApplyResult> {
+  const ids = action.items.map((i) => i.id);
+  const { data, error } = await db.from("business_items").select("id, site_id, kind, position, name, price_kobo, data, active").eq("site_id", siteId).in("id", ids);
+  if (error) return { ok: false, error: error.message };
+  const rows = (data ?? []) as unknown as Array<ItemRow & { id: string }>;
+  const unchanged = action.items.every((i) => rows.some((r) => r.id === i.id && itemIs(r, { name: i.name, priceKobo: i.priceKobo })));
+  if (!unchanged) return { ok: false, error: LIST_STALE };
+  const gone = await db.from("business_items").delete().eq("site_id", siteId).in("id", ids);
+  if (gone.error) return { ok: false, error: gone.error.message };
+  return { ok: true, key: ids[0]!, undo: { kind: "removed_items", rows } };
+}
+
+async function applyProductPhotos(db: Db, siteId: string, action: Extract<AssistantAction, { type: "add_product_photos" }>): Promise<ApplyResult> {
+  const { data, error } = await db.from("products").select("images").eq("id", action.productId).eq("site_id", siteId).maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: "That product no longer exists." };
+  const now = Array.isArray(data.images) ? (data.images as Array<{ url: string }>) : [];
+  const prefix = attachmentUrlPrefix(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", siteId);
+  if (action.photos.some((p) => !p.url.startsWith(prefix))) return { ok: false, error: "That photo is no longer available. Attach it again." };
+  const added = action.photos.filter((p) => !now.some((x) => x.url === p.url));
+  if (!added.length) return { ok: false, error: "That product already has this photo." };
+  if (now.length + added.length > 10) return { ok: false, error: "A product can have 10 photos. Remove some on your products page first." };
+  const saved = await db.from("products").update({ images: action.first ? [...added, ...now] : [...now, ...added] }).eq("id", action.productId).eq("site_id", siteId).select("id");
+  if (saved.error || !saved.data?.length) return { ok: false, error: saved.error?.message ?? "The photos could not be added." };
+  return { ok: true, key: action.productId, undo: { kind: "product_photos", id: action.productId, urls: added.map((p) => p.url) } };
+}
+
+const SETTINGS_COLUMNS = "enabled, delivery_fee_kobo, delivery_zones, pickup_enabled, pickup_note";
+
+async function writeSettings(db: Db, siteId: string, from: Partial<ShopSettings>, to: Partial<ShopSettings>, stale: string): Promise<string | null> {
+  const { data, error } = await db.from("shop_settings").select(SETTINGS_COLUMNS).eq("site_id", siteId).maybeSingle();
+  if (error) return error.message;
+  const now = settingsFromRow(data as Record<string, unknown> | null);
+  if (!now || !(Object.keys(from) as Array<keyof ShopSettings>).every((k) => same(now[k], from[k]))) return stale;
+  const row = settingsToRow(to);
+  const saved = data
+    ? await db.from("shop_settings").update(row).eq("site_id", siteId)
+    : await db.from("shop_settings").insert({ site_id: siteId, enabled: false, ...row });
+  return saved.error?.message ?? null;
+}
+
+async function applyShopSettings(db: Db, siteId: string, action: Extract<AssistantAction, { type: "update_shop_settings" }>): Promise<ApplyResult> {
+  const failed = await writeSettings(db, siteId, action.before, action.after, "Your delivery settings changed after I suggested this. Ask me again for a fresh suggestion.");
+  return failed ? { ok: false, error: failed } : { ok: true, key: "shop_settings", undo: { kind: "shop_settings", before: action.before, after: action.after } };
+}
+
+const COLORS_STALE = "Your colours were changed since, so I left them alone. Ask me again for a fresh suggestion.";
+
+/** Colours with a client allowed to write them (the server's). Everything saved is checked here first. */
+export async function writeColors(db: Db, siteId: string, templateKey: string, before: ThemeSemanticColors | null, after: ThemeSemanticColors | null): Promise<string | null> {
+  const next = after === null ? null : cleanPalette(templateKey, after);
+  if (after !== null && !next) return "Those colours could not be used. Ask me again.";
+  const [site, profile] = await Promise.all([
+    db.from("sites").select("template_key").eq("id", siteId).maybeSingle(),
+    db.from("business_profiles").select("theme_colors").eq("site_id", siteId).maybeSingle(),
+  ]);
+  if (site.error || profile.error) return (site.error ?? profile.error)!.message;
+  if (!profile.data) return "Your business details could not be found.";
+  if (site.data?.template_key !== templateKey) return "Your website's design changed since, so these colours no longer fit. Ask me again.";
+  const saved = profile.data.theme_colors && typeof profile.data.theme_colors === "object" && !Array.isArray(profile.data.theme_colors) ? (profile.data.theme_colors as Record<string, unknown>) : {};
+  if (!samePalette(cleanPalette(templateKey, saved[templateKey]), before)) return COLORS_STALE;
+  const { [templateKey]: _old, ...others } = saved;
+  void _old;
+  const theme = next ? { ...others, [templateKey]: next } : others;
+  const { error } = await db.from("business_profiles").update({ theme_colors: Object.keys(theme).length ? theme : null }).eq("site_id", siteId);
+  return error?.message ?? null;
+}
+
+async function applyColors(db: Db, siteId: string, action: Extract<AssistantAction, { type: "set_colors" }>, opts: ApplyOptions): Promise<ApplyResult> {
+  const save: SaveColors = opts.saveColors ?? ((...a) => writeColors(db, ...a));
+  const failed = await save(siteId, action.templateKey, action.before, action.after);
+  return failed ? { ok: false, error: failed } : { ok: true, key: "colors", undo: { kind: "colors", templateKey: action.templateKey, before: action.before, after: action.after } };
+}
+
+async function writeLogo(db: Db, siteId: string, from: string | null, to: string | null, stale: string): Promise<string | null> {
+  const change = db.from("business_profiles").update({ logo_asset_id: to }).eq("site_id", siteId);
+  const { data, error } = await (from === null ? change.is("logo_asset_id", null) : change.eq("logo_asset_id", from)).select("site_id");
+  return error?.message ?? (data?.length ? null : stale);
+}
+
+async function applyLogo(db: Db, siteId: string, action: Extract<AssistantAction, { type: "set_logo" }>): Promise<ApplyResult> {
+  let assetId: string | null = null;
+  if (action.photo) {
+    const prefix = attachmentUrlPrefix(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", siteId);
+    if (!action.photo.url.startsWith(prefix)) return { ok: false, error: "That picture is no longer available. Attach it again." };
+    const path = `${attachmentFolder(siteId)}${action.photo.url.slice(prefix.length)}`;
+    const known = await db.from("assets").select("id").eq("site_id", siteId).eq("path", path).limit(1).maybeSingle();
+    if (known.error) return { ok: false, error: known.error.message };
+    assetId = (known.data as { id: string } | null)?.id ?? null;
+    if (!assetId) {
+      const mime = /\.png$/i.test(path) ? "image/png" : /\.webp$/i.test(path) ? "image/webp" : "image/jpeg";
+      const made = await db.from("assets").insert({ site_id: siteId, path, mime_type: mime, meta: { kind: "assistant" } }).select("id").single();
+      if (made.error) return { ok: false, error: made.error.message };
+      assetId = made.data.id as string;
+    }
+  }
+  const failed = await writeLogo(db, siteId, action.beforeAssetId, assetId, "Your logo changed after I suggested this. Ask me again for a fresh suggestion.");
+  return failed ? { ok: false, error: failed } : { ok: true, key: "logo", undo: { kind: "logo", before: action.beforeAssetId, after: assetId } };
+}
+
+const EMPTY_PAGE: PageData = { seo: { title: "", description: "" }, sections: [] };
+
+/** Publishes a page with its saved edits, or takes it down. Shared content follows to the other pages, as in the editor. */
+async function applyPageStatus(db: Db, siteId: string, action: Extract<AssistantAction, { type: "set_page_status" }>): Promise<ApplyResult> {
+  const table = tableFor(action.pageKind);
+  const { page, error, all } = await readPage(db, siteId, table, { key: action.page });
+  if (error) return { ok: false, error };
+  if (!page) return { ok: false, error: "That page no longer exists." };
+  if (action.publish && page.status === "published" && !page.draft) return { ok: false, error: "That page is already live." };
+  if (!action.publish && page.status !== "published") return { ok: false, error: "That page is not live any more, so there is nothing to take down." };
+  const stamp = await db.from(table).select("published_at").eq("id", page.id).eq("site_id", siteId).maybeSingle();
+  if (stamp.error) return { ok: false, error: stamp.error.message };
+  const valid = validatePageData(page.data);
+  if (action.publish && !valid.ok) return { ok: false, error: valid.error ?? "Invalid page." };
+  const patch = action.publish ? { status: "published", data: page.data, published_at: new Date().toISOString() } : { status: "draft", published_at: null };
+  const { data, error: writeError } = await db.from(table).update(patch).eq("id", page.id).eq("site_id", siteId).eq("updated_at", page.revision).select("id");
+  if (writeError) return { ok: false, error: writeError.message };
+  if (!data?.length) return { ok: false, error: STALE };
+  const shown = { before: page.status === "published" ? liveData(page, all) : page.shown, after: page.shown };
+  if (action.publish) {
+    const carried = await carryToOtherPages(db, siteId, page.id, { draft: { before: page.shown, after: page.shown }, live: shown });
+    if (carried.failed.length) console.error("Shared content was not updated on:", carried.failed.join(", "));
+  }
+  return {
+    ok: true, key: action.page,
+    undo: {
+      kind: "page_status", table, id: page.id, publish: action.publish, prevStatus: page.status, prevLive: page.live, prevDraft: page.draft,
+      written: action.publish ? page.data : page.live, shown, publishedAt: (stamp.data as { published_at: string | null } | null)?.published_at ?? null,
+    },
+  };
+}
+
+const POST_COLUMNS: Record<keyof PostContent, string> = {
+  title: "title", excerpt: "excerpt", body: "body", tags: "tags", seoTitle: "seo_title", seoDescription: "seo_description", cover: "cover_url", coverAlt: "cover_alt",
+};
+
+/** A blog_posts row as the assistant reads it. */
+export function postFromRow(row: Record<string, unknown>): PostContent {
+  const text = (k: keyof PostContent) => (typeof row[POST_COLUMNS[k]] === "string" ? (row[POST_COLUMNS[k]] as string) : "");
+  return {
+    title: text("title"), excerpt: text("excerpt"), body: text("body"), tags: Array.isArray(row.tags) ? row.tags.filter((t): t is string => typeof t === "string") : [],
+    seoTitle: text("seoTitle"), seoDescription: text("seoDescription"), cover: text("cover"), coverAlt: text("coverAlt"),
+  };
+}
+export const POST_SELECT = Object.values(POST_COLUMNS).join(", ");
+
+async function writePost(db: Db, siteId: string, id: string, from: Partial<PostContent>, to: Partial<PostContent>, stale: string): Promise<string | null> {
+  const { data, error } = await db.from("blog_posts").select(POST_SELECT).eq("id", id).eq("site_id", siteId).maybeSingle();
+  if (error) return error.message;
+  if (!data) return "That post no longer exists.";
+  const now = postFromRow(data as unknown as Record<string, unknown>);
+  if (!(Object.keys(from) as Array<keyof PostContent>).every((k) => same(now[k], from[k]))) return stale;
+  const patch = Object.fromEntries((Object.entries(to) as Array<[keyof PostContent, unknown]>).map(([k, v]) => [POST_COLUMNS[k], k === "cover" && v === "" ? null : v]));
+  const saved = await db.from("blog_posts").update(patch).eq("id", id).eq("site_id", siteId).select("id");
+  return saved.error?.message ?? (saved.data?.length ? null : stale);
+}
+
+async function applyPostUpdate(db: Db, siteId: string, action: Extract<AssistantAction, { type: "update_blog_post" }>): Promise<ApplyResult> {
+  if (action.after.cover && !action.after.cover.startsWith(attachmentUrlPrefix(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "", siteId))) {
+    return { ok: false, error: "That photo is no longer available. Attach it again." };
+  }
+  const failed = await writePost(db, siteId, action.postId, action.before, action.after, "This post changed after I suggested the edit, so I didn't overwrite it. Ask me again for a fresh suggestion.");
+  return failed ? { ok: false, error: failed } : { ok: true, key: action.postId, undo: { kind: "post_update", id: action.postId, before: action.before, after: action.after } };
+}
+
+async function applyPostStatus(db: Db, siteId: string, action: Extract<AssistantAction, { type: "set_post_status" }>): Promise<ApplyResult> {
+  const { data, error } = await db.from("blog_posts").select("status, published_at").eq("id", action.postId).eq("site_id", siteId).maybeSingle();
+  if (error) return { ok: false, error: error.message };
+  if (!data) return { ok: false, error: "That post no longer exists." };
+  const row = data as { status: string; published_at: string | null };
+  if ((row.status === "published") === action.publish) return { ok: false, error: action.publish ? "That post is already live." : "That post is not live any more." };
+  const patch = action.publish ? { status: "published", published_at: new Date().toISOString() } : { status: "draft" };
+  const saved = await db.from("blog_posts").update(patch).eq("id", action.postId).eq("site_id", siteId).eq("status", row.status).select("id");
+  if (saved.error || !saved.data?.length) return { ok: false, error: saved.error?.message ?? "The post could not be changed. Try again." };
+  return { ok: true, key: action.postId, undo: { kind: "post_status", id: action.postId, publish: action.publish, publishedAt: row.published_at } };
+}
+
 async function applyAddPage(db: Db, siteId: string, action: Extract<AssistantAction, { type: "add_page" }>): Promise<ApplyResult> {
   const valid = validatePageData(action.data);
   if (!valid.ok) return { ok: false, error: valid.error ?? "Invalid page." };
@@ -356,16 +613,16 @@ type EditablePage = SitePage & {
   hasDraft: boolean;
 };
 
-async function readPage(db: Db, siteId: string, table: PageTable, by: { id: string } | { key: string }): Promise<{ page: EditablePage | null; error?: string }> {
+async function readPage(db: Db, siteId: string, table: PageTable, by: { id: string } | { key: string }): Promise<{ page: EditablePage | null; all: SitePage[]; error?: string }> {
   let all: SitePage[];
   try {
     all = await loadSitePages(db, siteId);
   } catch (e) {
-    return { page: null, error: (e as { message?: string })?.message ?? "Your pages could not be read." };
+    return { page: null, all: [], error: (e as { message?: string })?.message ?? "Your pages could not be read." };
   }
   const row = all.find((p) => p.table === table && ("id" in by ? p.id === by.id : p.key === by.key));
-  if (!row) return { page: null };
-  return { page: { ...row, data: row.draft ?? row.live, shown: editorData(row, all), hasDraft: Boolean(row.draft) } };
+  if (!row) return { page: null, all };
+  return { all, page: { ...row, data: row.draft ?? row.live, shown: editorData(row, all), hasDraft: Boolean(row.draft) } };
 }
 
 /**
@@ -458,6 +715,16 @@ const APPLIERS: { [K in ActionType]: Applier<K> } = {
   update_product: applyUpdateProduct,
   set_stock: applySetStock,
   adjust_prices: applyAdjustPrices,
+  add_product_photos: applyProductPhotos,
+  add_items: applyAddItems,
+  update_item: applyUpdateItem,
+  remove_items: applyRemoveItems,
+  update_shop_settings: applyShopSettings,
+  set_colors: applyColors,
+  set_logo: applyLogo,
+  set_page_status: applyPageStatus,
+  update_blog_post: applyPostUpdate,
+  set_post_status: applyPostStatus,
 };
 
 export async function applyAssistantActionWith(db: Db, siteId: string, action: AssistantAction, opts: ApplyOptions = {}): Promise<ApplyResult> {
@@ -465,12 +732,13 @@ export async function applyAssistantActionWith(db: Db, siteId: string, action: A
   return apply(db, siteId, action as never, opts);
 }
 
-type Undoer<K extends UndoRecord["kind"]> = (db: Db, siteId: string, undo: Extract<UndoRecord, { kind: K }>) => Promise<UndoResult>;
+export type UndoOptions = Pick<ApplyOptions, "saveColors">;
+type Undoer<K extends UndoRecord["kind"]> = (db: Db, siteId: string, undo: Extract<UndoRecord, { kind: K }>, opts: UndoOptions) => Promise<UndoResult>;
 
 /** Reverses an applied proposal, but only if nobody has changed that content since. */
-export async function undoAssistantActionWith(db: Db, siteId: string, undo: UndoRecord): Promise<UndoResult> {
+export async function undoAssistantActionWith(db: Db, siteId: string, undo: UndoRecord, opts: UndoOptions = {}): Promise<UndoResult> {
   const run = UNDOERS[undo.kind] as Undoer<UndoRecord["kind"]>;
-  return run(db, siteId, undo as never);
+  return run(db, siteId, undo as never, opts);
 }
 
 async function undoProfile(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "profile" }>): Promise<UndoResult> {
@@ -574,6 +842,65 @@ async function undoPage(db: Db, siteId: string, undo: Extract<UndoRecord, { kind
   return writeError ? { ok: false, error: writeError.message } : { ok: true };
 }
 
+const undone = (failed: string | null): UndoResult => (failed ? { ok: false, error: failed } : { ok: true });
+
+async function undoNewItems(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "new_items" }>): Promise<UndoResult> {
+  const { error } = await db.from("business_items").delete().eq("site_id", siteId).in("id", undo.ids);
+  return undone(error?.message ?? null);
+}
+
+async function undoRemovedItems(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "removed_items" }>): Promise<UndoResult> {
+  const { error } = await db.from("business_items").insert(undo.rows.map((r) => ({ ...r, site_id: siteId })));
+  return undone((error as { code?: string } | null)?.code === "23505" ? "Those are already back in your list." : (error?.message ?? null));
+}
+
+async function undoProductPhotos(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "product_photos" }>): Promise<UndoResult> {
+  const { data, error } = await db.from("products").select("images").eq("id", undo.id).eq("site_id", siteId).maybeSingle();
+  if (error) return undone(error.message);
+  if (!data) return { ok: true };
+  const images = (Array.isArray(data.images) ? (data.images as Array<{ url: string }>) : []).filter((i) => !undo.urls.includes(i.url));
+  const saved = await db.from("products").update({ images }).eq("id", undo.id).eq("site_id", siteId);
+  return undone(saved.error?.message ?? null);
+}
+
+async function undoShopSettings(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "shop_settings" }>): Promise<UndoResult> {
+  const failed = await writeSettings(db, siteId, undo.after, undo.before, "Your delivery settings were changed again after this, so I left them alone. Change them in your shop settings instead.");
+  return undone(failed);
+}
+
+async function undoColors(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "colors" }>, opts: UndoOptions): Promise<UndoResult> {
+  const save: SaveColors = opts.saveColors ?? ((...a) => writeColors(db, ...a));
+  return undone(await save(siteId, undo.templateKey, undo.after, undo.before));
+}
+
+async function undoPageStatus(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "page_status" }>): Promise<UndoResult> {
+  const { page, error } = await readPage(db, siteId, undo.table, { id: undo.id });
+  if (error) return undone(error);
+  if (!page) return undone("That page no longer exists.");
+  const untouched = (page.status === "published") === undo.publish && same(page.live, undo.written) && (undo.publish ? !page.draft : same(page.draft, undo.prevDraft));
+  if (!untouched) return undone(UNDO_STALE);
+  // A page that is live again gets its first publishing date back; that also clears saved edits, so they are put back after.
+  const patch = undo.prevStatus === "published" ? { status: "published", data: undo.prevLive, published_at: undo.publishedAt } : { status: "draft", data: undo.prevLive, published_at: null };
+  const saved = await db.from(undo.table).update(patch).eq("id", undo.id).eq("site_id", siteId).eq("updated_at", page.revision).select("id");
+  if (saved.error || !saved.data?.length) return undone(saved.error?.message ?? UNDO_STALE);
+  if (undo.prevDraft) {
+    const draft = await db.from(`${undo.table}_drafts`).upsert({ page_id: undo.id, data: undo.prevDraft }, { onConflict: "page_id" });
+    if (draft.error) return undone("The page is back as it was, but your unpublished edits to it could not be restored.");
+  }
+  if (undo.publish) {
+    const back = { before: undo.shown.after, after: undo.shown.before };
+    const carried = await carryToOtherPages(db, siteId, undo.id, { draft: { before: EMPTY_PAGE, after: EMPTY_PAGE }, live: back });
+    if (carried.failed.length) console.error("Shared content was not put back on:", carried.failed.join(", "));
+  }
+  return { ok: true };
+}
+
+async function undoPostStatus(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "post_status" }>): Promise<UndoResult> {
+  const patch = undo.publish ? { status: "draft", published_at: undo.publishedAt } : { status: "published", published_at: undo.publishedAt };
+  const saved = await db.from("blog_posts").update(patch).eq("id", undo.id).eq("site_id", siteId).eq("status", undo.publish ? "published" : "draft").select("id");
+  return undone(saved.error?.message ?? (saved.data?.length ? null : UNDO_STALE));
+}
+
 /** The undo for every kind of applied change, typed over all UndoRecord kinds. */
 const UNDOERS: { [K in UndoRecord["kind"]]: Undoer<K> } = {
   profile: undoProfile,
@@ -584,4 +911,14 @@ const UNDOERS: { [K in UndoRecord["kind"]]: Undoer<K> } = {
   prices: undoPrices,
   page: undoPage,
   new_page: undoPage,
+  product_photos: undoProductPhotos,
+  new_items: undoNewItems,
+  item_update: async (db, siteId, undo) => undone(await writeItem(db, siteId, undo.id, undo.after, undo.before, UNDO_STALE)),
+  removed_items: undoRemovedItems,
+  shop_settings: undoShopSettings,
+  colors: undoColors,
+  logo: async (db, siteId, undo) => undone(await writeLogo(db, siteId, undo.after, undo.before, "Your logo was changed again after this, so I left it alone.")),
+  page_status: undoPageStatus,
+  post_update: async (db, siteId, undo) => undone(await writePost(db, siteId, undo.id, undo.after, undo.before, UNDO_STALE)),
+  post_status: undoPostStatus,
 };

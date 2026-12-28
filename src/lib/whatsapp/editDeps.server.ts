@@ -6,9 +6,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ATTACHMENT_BUCKET, ATTACHMENT_MAX_BYTES, ATTACHMENT_TYPES, attachmentFolder } from "@/lib/ai/agent/attachments";
 import { runAssistantTurn } from "@/lib/ai/agent/run.server";
 import { applyAssistantActionWith, undoAssistantActionWith } from "@/lib/ai/assistantApplyCore";
-import { loadBlog, loadShop, loadSnapshot } from "@/lib/ai/assistantContext.server";
+import { loadAssistantSite, siteReads } from "@/lib/ai/assistantContext.server";
 import { finishAssistantTurn, releaseAssistantTurn, reserveAssistantTurn } from "@/lib/ai/assistantQuota.server";
 import { monthlyLimitFor, usageFeatureFor } from "@/lib/ai/siteAssistant";
+import { unmetRequest } from "@/lib/ai/unmet";
+import { failedRequest, logUnmet } from "@/lib/ai/unmet.server";
 import { effectiveAiLimit } from "@/lib/billing/planFeatures";
 import { upgradeNudge } from "@/lib/billing/upgradeNudge";
 import { loadSubscription } from "@/lib/billing/subscriptions.server";
@@ -64,19 +66,22 @@ export function editDeps(db: SupabaseClient, cfg: WaConfig): EditDeps {
 
     async runTurn({ siteId, messages, attachments }) {
       const startedAt = Date.now();
-      const [snapshot, shop] = await Promise.all([loadSnapshot(siteId), loadShop(siteId)]);
+      const snapshot = await loadAssistantSite(siteId);
       if (!snapshot) throw new Error("Site not found");
-      snapshot.shop = shop;
-      snapshot.blog = await loadBlog(siteId, snapshot.templateKey);
       // Visitor numbers need the owner's own session (insights_overview checks auth.uid()), so over
       // WhatsApp the assistant says they're unavailable and points to the dashboard.
+      const asked = messages[messages.length - 1]?.content ?? "";
       const { meta, ...result } = await runAssistantTurn({
         snapshot,
         messages,
         attachments,
-        readEnv: { snapshot, traffic: async () => null },
+        readEnv: { ...siteReads(siteId), snapshot, traffic: async () => null },
         deadline: startedAt + TURN_BUDGET_MS,
+      }).catch(async (e) => {
+        await logUnmet(db, siteId, "whatsapp", failedRequest(asked));
+        throw e;
       });
+      await logUnmet(db, siteId, "whatsapp", unmetRequest(result, asked, meta.refusal));
       console.info(`[whatsapp] assistant turn: ${meta.path} via ${meta.provider ?? "?"}:${meta.model ?? "?"}, ${result.actions.length} proposal(s)`);
       return result;
     },

@@ -54,7 +54,7 @@ for (const c of cases) {
       messages,
       focusPage: c.focusPage,
       attachments: c.attachments,
-      readEnv: { snapshot, traffic: async () => null },
+      readEnv: { snapshot, traffic: async () => null, ...c.reads },
       deadline: Date.now() + 55_000,
       env,
       skipProductPhotos: true,

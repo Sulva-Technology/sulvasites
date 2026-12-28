@@ -44,6 +44,7 @@ function AdminChrome({ children }: { children: ReactNode }) {
                 { href: "/admin/leads", label: "Leads" },
                 { href: "/admin/billing", label: "Billing" },
                 { href: "/admin/whatsapp", label: "WhatsApp" },
+                { href: "/admin/requests", label: "AI requests" },
               ]
             : []),
         ]}

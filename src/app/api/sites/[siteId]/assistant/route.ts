@@ -1,17 +1,19 @@
 import { createClient } from "@supabase/supabase-js";
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 
 import { parseOverview, type Overview } from "@/lib/insights/overview";
 import { cleanAttachments } from "@/lib/ai/agent/attachments";
 import { AssistantOutputError, runAssistantTurn } from "@/lib/ai/agent/run.server";
 import { aiErrorResponse } from "@/lib/ai/http.server";
-import { loadBlog, loadShop, loadSnapshot, usedThisMonth } from "@/lib/ai/assistantContext.server";
+import { loadAssistantSite, siteReads, usedThisMonth } from "@/lib/ai/assistantContext.server";
 import { finishAssistantTurn, releaseAssistantTurn, reserveAssistantTurn } from "@/lib/ai/assistantQuota.server";
 import {
   monthlyLimitFor,
   normalizeAssistantMessages,
   usageFeatureFor,
 } from "@/lib/ai/siteAssistant";
+import { unmetRequest } from "@/lib/ai/unmet";
+import { failedRequest, logUnmet } from "@/lib/ai/unmet.server";
 import { effectiveAiLimit, insightsIncluded } from "@/lib/billing/planFeatures";
 import { loadSubscription } from "@/lib/billing/subscriptions.server";
 import { supabaseService } from "@/lib/supabase/admin.server";
@@ -108,10 +110,8 @@ export async function POST(req: Request, ctx: Ctx) {
       return json({ error: hint, usage: { used: reserved.used, limit } satisfies Usage }, 429);
     }
     reservation = reserved.id;
-    const [snapshot, shop] = await Promise.all([loadSnapshot(siteId), loadShop(siteId)]);
+    const snapshot = await loadAssistantSite(siteId);
     if (!snapshot) return json({ error: "Site not found." }, 404);
-    snapshot.shop = shop;
-    snapshot.blog = await loadBlog(siteId, snapshot.templateKey);
 
     // The whole request must end inside maxDuration: the model gets most of it, photo search the rest.
     const { meta, ...result } = await runAssistantTurn({
@@ -119,15 +119,19 @@ export async function POST(req: Request, ctx: Ctx) {
       messages,
       focusPage,
       attachments,
-      readEnv: { snapshot, traffic: async (days) => (seesInsights ? loadTraffic(req, siteId, days) : "not-in-plan") },
+      readEnv: { ...siteReads(siteId), snapshot, traffic: async (days) => (seesInsights ? loadTraffic(req, siteId, days) : "not-in-plan") },
       deadline: startedAt + 55_000,
     });
     console.info(`assistant turn: ${meta.path}${meta.fellBack ? " (fell back)" : ""} via ${meta.provider ?? "?"}:${meta.model ?? "?"}, ${result.actions.length} proposal(s)`);
+
+    const asked = messages[messages.length - 1]!.content;
+    after(() => logUnmet(db, siteId, "dashboard", unmetRequest(result, asked, meta.refusal)));
 
     const usedNow = await finishAssistantTurn(db, siteId, reservation, usageFeatureFor(result));
     reservation = null;
     return json({ ...result, usage: { used: usedNow, limit } satisfies Usage });
   } catch (e) {
+    after(() => logUnmet(db, siteId, "dashboard", failedRequest(messages[messages.length - 1]!.content)));
     if (e instanceof AssistantOutputError) return json({ error: "The AI gave a muddled answer. Please send your message again." }, 422);
     return aiErrorResponse(e);
   } finally {

@@ -255,6 +255,25 @@ export function visionConfigured(env: Env = process.env): boolean {
 }
 
 /**
+ * Reads files for the assistant: its own model first (it is quick and sees pictures), then the usual
+ * vision providers. Throws when nobody could, within opts.timeoutMs together.
+ */
+export async function aiReadFiles(opts: GroqChatOptions & { timeoutMs: number }, deps: GroqDeps = {}): Promise<string> {
+  const env = deps.env ?? process.env;
+  const own = taskModel("assistant", env);
+  if (own?.provider !== "openrouter" || env.AI_ASSISTANT_VISION === "off") return aiVisionChat(opts, deps);
+  const started = Date.now();
+  try {
+    return await openRouterChatWith(own.model, null, { ...opts, timeoutMs: Math.round(opts.timeoutMs * 0.7) }, deps, { order: own.order });
+  } catch (e) {
+    const left = opts.timeoutMs - (Date.now() - started);
+    if (left < MIN_CALL_MS) throw e;
+    console.error(`${own.model} could not read the files (${describe(e)}); trying the vision providers.`);
+    return aiVisionChat({ ...opts, timeoutMs: left }, deps);
+  }
+}
+
+/**
  * A chat completion that includes opts.images: Gemini, then OpenRouter's vision model, within
  * opts.timeoutMs together. No Groq fallback: it cannot see pictures.
  */

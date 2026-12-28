@@ -23,6 +23,7 @@ export default function PrivacyPage() {
         <li><b>Site content:</b> text, photos, logos, products and settings you add to your site.</li>
         <li><b>Billing records:</b> plan, payment references, amounts and dates. Card details are handled by Paystack and never reach us.</li>
         <li><b>Your visitors&rsquo; messages and orders:</b> when someone fills in a contact form or orders from a site you run, we store what they submit (such as name, email, phone, message, delivery details) so you can see it in your inbox and orders. For that data you decide what is collected, and we act on your behalf.</li>
+        <li><b>Requests our assistant could not handle:</b> when Ask AI cannot do what you asked, we keep your message and its answer so we know what to improve. Phone numbers, email addresses and links are removed first.</li>
         <li><b>Usage data:</b> privacy-friendly visit counts for site owners&rsquo; Insights, and technical logs (such as IP address and browser) kept to run and secure the service.</li>
       </ul>
 
@@ -41,7 +42,7 @@ export default function PrivacyPage() {
         <li><b>Vercel</b> for hosting.</li>
         <li><b>Paystack</b> for payments.</li>
         <li><b>Resend</b> for sending email.</li>
-        <li><b>AI providers</b> (such as Google Gemini, OpenRouter and Groq) when you use the AI features. The text you type into those features is sent to them to produce a reply. Do not enter sensitive personal data there.</li>
+        <li><b>AI providers</b> (such as Google Gemini, OpenRouter and Groq) when you use the AI features. The text you type and the files you attach are sent to them to produce a reply. When you ask the assistant about your orders, bookings or messages, it is sent the names, what was ordered or booked, and what was written, with phone numbers and email addresses left out. Do not enter sensitive personal data there.</li>
         <li><b>Search engines</b> (Google, Bing and others) receive your published pages&rsquo; addresses so people can find your site.</li>
       </ul>
       <p>We may also disclose data where the law requires it.</p>
@@ -55,7 +56,8 @@ export default function PrivacyPage() {
       <h2>5. How long we keep it</h2>
       <p>
         We keep your data while your account is active. If a site is deleted, its content and files are removed; we keep
-        billing records for as long as the law requires for tax and accounting.
+        billing records for as long as the law requires for tax and accounting. Requests our assistant could not handle are
+        deleted after 180 days.
       </p>
 
       <h2>6. Your rights</h2>

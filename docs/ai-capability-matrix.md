@@ -11,6 +11,13 @@ their site. Audited 2026-10-09 against `main` + the uncommitted blog-post work.
   Slug and whole-site status stay Sulvatech-only.
 - The assistant stays owner + admin only (staff don't get it).
 
+**Update (2026-12-28)**
+- Lists, orders, bookings, messages, delivery, colours, logo, page and post status, and price lists from a photo or PDF
+  are built; the "Today" column below is current for those rows.
+- Everything under "Human-only" stays out of the assistant's hands: it points the owner to the right screen.
+- Requests it could not handle go to `ai_unmet_requests` (migration 049) with contact details removed, are shown week by
+  week at `/admin/requests`, and are deleted after 180 days. Nothing is logged until the migration has been run.
+
 **Legend**
 - Today: ✅ yes · ◐ partial · ✖ no.
 - Risk: **L** low (content, easy to revert) · **M** medium (public/live or customer-visible) ·
@@ -23,11 +30,11 @@ their site. Audited 2026-10-09 against `main` + the uncommitted blog-post work.
 
 | # | Owner can… | Dashboard location | Today | Proposed tool | R/W | Risk | Undo approach |
 |---|---|---|---|---|---|---|---|
-| 1 | Upload / replace logo | Content › Profile › `components/admin/site/LogoSection.tsx:48` (`uploadLogo`, `lib/assets.ts:33`) | ✖ | `set_logo {attachment}` (client: upload → `assets` row → `logo_asset_id`) | W | M | Keep prior `logo_asset_id`; restore it. Files are never deleted, so the old logo is still there |
-| 2 | Remove logo | Profile › "Remove logo" (`LogoSection.tsx:60`) | ✖ | `set_logo {remove:true}` | W | M | Restore prior `logo_asset_id` |
+| 1 | Upload / replace logo | Content › Profile › `components/admin/site/LogoSection.tsx:48` (`uploadLogo`, `lib/assets.ts:33`) | ✅ `set_logo` | keep | W | M | Keep prior `logo_asset_id`; restore it. Files are never deleted, so the old logo is still there |
+| 2 | Remove logo | Profile › "Remove logo" (`LogoSection.tsx:60`) | ✅ `set_logo {remove:true}` | keep | W | M | Restore prior `logo_asset_id` |
 | 3 | Favicon | Settings → Site icon. Cut from the logo by AI (`src/lib/icon`), or the owner's own upload (an `assets` row with `meta.kind` "icon") | ✖ (implicit) | Covered by `set_logo`; card previews the favicon | W | L | Same as logo |
 | 4 | Brand colours from logo | Admin only: preview page "Apply logo colors" (`extractLogoColors`, `lib/logoColors.ts`) | ✖ | `suggest_colors_from_logo` (read: `extractLogoColors` + vision) → `set_theme_colors` (server) | W | M | Snapshot prior `theme_colors[templateKey]` + `brand_colors`; restore |
-| 5 | Theme colours ("make it greener") | Admin only: `components/admin/ColorPaletteSidebar.tsx` | ✖ | `set_theme_colors {accent, accent2, …}` (server; contrast check, template palette vars) | W | M | Snapshot prior JSON; restore |
+| 5 | Theme colours ("make it greener") | Admin only: `components/admin/ColorPaletteSidebar.tsx` | ✅ `set_colors` (main and dark colour, contrast checked) | keep | W | M | Snapshot prior JSON; restore |
 | 6 | Light / dark start mode | Admin only (palette → `siteStartMode`, `lib/templateTheme.ts:329`) | ✖ | `set_color_mode {light\|dark}` (server; only templates with both modes) | W | L | Prior value |
 | 7 | Switch template | None (guarded) | ✖ | `switch_template {templateKey}` (server; card shows preview thumbnail; content kept, `PageData` is shared) | W | H | Snapshot prior `template_key` + `theme_colors`; restore |
 
@@ -41,8 +48,8 @@ their site. Audited 2026-10-09 against `main` + the uncommitted blog-post work.
 | 11 | Page SEO | PageEditor SEO fields | ✅ `set_seo` | keep | W | L | Existing |
 | 12 | Add extra page | Content › More pages (`createExtraPage`) | ✅ `add_page` (draft) | keep | W | L | Existing (delete while still a draft) |
 | 13 | Delete extra page | No button (DB allows it) | ✖ | `delete_page {page}` | W | H | Snapshot full row (key, data, status, published_at); re-insert |
-| 14 | Publish / unpublish core page | PageEditor `publishPage` / `unpublishPage` (`lib/publishing.ts:6,28`) | ✖ | `set_page_status {page, live}` | W | M | Prior status + `published_at` |
-| 15 | Publish / unpublish extra page | ExtraPageEditor (`lib/extraPages.ts:102,118`) | ✖ | same `set_page_status` | W | M | same |
+| 14 | Publish / unpublish core page | PageEditor `publishPage` / `unpublishPage` (`lib/publishing.ts:6,28`) | ✅ `set_page_status` | keep | W | M | Prior status + `published_at` |
+| 15 | Publish / unpublish extra page | ExtraPageEditor (`lib/extraPages.ts:102,118`) | ✅ `set_page_status` | keep | W | M | same |
 | 16 | Owner photos → hero / gallery / team / services images | `ImageField` → `uploadSiteImage` (`lib/assets.ts:78`; `site-assets/<siteId>/images/`, type list + 10 MB) | ✅ `set_photo` (the banner's own picture, gallery pictures, team photos) | keep | W | M | Restore prior section JSON (uploaded file stays) |
 | 17 | Reorder nav | None (preset order then A–Z, `templates/pagePresets.ts:221`) | ✖ | `set_nav_order {keys[]}` — needs a stored order (`socials.nav_order`) that templates read | W | L | Prior JSON |
 | 18 | Rename nav label | Live editor, on designs that support it (`socials.nav_labels`) | ✖ | `set_nav_label {page, label}` | W | L | Prior JSON |
@@ -53,20 +60,20 @@ their site. Audited 2026-10-09 against `main` + the uncommitted blog-post work.
 | # | Owner can… | Dashboard location | Today | Proposed tool | R/W | Risk | Undo approach |
 |---|---|---|---|---|---|---|---|
 | 20 | Write a new post | Blog › New (`PostEditor.tsx`) | ✅ `add_blog_post` (uncommitted) | keep | W | L/M | Existing (delete unless published since) |
-| 21 | List / read posts | Blog list | ◐ (titles only) | `get_blog_post {slug}` | R | L | n/a |
-| 22 | Edit post | PostEditor "Update" | ✖ | `update_blog_post {slug, fields}` (reuse `shapeBlogPost` checks) | W | M if live | Snapshot prior fields; restore with stale check |
-| 23 | Publish / unpublish / schedule post | PostEditor | ✖ | `set_post_status {slug, live, at?}` | W | M | Prior status + `published_at` |
+| 21 | List / read posts | Blog list | ✅ `get_blog_post` | keep | R | L | n/a |
+| 22 | Edit post | PostEditor "Update" | ✅ `update_blog_post` | keep | W | M if live | Snapshot prior fields; restore with stale check |
+| 23 | Publish / unpublish / schedule post | PostEditor | ◐ `set_post_status` (publish / unpublish, no scheduling) | add `at?` | W | M | Prior status + `published_at` |
 | 24 | Delete post | PostEditor "Delete post" (confirm says "cannot be undone") | ✖ | `delete_blog_post {slug}` | W | H | Snapshot full row incl. id/slug; re-insert |
-| 25 | Cover photo from attachment | PostEditor cover `ImageField` | ✖ | `set_post_cover {slug, attachment}` | W | L | Prior `cover_url` / `cover_alt` |
+| 25 | Cover photo from attachment | PostEditor cover `ImageField` | ✅ `update_blog_post` (cover) | keep | W | L | Prior `cover_url` / `cover_alt` |
 
 ## Business data (menu, timetable, doctors, programmes, packages, projects)
 
 | # | Owner can… | Dashboard location | Today | Proposed tool | R/W | Risk | Undo approach |
 |---|---|---|---|---|---|---|---|
-| 26 | Add / edit item (incl. images) | Business › kind (`BusinessManager.tsx`, `ItemForm.tsx`, `lib/businessData/validate.ts`) | ✖ | `upsert_business_item {kind, fields, attachment?}` (reuse `validate.ts`) | W | L | Insert → delete; update → prior row |
-| 27 | Switch item on/off, reorder | same | ✖ | `set_business_item {id, active?, position?}` | W | L | Prior values |
-| 28 | Delete item | same (confirm) | ✖ | `delete_business_item {id}` | W | M | Snapshot row; re-insert |
-| 29 | Fill from a document (menu PDF, price-list photo) | None | ✖ | Typed `document` attachment → read → batch of #26 / `add_product` | R→W | L | Per resulting item |
+| 26 | Add / edit item (incl. images) | Business › kind (`BusinessManager.tsx`, `ItemForm.tsx`, `lib/businessData/validate.ts`) | ✅ `add_items` / `update_item` | keep | W | L | Insert → delete; update → prior row |
+| 27 | Switch item on/off, reorder | same | ◐ on/off through `update_item`; no reordering | add `position?` | W | L | Prior values |
+| 28 | Delete item | same (confirm) | ✅ `remove_items` | keep | W | M | Snapshot row; re-insert |
+| 29 | Fill from a document (menu PDF, price-list photo) | None | ✅ typed `document` attachment (photo, or PDF on the dashboard) → `add_items` / `add_product` / `adjust_prices {prices}` | keep | R→W | L | Per resulting item |
 
 ## Shop
 
@@ -75,22 +82,22 @@ their site. Audited 2026-10-09 against `main` + the uncommitted blog-post work.
 | 30 | Add product (incl. owner photo) | Shop › Products › new | ✅ `add_product` | keep | W | L | Existing |
 | 31 | Edit / hide / feature product | ProductEditor, ProductList active toggle | ✅ `update_product` | keep | W | L/M | Existing |
 | 32 | Set stock | VariantTable | ✅ `set_stock` | keep | W | L | Existing |
-| 32a | Raise or lower many prices by a percentage | None (one product at a time) | ✅ `adjust_prices` | keep | W | M | Every old price kept; refused if any was edited since |
-| 33 | Add photos to an existing product | ProductEditor images | ✖ | `add_product_images {productId, attachments}` | W | L | Prior `images` array |
+| 32a | Change many prices at once: by a percentage, by a naira amount, or to exact new prices; shop and lists | None (one product at a time) | ✅ `adjust_prices` | keep | W | M | Every old price kept; refused if any was edited since |
+| 33 | Add photos to an existing product | ProductEditor images | ✅ `add_product_photos` | keep | W | L | Prior `images` array |
 | 34 | Reorder products | ProductList Up/Down | ✖ | `reorder_products {ids[]}` | W | L | Prior positions |
 | 35 | Delete product | ProductEditor (confirm; variants cascade; `order_items` links set null) | ✖ | `delete_product {productId}` — card offers "hide instead" first | W | H | Snapshot product + variants (same ids); re-insert. Order-item links can't be restored → card says so |
 | 36 | Add / rename / reorder categories | CategoryManager | ◐ (auto-created by `add_product`) | `upsert_category`, `reorder_categories` | W | L | Prior rows / positions |
 | 37 | Delete category | CategoryManager (confirm; products become uncategorised) | ✖ | `delete_category {id}` | W | M | Snapshot row + ids of products that used it; re-insert, re-assign |
-| 38 | Shop settings (on/off, delivery fee, pickup) | Shop overview "Save" | ✖ | `update_shop_settings` | W | M | Prior values |
+| 38 | Shop settings (on/off, delivery fee, pickup) | Shop overview "Save" | ◐ `update_shop_settings` (delivery areas and fees, pickup; not shop on/off) | add on/off | W | M | Prior values |
 | 39 | Checkout mode + WhatsApp orders number | Payments › `CheckoutModeSettings.tsx` | ✖ | `set_checkout_mode` (number copied verbatim from owner text, like `verifyContact`) | W | M | Prior values |
 
 ## Orders, inbox, insights
 
 | # | Owner can… | Dashboard location | Today | Proposed tool | R/W | Risk | Undo approach |
 |---|---|---|---|---|---|---|---|
-| 40 | Ask about orders ("what's unpaid?", "today's orders") | Shop › Orders (`OrderInbox.tsx`, `OrderDetail.tsx`) | ✖ | `get_orders {status, since, search}`, `get_order {id}` — notes and addresses delimited as data | R | L | n/a |
+| 40 | Ask about orders ("what's unpaid?", "today's orders") | Shop › Orders (`OrderInbox.tsx`, `OrderDetail.tsx`) | ✅ `get_orders` (names and items; no phone, email or address) | keep | R | L | n/a |
 | 41 | Mark order fulfilled | OrderDetail "Mark fulfilled" (`lib/shop/orderStatus.ts:7`) | ✖ | `set_order_status {id, fulfilled}` | W | M | **Blocked today:** `orders_member_guard` forbids fulfilled → paid. Needs a narrow `revert_fulfilment` RPC (same user, ≤ 15 min); otherwise the card says it can't be undone |
-| 42 | Ask about inbox / leads ("any new bookings?") | Inbox (`InboxView.tsx`) | ✖ | `get_inbox {status, kind, search}` — visitor text via `delimitUserData` | R | L | n/a |
+| 42 | Ask about inbox / leads ("any new bookings?") | Inbox (`InboxView.tsx`) | ✅ `get_bookings`, `get_inbox` (same limits) | keep | R | L | n/a |
 | 43 | Mark read / replied / archived | Inbox status buttons | ✖ | `set_inbox_status {ids, status}` | W | L | Prior status per id |
 | 44 | Draft a reply | Inbox (mailto / wa.me links only) | ✖ | `draft_reply {messageId}` → text + links; the owner sends | R | L | n/a (nothing is sent) |
 | 45 | Traffic questions | Insights | ✅ (30-day block) | `get_traffic {days: 7\|30\|90}` (`insights_overview` RPC, caller's session) | R | L | n/a |

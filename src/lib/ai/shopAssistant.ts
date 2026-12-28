@@ -276,7 +276,7 @@ export function shapeNewProduct(
     featured: raw.featured === true,
     variants,
     imageQuery: clip(raw.imageQuery, 60) || name,
-    photo: Number.isInteger(photo) && photo >= 1 && photo <= 4 ? photo : null,
+    photo: Number.isInteger(photo) && photo >= 1 && photo <= 10 ? photo : null,
   };
   return { product, categoryIsNew: cat.isNew };
 }

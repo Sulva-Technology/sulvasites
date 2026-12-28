@@ -29,7 +29,7 @@ test("every proposal type has exactly one write tool with a sane schema", () => 
   const names = Object.keys(WRITE_TOOLS);
   assert.deepEqual(
     names.sort(),
-    ["add_blog_post", "add_page", "add_product", "add_section", "adjust_prices", "edit_section", "move_section", "remove_section", "set_photo", "set_seo", "set_stock", "update_product", "update_profile"],
+    ["add_blog_post", "add_items", "add_page", "add_product", "add_product_photos", "add_section", "adjust_prices", "edit_section", "move_section", "remove_items", "remove_section", "set_colors", "set_logo", "set_page_status", "set_photo", "set_post_status", "set_seo", "set_stock", "update_blog_post", "update_item", "update_product", "update_profile", "update_shop_settings"],
   );
   for (const [key, tool] of Object.entries(WRITE_TOOLS)) {
     assert.equal(tool.name, key);
@@ -338,9 +338,21 @@ test("turn: free-tier JSON path is unchanged when no tool model is set", async (
   assert.equal(out.actions[0].type, "remove_section");
 });
 
+test("turn: a question answered in plain words is a reply; broken JSON or a claimed change is not", async () => {
+  const snap = fixtureSite();
+  const say = (text) => runAssistantTurn({
+    snapshot: snap, messages: [{ role: "user", content: "who messaged me?" }], readEnv: readEnv(snap), deadline: Date.now() + 60_000,
+    env: { OPENROUTER_API_KEY: "k" }, fetch: fakeFetch(() => textReply(text)), skipProductPhotos: true,
+  });
+  const out = await say("Here are today's messages. Bisi asked if you cater for 50 people.");
+  assert.match(out.reply, /Bisi asked/);
+  assert.deepEqual(out.actions, []);
+  for (const bad of ['{ "reply": "Bisi asked', "I've changed your prices.", "Check it and tap Apply."]) await assert.rejects(say(bad), /garbled/);
+});
+
 // ---------- attachments ----------
 
-test("attachments: only this site's assistant folder, known kinds, at most three", () => {
+test("attachments: only this site's assistant folder, known kinds, at most six", () => {
   const prefix = attachmentUrlPrefix(SUPA, SITE);
   const good = { kind: "logo", url: `${prefix}1700-abc-logo.png`, name: "logo.png" };
   const list = cleanAttachments(
@@ -353,12 +365,12 @@ test("attachments: only this site's assistant folder, known kinds, at most three
       { kind: "photo", url: "https://evil.example/x.jpg" },
       { kind: "photo", url: `${prefix}b.jpg` },
       { kind: "document", url: `${prefix}c.jpg` },
-      { kind: "photo", url: `${prefix}d.jpg` },
+      ...["d", "e", "f", "g"].map((n) => ({ kind: "photo", url: `${prefix}${n}.jpg` })),
     ],
     SITE,
     SUPA,
   );
-  assert.deepEqual(list.map((a) => a.url.slice(prefix.length)), ["1700-abc-logo.png", "b.jpg", "c.jpg"]);
+  assert.deepEqual(list.map((a) => a.url.slice(prefix.length)), ["1700-abc-logo.png", "b.jpg", "c.jpg", "d.jpg", "e.jpg", "f.jpg"]);
   assert.equal(list[0].kind, "logo");
   assert.deepEqual(cleanAttachments([good], "not-a-uuid", SUPA), []);
   assert.deepEqual(cleanAttachments([good], SITE, undefined), []);

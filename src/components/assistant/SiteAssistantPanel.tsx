@@ -7,6 +7,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { ATTACHMENT_KINDS, ATTACHMENT_TYPES, MAX_ATTACHMENTS, carriedFiles, guessAttachmentKind } from "@/lib/ai/agent/attachments";
 import { friendlyError } from "@/lib/ai/agent/friendlyErrors";
 import type { AttachmentKind } from "@/lib/ai/agent/types";
+import { cardChanges, cardHeading, cardItems, cardNotes, showsAtOnce } from "@/lib/ai/actionCard";
+import { PdfError, isPdf, pdfToPages } from "@/lib/ai/pdfPages";
 import { applyAssistantAction, undoAssistantAction, type UndoRecord } from "@/lib/ai/assistantApply";
 import { uploadAssistantAttachment } from "@/lib/assets";
 import { formatNaira } from "@/lib/shop/money";
@@ -45,7 +47,7 @@ const KIND_NAMES: Record<AttachmentKind, string> = { photo: "Photo", logo: "Logo
 const DEFAULT_ASK: Record<AttachmentKind, string> = {
   photo: "Add this as a product.",
   logo: "Here's my logo.",
-  document: "Please use this.",
+  document: "Here is my price list. Please add everything in it.",
 };
 type Usage = { used: number; limit: number | null };
 type Stored = { messages: ChatEntry[]; applied: Record<string, ApplyState>; open: boolean };
@@ -56,7 +58,9 @@ const GENERAL_IDEAS = [
   "Make my site better",
   "I want to sell something new",
   "Change my opening hours",
-  "Change my phone number",
+  "Increase my prices",
+  "Any new orders or bookings?",
+  "Change my colours",
   "Help people find me on Google",
   "How many people visited my site?",
 ];
@@ -151,7 +155,7 @@ function changesFor(action: AssistantAction): TextChange[] {
         after: c.after === null ? "not tracked" : String(c.after),
       }));
     default:
-      return [];
+      return cardChanges(action);
   }
 }
 
@@ -162,6 +166,17 @@ function actionKey(entryId: string, action: AssistantAction) {
 function sectionGist(s: { type: string } & Record<string, unknown>) {
   const text = [s.headline, s.title].find((v) => typeof v === "string" && v.trim()) as string | undefined;
   return `${SECTION_LABELS[s.type as keyof typeof SECTION_LABELS] ?? s.type}${text ? ` (“${plain(text).slice(0, 60)}”)` : ""}`;
+}
+
+function openLabel(action: AssistantAction, isProduct: boolean) {
+  switch (action.type) {
+    case "adjust_prices": return "See the prices";
+    case "add_items": case "update_item": case "remove_items": return "Open the list";
+    case "update_shop_settings": return "Open shop settings";
+    case "set_colors": case "set_logo": return "See your site";
+    case "update_blog_post": case "set_post_status": return "Open post";
+    default: return isProduct ? "Open product" : "Open in editor";
+  }
 }
 
 /** Plain explanation for changes that are not text edits. */
@@ -208,6 +223,8 @@ export default function SiteAssistantPanel({
   const [hydrated, setHydrated] = useState(false);
   const [attached, setAttached] = useState<PendingFile[]>([]);
   const [attachError, setAttachError] = useState<string | null>(null);
+  /** A PDF is being turned into pictures. */
+  const [opening, setOpening] = useState(false);
   const [picked, setPicked] = useState<Record<string, number | null>>({});
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -272,17 +289,41 @@ export default function SiteAssistantPanel({
     };
   }, [open, usage, siteId, authHeaders]);
 
-  /** Uploads chosen files to the site's storage right away, so sending only passes their addresses. */
+  /** Uploads chosen files to the site's storage right away, so sending only passes their addresses. A PDF becomes pictures of its pages. */
   async function attach(files: FileList | null) {
     setAttachError(null);
     if (!files?.length) return;
-    const room = MAX_ATTACHMENTS - attached.length;
-    if (files.length > room) setAttachError(`You can attach up to ${MAX_ATTACHMENTS} files at a time.`);
-    const chosen = Array.from(files).slice(0, Math.max(0, room));
+    const room = Math.max(0, MAX_ATTACHMENTS - attached.length);
+    // The list empties itself when the input is cleared, so copy it first.
+    const given = Array.from(files);
     if (fileRef.current) fileRef.current.value = "";
+    const chosen: File[] = [];
+    const fromPdf = new Set<File>();
+    let left = 0;
+    if (given.some(isPdf)) setOpening(true);
+    for (const f of given) {
+      if (chosen.length >= room) {
+        left++;
+        continue;
+      }
+      if (!isPdf(f)) {
+        chosen.push(f);
+        continue;
+      }
+      try {
+        const { pages, total } = await pdfToPages(f, room - chosen.length);
+        for (const p of pages) fromPdf.add(p);
+        chosen.push(...pages);
+        left += total - pages.length;
+      } catch (e) {
+        setAttachError(e instanceof PdfError ? e.message : "This PDF could not be read. Send photos of the pages instead.");
+      }
+    }
+    setOpening(false);
+    if (left) setAttachError(`You can send up to ${MAX_ATTACHMENTS} pictures or pages at a time, so ${left} ${left === 1 ? "was" : "were"} left out. Send the rest after this.`);
     const pending = chosen.map((f) => ({
       id: newId(),
-      kind: guessAttachmentKind(f.name, input),
+      kind: fromPdf.has(f) ? ("document" as const) : guessAttachmentKind(f.name, input),
       preview: URL.createObjectURL(f),
       name: f.name.slice(0, 80),
     }));
@@ -308,7 +349,7 @@ export default function SiteAssistantPanel({
     });
   }
 
-  const uploading = attached.some((a) => !a.url && !a.error);
+  const uploading = opening || attached.some((a) => !a.url && !a.error);
   const ready = attached.filter((a): a is PendingFile & { url: string } => !!a.url);
 
   async function send(text: string) {
@@ -363,8 +404,13 @@ export default function SiteAssistantPanel({
     if (action.type === "update_profile") {
       return pathname.endsWith("/profile") || window.location.search.includes("view=settings");
     }
-    if (action.type === "add_page" || action.type === "add_blog_post" || action.type === "add_product" || action.type === "update_product" || action.type === "set_stock" || action.type === "adjust_prices") return false;
-    return action.page === focusPage;
+    // Screens that keep their own copy of a list or form: saving it later would put the old values back.
+    if (action.type === "update_shop_settings") return pathname === shopBase;
+    if (action.type === "add_product_photos") return pathname === `${shopBase}/products/${action.productId}`;
+    if (action.type === "update_blog_post" || action.type === "set_post_status") return pathname === `${blogBase}/${action.postId}`;
+    if (action.type === "add_items" || action.type === "update_item" || action.type === "remove_items") return pathname === `${siteBase}/business`;
+    if (action.type === "set_colors" || action.type === "set_logo") return pathname === siteBase || pathname.startsWith(`${siteBase}/preview`);
+    return "pageLabel" in action && action.page === focusPage;
   }
 
   /** Reloads the open editor so a later "Save" there can't write old text back over an applied change. */
@@ -379,7 +425,7 @@ export default function SiteAssistantPanel({
     setApplied((a) => ({ ...a, [key]: "applying" }));
     let state: ApplyState;
     try {
-      const result = await applyAssistantAction(siteId, action, { imageIndex: picked[key], photoSlot: picked[key], roundTo: picked[key] });
+      const result = await applyAssistantAction(siteId, action, { imageIndex: picked[key], photoSlot: picked[key], roundTo: picked[key], keepCurrent: picked[key] !== 0 });
       state = result.ok ? { done: result.key, undo: result.undo } : { error: friendlyError(result.error) };
     } catch (e) {
       state = { error: friendlyError(e) };
@@ -464,7 +510,12 @@ export default function SiteAssistantPanel({
     if (action.type === "add_page") return `${editorBase}/extra-pages/${appliedKey}`;
     if (action.type === "add_blog_post") return `${blogBase}/${appliedKey}`;
     if (action.type === "add_product" || action.type === "update_product" || action.type === "set_stock") return `${shopBase}/products/${appliedKey}`;
-    if (action.type === "adjust_prices") return `${shopBase}/products`;
+    if (action.type === "adjust_prices") return action.lines.some((l) => l.table !== "business_items") ? `${shopBase}/products` : `${siteBase}/business`;
+    if (action.type === "add_product_photos") return `${shopBase}/products/${action.productId}`;
+    if (action.type === "add_items" || action.type === "update_item" || action.type === "remove_items") return `${siteBase}/business`;
+    if (action.type === "update_shop_settings") return shopBase;
+    if (action.type === "update_blog_post" || action.type === "set_post_status") return `${blogBase}/${action.postId}`;
+    if (action.type === "set_colors" || action.type === "set_logo") return `${siteBase}/preview`;
     return `${editorBase}/${action.pageKind === "core" ? "pages" : "extra-pages"}/${action.page}`;
   }
 
@@ -638,13 +689,13 @@ export default function SiteAssistantPanel({
                           ? `Product · ${action.productName}`
                           : action.type === "set_stock"
                             ? `Stock · ${action.productName}`
-                            : action.type === "adjust_prices"
-                            ? "Shop prices"
-                            : `${action.pageLabel} page`;
+                            : cardHeading(action) || ("pageLabel" in action ? `${action.pageLabel} page` : "");
                 const live =
                   action.type === "add_blog_post"
                     ? action.post.publish
-                    : action.type !== "add_product" && action.type !== "update_product" && action.type !== "set_stock" && action.type !== "adjust_prices" && action.type !== "add_page" && action.type !== "update_profile" && action.pageLive;
+                    : action.type === "update_blog_post" ? action.postLive : action.type !== "set_page_status" && "pageLive" in action && action.pageLive;
+                const items = cardItems(action);
+                const photos = action.type === "add_product_photos" ? action.photos : action.type === "set_logo" && action.photo ? [action.photo] : [];
                 return (
                   <div key={key} className={`rounded-2xl bg-white p-3 ring-1 ring-koi-ink/10 ${skipped ? "opacity-55" : ""}`}>
                     <div className="text-[11px] font-medium uppercase tracking-wider text-koi-ink/45">{heading}</div>
@@ -710,7 +761,7 @@ export default function SiteAssistantPanel({
                       const removed = wasPricesRemoved(action, roundTo);
                       return (
                         <div className="mt-2 space-y-2 text-xs text-koi-ink/70">
-                          {!done && !undone ? (
+                          {!done && !undone && !action.exact ? (
                             <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Round the new prices">
                               <span className="font-medium text-koi-ink/60">Round to nearest</span>
                               {[...new Set([1, 50, 100, action.roundTo])].sort((a, b) => a - b).map((n) => (
@@ -738,7 +789,7 @@ export default function SiteAssistantPanel({
                             ))}
                           </ul>
                           {removed ? <p>The crossed-out old price comes off {removed} product{removed === 1 ? "" : "s"}, because the new price is no longer lower.</p> : null}
-                          {!done && !undone ? <p className="text-amber-700">Your shop shows the new prices right away.</p> : null}
+                          {!done && !undone ? <p className="text-amber-700">Your website shows the new prices right away.</p> : null}
                         </div>
                       );
                     })() : null}
@@ -804,9 +855,65 @@ export default function SiteAssistantPanel({
                         ) : null}
                       </div>
                     ) : null}
+                    {items.length > 0 ? (
+                      <ul className="mt-2 max-h-64 divide-y divide-koi-ink/10 overflow-y-auto rounded-xl bg-koi-paper px-3 text-xs text-koi-ink/70" aria-label={action.type === "remove_items" ? "Items to remove" : "Items to add"}>
+                        {items.map((it, n) => (
+                          <li key={n} className="flex items-baseline justify-between gap-3 py-1.5">
+                            <span className="min-w-0 break-words">
+                              <span className="font-medium text-koi-ink">{it.name}</span>
+                              {it.detail ? <span className="text-koi-ink/55"> · {it.detail}</span> : null}
+                            </span>
+                            <span className="shrink-0 font-semibold tabular-nums text-koi-ink">{it.price}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {action.type === "add_items" && action.keep.length > 0 && !done && !undone ? (
+                      <label className="mt-2 flex items-start gap-2 text-xs text-koi-ink/70">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5"
+                          checked={picked[key] !== 0}
+                          disabled={state === "applying"}
+                          onChange={(e) => setPicked((x) => ({ ...x, [key]: e.target.checked ? 1 : 0 }))}
+                        />
+                        <span>
+                          Keep the {action.keep.length} your page shows now ({action.keep.slice(0, 4).map((i) => i.name).join(", ")}{action.keep.length > 4 ? "…" : ""}). Untick to show only the new ones.
+                        </span>
+                      </label>
+                    ) : null}
+                    {photos.length > 0 ? (
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {photos.map((p) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img key={p.url} src={p.url} alt={action.type === "set_logo" ? "Your new logo" : "Photo to add"} className="h-20 w-20 rounded-xl bg-koi-paper object-contain" />
+                        ))}
+                      </div>
+                    ) : null}
+                    {action.type === "set_colors" ? (
+                      <dl className="mt-2 space-y-1.5 text-xs text-koi-ink/70">
+                        {([["accent", "Buttons and links"], ["accent2", "Dark bands"], ["bg", "Background"], ["ink", "Text"]] as const)
+                          .filter(([k]) => action.shown.before[k] !== action.shown.after[k])
+                          .map(([k, label]) => (
+                            <div key={k} className="flex items-center gap-2">
+                              <dt className="w-28">{label}</dt>
+                              <dd className="flex items-center gap-2">
+                                <span className="h-6 w-6 rounded-full ring-1 ring-koi-ink/15" style={{ backgroundColor: action.shown.before[k] }} role="img" aria-label={`now ${action.shown.before[k]}`} />
+                                →
+                                <span className="h-6 w-6 rounded-full ring-1 ring-koi-ink/15" style={{ backgroundColor: action.shown.after[k] }} role="img" aria-label={`new ${action.shown.after[k]}`} />
+                              </dd>
+                            </div>
+                          ))}
+                      </dl>
+                    ) : null}
                     {note ? <p className="mt-1 text-xs text-koi-ink/60">{note}</p> : null}
-                    {done || undone ? null : live ? (
-                      <p className="mt-1 text-xs text-amber-700">This page is live — the change shows on your site right away.</p>
+                    {!done && !undone ? cardNotes(action).map((n) => (
+                      <p key={n} className="mt-1 text-xs text-amber-700">{n}</p>
+                    )) : null}
+                    {done || undone || action.type === "set_page_status" || action.type === "set_post_status" ? null : live ? (
+                      <p className="mt-1 text-xs text-amber-700">This {action.type === "update_blog_post" ? "post" : "page"} is live — the change shows on your site right away.</p>
+                    ) : showsAtOnce(action) ? (
+                      <p className="mt-1 text-xs text-amber-700">This shows on your website right away.</p>
                     ) : "pageUnpublishedEdits" in action && action.pageUnpublishedEdits ? (
                       <p className="mt-1 text-xs text-amber-700">This page has saved edits you haven&apos;t published. This joins them; publish the page to show it.</p>
                     ) : action.type === "update_profile" ? (
@@ -847,7 +954,7 @@ export default function SiteAssistantPanel({
                           <span className="text-xs font-medium text-emerald-700">✓ Applied</span>
                           {done ? (
                             <Link href={editorHref(action, done)} className="text-xs font-medium text-koi-ink underline underline-offset-2">
-                              {action.type === "add_page" ? "Open page" : action.type === "add_blog_post" ? "Open post" : action.type === "adjust_prices" ? "Open products" : isProduct ? "Open product" : "Open in editor"}
+                              {action.type === "add_page" ? "Open page" : action.type === "add_blog_post" ? "Open post" : openLabel(action, isProduct)}
                             </Link>
                           ) : null}
                           <button
@@ -961,15 +1068,16 @@ export default function SiteAssistantPanel({
             ))}
           </div>
         ) : null}
+        {opening ? <p className="mb-2 text-xs text-koi-ink/60" role="status">Opening your PDF…</p> : null}
         {attachError ? <p className="mb-2 text-xs text-red-700">{attachError}</p> : null}
         <div className="flex items-end gap-2">
-          <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => void attach(e.target.files)} />
+          <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => void attach(e.target.files)} />
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            disabled={busy || outOfRequests || attached.length >= MAX_ATTACHMENTS}
-            aria-label="Attach a photo, logo or document"
-            title="Attach a photo, logo or document"
+            disabled={busy || opening || outOfRequests || attached.length >= MAX_ATTACHMENTS}
+            aria-label="Attach a photo, logo, menu or PDF"
+            title="Attach a photo, logo, menu or PDF"
             className="h-[44px] rounded-full px-3 text-lg text-koi-ink/60 ring-1 ring-koi-ink/10 hover:bg-koi-paper disabled:opacity-40"
           >
             📎

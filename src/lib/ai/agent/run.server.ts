@@ -4,7 +4,7 @@
 // written here. The API route and the evaluation script both call this. Relative imports only.
 import { extractJson } from "../groq.server.ts";
 import { aiChatWithInfo, aiToolChat, assistantSeesImages, toolCallingModel } from "../llm.server.ts";
-import { describeAttachments, enrichProductImages } from "../productImages.server.ts";
+import { describeAttachments, enrichProductImages, transcribeDocuments } from "../productImages.server.ts";
 import { SAMPLING } from "../prompts/rules.ts";
 import { effortFor, type AssistantMessage, type AssistantResult, type SiteSnapshot } from "../siteAssistant.ts";
 import { runToolLoop } from "./loop.ts";
@@ -26,6 +26,8 @@ export type TurnMeta = {
   reads?: string[];
   /** The tool-calling path failed and the JSON path answered instead. */
   fellBack?: boolean;
+  /** Why the last change was turned down, if one was. */
+  refusal?: string | null;
 };
 
 export type TurnInput = {
@@ -52,20 +54,21 @@ function ownerTextOf(messages: AssistantMessage[]): string {
   return messages.filter((m) => m.role === "user").map((m) => m.content).join("\n");
 }
 
+/** What each file shows, for a model that cannot see them. The text of documents is given separately. */
 async function notesFor(attachments: Attachment[], describe: boolean, env: Env, fetchImpl?: typeof fetch): Promise<AttachmentNote[]> {
-  if (!attachments.length) return [];
-  const seen = describe ? await describeAttachments(attachments, { env, fetch: fetchImpl }) : [];
-  return attachments.map((a, i) => ({
-    kind: a.kind,
-    note: describe ? seen[i] || UNSEEN_NOTE : undefined,
-  }));
+  if (!describe) return attachments.map((a) => ({ kind: a.kind }));
+  const pictures = attachments.filter((a) => a.kind !== "document");
+  const seen = await describeAttachments(pictures, { env, fetch: fetchImpl });
+  return attachments.map((a) => ({ kind: a.kind, note: a.kind === "document" ? undefined : seen[pictures.indexOf(a)] || UNSEEN_NOTE }));
 }
 
 async function runTools(input: TurnInput, env: Env): Promise<AssistantResult & { meta: TurnMeta }> {
   const { snapshot, messages, focusPage, attachments = [], readEnv, deadline } = input;
   const seesImages = assistantSeesImages(env);
-  const notes = await notesFor(attachments, !seesImages, env, input.fetch);
-  const { system, user } = buildAgentPrompt({ snapshot, messages, focusPage, attachments: notes });
+  const reading = transcribeDocuments(attachments, { env, fetch: input.fetch });
+  // A model that sees the file itself can start at once; its prices are checked against the text when it answers.
+  const [notes, fileText] = await Promise.all([notesFor(attachments, !seesImages, env, input.fetch), seesImages ? "" : reading]);
+  const { system, user } = buildAgentPrompt({ snapshot, messages, focusPage, attachments: notes, fileText });
   const collector = new ProposalCollector(snapshot, ownerTextOf(messages), attachments);
   const last = messages[messages.length - 1]?.content ?? "";
   let served: { provider: string; model: string } | undefined;
@@ -80,17 +83,23 @@ async function runTools(input: TurnInput, env: Env): Promise<AssistantResult & {
         { env, fetch: input.fetch },
       );
       served = { provider: turn.provider, model: turn.model };
+      if (turn.calls.length) collector.readFile(await reading);
       return turn;
     },
   });
-  return { ...collector.result(loop.reply), meta: { path: "tools", ...served, steps: loop.steps, reads: loop.reads } };
+  return { ...collector.result(loop.reply), meta: { path: "tools", ...served, steps: loop.steps, reads: loop.reads, refusal: collector.refusal } };
 }
+
+/** Plain words that talk of a change waiting for the owner ("Here are today's orders" is not one). */
+const CLAIMS_CHANGE = /\btap apply\b|\b(this|the|each) card\b|\bi(?:'|’)ve (added|put|made|changed|updated|set|removed)\b/i;
 
 async function runJson(input: TurnInput, env: Env): Promise<AssistantResult & { meta: TurnMeta }> {
   const { snapshot, messages, focusPage, attachments = [], readEnv, deadline } = input;
   const last = messages[messages.length - 1]?.content ?? "";
-  const [notes, preloaded] = await Promise.all([notesFor(attachments, true, env, input.fetch), preloadReads(readEnv, last)]);
-  const { system, user } = buildAssistantPrompt({ snapshot, messages, focusPage, attachments: notes, preloaded });
+  const [notes, fileText, preloaded] = await Promise.all([
+    notesFor(attachments, true, env, input.fetch), transcribeDocuments(attachments, { env, fetch: input.fetch }), preloadReads(readEnv, last),
+  ]);
+  const { system, user } = buildAssistantPrompt({ snapshot, messages, focusPage, attachments: notes, fileText, preloaded });
   const reserve = input.skipProductPhotos ? 1000 : PHOTO_RESERVE_MS;
   const reply = await aiChatWithInfo(
     {
@@ -108,9 +117,13 @@ async function runJson(input: TurnInput, env: Env): Promise<AssistantResult & { 
   try {
     raw = extractJson(reply.text);
   } catch {
-    throw new AssistantOutputError("The AI gave a garbled answer.");
+    // Asked a question, the model sometimes just answers it in plain words: that is a good reply. Broken JSON,
+    // or words that promise a change nobody can apply, are not.
+    if (!reply.text.trim() || /[{}]/.test(reply.text) || CLAIMS_CHANGE.test(reply.text)) throw new AssistantOutputError("The AI gave a garbled answer.");
+    raw = { reply: reply.text, actions: [] };
   }
-  return { ...parseAssistantOutput(raw, snapshot, ownerTextOf(messages), attachments), meta: { path: "json", provider: reply.provider, model: reply.model } };
+  const { refusal, ...answer } = parseAssistantOutput(raw, snapshot, ownerTextOf(messages), attachments, fileText);
+  return { ...answer, meta: { path: "json", provider: reply.provider, model: reply.model, refusal } };
 }
 
 export async function runAssistantTurn(input: TurnInput): Promise<AssistantResult & { meta: TurnMeta }> {

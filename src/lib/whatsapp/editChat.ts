@@ -3,9 +3,11 @@
 // written until the owner taps Approve. Every applied change gets an Undo button.
 // Pure: all IO through `deps`. Relative imports only (Node test runner).
 import type { ApplyResult, UndoRecord, UndoResult } from "../ai/assistantApplyCore.ts";
-import type { Attachment, AttachmentKind } from "../ai/agent/types.ts";
+import type { Attachment } from "../ai/agent/types.ts";
+import { cardChanges, cardHeading, cardItems, cardNotes, showsAtOnce, takenDown } from "../ai/actionCard.ts";
+import { guessAttachmentKind } from "../ai/agent/attachments.ts";
 import { priceChanges, wasPricesRemoved } from "../ai/priceAdjust.ts";
-import type { AssistantAction, AssistantMessage, AssistantResult } from "../ai/siteAssistant.ts";
+import { isProductAction, type AssistantAction, type AssistantMessage, type AssistantResult } from "../ai/siteAssistant.ts";
 import type { ChatContext, PendingAction, SendResult, UserSite } from "./inbound.ts";
 import type { ButtonEvent, MediaEvent, TextEvent } from "./webhookPayload.ts";
 
@@ -64,7 +66,9 @@ export const EDIT_COPY = {
     "• Change my opening hours to 9am to 6pm",
     "• Add a FAQ about delivery",
     "• Add jollof rice to the menu for ₦3,500",
-    "Send a photo with a caption to add it, or a voice note.",
+    "• Raise all my prices by 10%",
+    "• Who ordered today?",
+    "Send a photo with a caption, a photo of your price list, or a voice note.",
     "Nothing changes until you tap Approve. Tap Undo to reverse a change.",
     "Commands: SITE (switch site), UNDO (last change), NEW (fresh chat), STOP (pause alerts).",
   ].join("\n"),
@@ -75,6 +79,7 @@ export const EDIT_COPY = {
   thinking: "On it…",
   approveBody: (summary: string, where: string) => `Proposed change${where ? ` (${where})` : ""}:\n${summary}`,
   applied: (summary: string, live: boolean) => `✅ Done: ${summary}${live ? "\nIt's live on your site now." : "\nSaved. Publish from your dashboard when you're ready."}`,
+  takenDown: (summary: string) => `✅ Done: ${summary}\nVisitors can't see it any more. Tap Undo to bring it back.`,
   skipped: "Skipped. Nothing was changed.",
   undone: "↩️ Undone. Your site is back as it was.",
   nothingToUndo: "There's no recent change to undo.",
@@ -91,6 +96,7 @@ export const EDIT_COPY = {
   voiceFailed: "I couldn't make out that voice note. Please try again or type it.",
   mediaFailed: "I couldn't save that file. Please try again.",
   resendPhoto: "Pick the site above, then send the photo again.",
+  sendPages: "I can't open files here yet, but I can read photos of them. Send a clear photo or screenshot of each page and tell me what to do with it. You can also attach a PDF to Ask AI on your dashboard.",
   unsupportedMedia: "I can read text, photos and voice notes. Please send one of those.",
 };
 
@@ -106,15 +112,28 @@ export function whereLabel(a: AssistantAction): string {
   if (a.type === "update_profile") return "business details";
   if (a.type === "add_page") return "new page, draft";
   if (a.type === "add_blog_post") return a.post.publish ? "blog, will publish" : "blog draft";
-  if (a.type === "add_product" || a.type === "update_product" || a.type === "set_stock" || a.type === "adjust_prices") return "shop";
-  return "";
+  if (a.type === "update_blog_post" || a.type === "set_post_status") return a.postLive ? "blog, live" : "blog draft";
+  if (a.type === "adjust_prices" && a.lists?.length) return cardHeading(a).toLowerCase();
+  if (a.type === "add_items" || a.type === "update_item" || a.type === "remove_items") return a.listLabel.toLowerCase();
+  if (a.type === "set_colors" || a.type === "set_logo") return "whole website";
+  return isProductAction(a.type) ? "shop" : "";
 }
 
 const PRICES_SHOWN = 10;
 
 /** What the approval card says. A price change lists real old and new prices, since there is no screen to open. */
 export function cardSummary(a: AssistantAction): string {
-  if (a.type !== "adjust_prices") return a.summary;
+  if (a.type !== "adjust_prices") {
+    const items = cardItems(a);
+    const lines = [
+      ...items.slice(0, PRICES_SHOWN).map((i) => `• ${i.name.slice(0, 50)}${i.price ? `: ${i.price}` : ""}`),
+      ...(items.length > PRICES_SHOWN ? [`…and ${items.length - PRICES_SHOWN} more.`] : []),
+      ...cardChanges(a).map((c) => `• ${c.path}: ${c.before.slice(0, 60)} → ${c.after.slice(0, 90)}`),
+      ...(a.type === "add_items" && a.keep.length ? [`The ${a.keep.length} already on your page stay too.`] : []),
+      ...cardNotes(a),
+    ];
+    return [a.summary, ...lines].join("\n");
+  }
   const all = priceChanges(a);
   const lines = all.slice(0, PRICES_SHOWN).map((c) => `• ${c.label.slice(0, 50)}: ${c.before} → ${c.after}`);
   if (all.length > PRICES_SHOWN) lines.push(`…and ${all.length - PRICES_SHOWN} more.`);
@@ -125,9 +144,11 @@ export function cardSummary(a: AssistantAction): string {
 
 /** Whether an applied change is visible to visitors straight away. */
 export function goesLive(a: AssistantAction): boolean {
+  if (a.type === "set_page_status") return a.publish;
   if ("pageLive" in a && typeof a.pageLive === "boolean") return a.pageLive;
   if (a.type === "add_page") return false;
   if (a.type === "add_blog_post") return a.post.publish;
+  if (a.type === "update_blog_post") return showsAtOnce(a);
   return true;
 }
 
@@ -209,7 +230,7 @@ export async function handleOwnerMedia(ev: MediaEvent, ctx: ChatContext, deps: E
     return runEdit(ctx, convo, heard.text.trim(), [], deps);
   }
   if (ev.type !== "image") {
-    await deps.sendText(ctx.phone, EDIT_COPY.unsupportedMedia, "reply", meta);
+    await deps.sendText(ctx.phone, ev.type === "document" ? EDIT_COPY.sendPages : EDIT_COPY.unsupportedMedia, "reply", meta);
     return true;
   }
   const site = await resolveSite(ctx, convo, deps);
@@ -224,7 +245,7 @@ export async function handleOwnerMedia(ev: MediaEvent, ctx: ChatContext, deps: E
     await deps.sendText(ctx.phone, EDIT_COPY.mediaFailed, "reply", { ...meta, siteId: site.siteId });
     return true;
   }
-  const kind: AttachmentKind = /\blogo\b/i.test(caption) ? "logo" : "photo";
+  const kind = guessAttachmentKind("", caption);
   return runEdit(ctx, { ...convo, siteId: site.siteId }, caption, [{ kind, url: stored.url, name: "whatsapp-photo" }], deps);
 }
 
@@ -367,7 +388,7 @@ export async function handleOwnerButton(ev: ButtonEvent, ctx: ChatContext, deps:
   await deps.transitionAction(action.id, "applying", "done", { ...payload, undo: applied.undo });
   await deps.sendButtons(
     ctx.phone,
-    EDIT_COPY.applied(payload.action.summary, goesLive(payload.action)).slice(0, 1024),
+    (takenDown(payload.action) ? EDIT_COPY.takenDown(payload.action.summary) : EDIT_COPY.applied(payload.action.summary, goesLive(payload.action))).slice(0, 1024),
     [{ id: `undo:${action.id}`, title: "Undo" }],
     "applied",
     siteMeta,

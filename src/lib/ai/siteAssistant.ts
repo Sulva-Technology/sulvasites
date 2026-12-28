@@ -13,6 +13,9 @@ import { clampSection, cleanCopyField, copyFacts, dedupeSection, fitSentence, ty
 import type { PhotoPlacement } from "./agent/photoPlacement.ts";
 import { sanitizeHtml } from "./rewrite.ts";
 import type { PriceAdjust } from "./priceAdjust.ts";
+import { filledByLists, renderLists, type ItemUpdate, type ListItem, type ListSnapshot, type NewItems } from "./listItems.ts";
+import { renderSettings, type SettingsChange, type ShopSettings } from "./shopSettings.ts";
+import { renderLook, type ColorChange, type SiteLook } from "./siteColors.ts";
 import {
   renderShop,
   type ImageChoice,
@@ -68,13 +71,37 @@ export type SiteSnapshot = {
   shop?: ShopSnapshot | null;
   /** The site's blog posts (newest first); absent when the blog table is unavailable. */
   blog?: BlogSnapshot | null;
+  /** The menu, services, timetable… kept in Business; absent when they cannot be read. */
+  lists?: ListSnapshot | null;
+  /** Delivery and collection; null when unavailable. */
+  shopSettings?: ShopSettings | null;
+  /** Saved colours and logo; null when unavailable. */
+  look?: (SiteLook & { logoAssetId: string | null }) | null;
+  /** False while the whole site is still switched off. Only Sulvatech turns it on. */
+  siteLive?: boolean;
 };
 
 export type BlogSnapshot = {
   /** Nav label of the blog, e.g. "Blog" or "Journal". */
   label: string;
-  posts: Array<{ title: string; slug: string; status: "draft" | "published" }>;
+  posts: Array<{ title: string; slug: string; status: "draft" | "published"; id?: string; /** Filled in when the assistant reads the post. */ content?: PostContent }>;
 };
+
+/** A saved blog post, as far as the assistant may read and change it. */
+export type PostContent = {
+  title: string;
+  excerpt: string;
+  body: string;
+  tags: string[];
+  seoTitle: string;
+  seoDescription: string;
+  cover: string;
+  coverAlt: string;
+};
+export type PostRef = { postId: string; postSlug: string; postTitle: string; postLive: boolean };
+
+/** Longest article whose text the assistant may edit: it has to see all of it, or the end would be lost. */
+export const MAX_EDITABLE_BODY = 10_500;
 
 /** A blog post the assistant wrote, ready to insert into blog_posts. */
 export type BlogPostDraft = {
@@ -90,7 +117,12 @@ export type BlogPostDraft = {
   publish: boolean;
 };
 
-type ActionBase = { id: string; summary: string };
+type ActionBase = {
+  id: string;
+  summary: string;
+  /** A price in here was read from the owner's file, not typed by them, so the card asks them to check it. */
+  fromFile?: boolean;
+};
 export type PageRef = { page: string; pageKind: "core" | "extra"; pageLabel: string; pageLive: boolean; pageUnpublishedEdits?: boolean };
 
 export type AssistantAction =
@@ -106,13 +138,24 @@ export type AssistantAction =
   | (ActionBase & { type: "add_product"; product: ProductDraft; categoryIsNew: boolean; imageOptions: ImageChoice[] })
   | (ActionBase & { type: "update_product"; productId: string; productName: string; before: ProductFields; after: ProductFields; categoryIsNew: boolean })
   | (ActionBase & { type: "set_stock"; productId: string; productName: string; changes: StockChange[] })
-  | (ActionBase & { type: "adjust_prices" } & PriceAdjust);
+  | (ActionBase & { type: "adjust_prices" } & PriceAdjust)
+  | (ActionBase & { type: "add_product_photos"; productId: string; productName: string; photos: Array<{ url: string; alt: string }>; first: boolean })
+  | (ActionBase & { type: "add_items" } & NewItems)
+  | (ActionBase & { type: "update_item" } & ItemUpdate)
+  | (ActionBase & { type: "remove_items"; listLabel: string; items: ListItem[]; emptied: boolean })
+  | (ActionBase & { type: "update_shop_settings" } & SettingsChange)
+  | (ActionBase & { type: "set_colors" } & ColorChange)
+  | (ActionBase & { type: "set_logo"; /** null removes the logo. */ photo: { url: string; alt: string } | null; beforeAssetId: string | null })
+  | (ActionBase & PageRef & { type: "set_page_status"; publish: boolean })
+  | (ActionBase & PostRef & { type: "update_blog_post"; before: Partial<PostContent>; after: Partial<PostContent> })
+  | (ActionBase & PostRef & { type: "set_post_status"; publish: boolean });
+
+const SHOP_ACTIONS = new Set(["add_product", "update_product", "set_stock", "adjust_prices", "add_product_photos", "add_items", "update_item", "remove_items", "update_shop_settings"]);
 
 export type { ImageChoice, ProductDraft, ProductFields, ShopSnapshot, StockChange };
 
-/** Actions that change the shop rather than the site's pages. They have their own, larger cap. */
-export const isProductAction = (type: unknown): boolean =>
-  type === "add_product" || type === "update_product" || type === "set_stock" || type === "adjust_prices";
+/** Actions that change the shop or the owner's lists rather than the site's pages. They have their own, larger cap. */
+export const isProductAction = (type: unknown): boolean => SHOP_ACTIONS.has(type as string);
 
 export type AssistantResult = { reply: string; actions: AssistantAction[] };
 
@@ -296,7 +339,7 @@ export function assistantFacts(snapshot: SiteSnapshot, ownerText: string): CopyF
   brief.businessName = snapshot.businessName;
   const p = snapshot.profile;
   brief.contact = { ...brief.contact, ...pickContact(p) };
-  brief.notes = [ownerText, Object.values(p).join(" "), JSON.stringify(snapshot.pages.map((x) => x.data)), renderShop(snapshot.shop)].join(" ");
+  brief.notes = [ownerText, Object.values(p).join(" "), JSON.stringify(snapshot.pages.map((x) => x.data)), renderShop(snapshot.shop), renderLists(snapshot.lists, snapshot.templateKey), renderSettings(snapshot.shopSettings)].join(" ");
   return copyFacts(brief);
 }
 
@@ -413,6 +456,72 @@ export function shapeBlogPost(raw: Record<string, unknown>, facts: CopyFacts, ta
     seoDescription: fitSentence(cleanCopyField(clip(raw.seoDescription, 400), "description", facts), BUDGETS.seoDescription),
     publish: raw.publish === true,
   };
+}
+
+function blocksCleaned(html: string, before: string, facts: CopyFacts): string {
+  const kept = htmlToText(before);
+  // Only new or changed paragraphs go through the quality gate; the owner's own sentences stay word for word.
+  return html.replace(/<(p|h2|h3|li|blockquote)\b[^>]*>[\s\S]*?<\/\1>/g, (block) => {
+    const text = htmlToText(block);
+    return !text || kept.includes(text) ? block : cleanCopyField(block, "body", facts);
+  });
+}
+
+const pictures = (html: string) => [...html.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]!);
+
+/** A change to a saved post: only what differs. A sentence instead when the edit would lose something. */
+export function shapePostUpdate(
+  raw: Record<string, unknown>,
+  now: PostContent,
+  facts: CopyFacts,
+  cover: { url: string; alt: string } | null,
+): { before: Partial<PostContent>; after: Partial<PostContent> } | string | null {
+  const next: PostContent = { ...now };
+  const line = (v: unknown, max: number, key: string) => fitSentence(cleanCopyField(clip(v, max * 3), key, facts), max);
+  if (typeof raw.title === "string") next.title = line(raw.title, 160, "title") || now.title;
+  if (typeof raw.excerpt === "string") next.excerpt = line(raw.excerpt, 200, "excerpt") || now.excerpt;
+  if (typeof raw.seoTitle === "string") next.seoTitle = line(raw.seoTitle, BUDGETS.seoTitle, "title") || now.seoTitle;
+  if (typeof raw.seoDescription === "string") next.seoDescription = line(raw.seoDescription, BUDGETS.seoDescription, "description") || now.seoDescription;
+  if (Array.isArray(raw.tags)) next.tags = cleanTags(raw.tags);
+  if (cover) [next.cover, next.coverAlt] = [cover.url, cover.alt];
+  if (typeof raw.body === "string" && raw.body.trim()) {
+    if (now.body.length > MAX_EDITABLE_BODY) return "This article is too long for me to edit its text safely. Open it in Dashboard, Blog to change it there.";
+    const body = sanitizePostHtml(blocksCleaned(sanitizePostHtml(raw.body.slice(0, MAX_POST_BODY_CHARS)), now.body, facts));
+    if (pictures(now.body).some((p) => !pictures(body).includes(p))) return "That edit would lose a picture in your article. Tell me the exact part to change and I'll leave the rest alone.";
+    if (htmlToText(body).trim()) next.body = body;
+  }
+  const before: Record<string, unknown> = {};
+  const after: Record<string, unknown> = {};
+  for (const k of Object.keys(next) as Array<keyof PostContent>) {
+    if (sameJson(now[k], next[k])) continue;
+    before[k] = now[k];
+    after[k] = next[k];
+  }
+  return Object.keys(after).length ? { before, after } : null;
+}
+
+const POST_LABELS: Record<keyof PostContent, string> = {
+  title: "Title", excerpt: "Short intro", body: "Article", tags: "Topics", seoTitle: "Google title", seoDescription: "Google description", cover: "Cover picture", coverAlt: "What the cover shows",
+};
+
+/** Each changed part of a post before and after, as plain text. */
+export function postChanges(before: Partial<PostContent>, after: Partial<PostContent>): Array<{ path: string; before: string; after: string }> {
+  const show = (k: keyof PostContent, v: unknown) =>
+    k === "body" ? htmlToText(String(v ?? "")) : k === "cover" ? (v ? "a picture" : "(none)") : (Array.isArray(v) ? v.join(", ") : String(v ?? "")) || "(none)";
+  return (Object.keys(after) as Array<keyof PostContent>)
+    .filter((k) => k !== "coverAlt" || !("cover" in after))
+    .map((k) => ({ path: POST_LABELS[k], before: show(k, before[k]), after: k === "cover" ? "your photo" : show(k, after[k]) }));
+}
+
+/** Everything besides the pages the prompt needs up front: lists, delivery, colours. */
+export function renderExtras(s: SiteSnapshot): string {
+  const live = s.siteLive === false ? "The whole site is still switched off, so visitors see nothing yet; the Sulva Sites team turns it on." : "";
+  return [renderLists(s.lists, s.templateKey), renderSettings(s.shopSettings), renderLook(s.templateKey, s.look, Boolean(s.look?.logoAssetId)), live].filter(Boolean).join("\n");
+}
+
+/** Name of the list that fills this kind of section on the pages, if one does. */
+export function listBehind(s: SiteSnapshot, type: Section["type"]): string | null {
+  return type === "services" || type === "team" || type === "use_cases" ? (filledByLists(s.lists, s.templateKey)[type] ?? null) : null;
 }
 
 /** The blog for the prompt: label, address and existing posts (so the assistant doesn't repeat one). */

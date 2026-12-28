@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { reportIfFailed } from "@/lib/alerts/report.server";
 import { requireServiceClient } from "@/lib/shop/serviceClient.server";
+import { purgeUnmet } from "@/lib/ai/unmet.server";
 import { drainWhatsAppEvents } from "@/lib/whatsapp/eventQueue.server";
 
 export const runtime = "nodejs";
@@ -22,5 +23,6 @@ async function run(request: Request): Promise<Response> {
   const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60_000).toISOString();
   const purge = await db.from("wa_event_queue").delete().in("status", ["done", "review"]).lt("finished_at", cutoff);
   if (purge.error) console.error("[whatsapp] event queue retention failed", purge.error.code);
+  await purgeUnmet(db);
   return NextResponse.json({ processed });
 }

@@ -15,7 +15,7 @@ const IDEAL = {
   "pidgin-vague": { actions: [{ type: "edit_section", page: "home", section: 0, content: { headline: "Home-cooked jollof in Lekki" } }] },
   "pidgin-google": { actions: [{ type: "set_seo", page: "home", title: "Mama's Kitchen | Home-cooked food in Lekki", description: "Order jollof, soups and small chops for homes, offices and parties in Lekki Phase 1." }] },
   "new-dish": { reply: "How much do you sell the chicken suya for?", actions: [] },
-  colour: { reply: "Message Sulva Sites support and they will change it for you.", actions: [] },
+  colour: { actions: [{ type: "set_colors", main: "#1f6f4a", dark: "#12352a" }] },
   picture: { reply: "Send me the new photo right here and I can put it on your page.", actions: [] },
   phone: { actions: [{ type: "update_profile", fields: { phone: "0803 555 1234" } }] },
   hours: { actions: [{ type: "update_profile", fields: { hours: "Mon–Sat · 8:00–21:00\nSun · Closed" } }] },
@@ -72,14 +72,33 @@ const IDEAL = {
   "prices-pidgin": { actions: [{ type: "adjust_prices", direction: "up", percent: 15, all: false, categories: ["Drinks"] }] },
   "prices-except": { actions: [{ type: "adjust_prices", direction: "down", percent: 10, all: true, exceptProductIds: ["prod-1"] }] },
   "prices-no-figure": { reply: "By how much? For example, 10% or 20%.", actions: [] },
+  "menu-prices-up": { actions: [{ type: "adjust_prices", direction: "up", percent: 10, all: false, lists: ["menu_item"] }] },
+  "naira-everything": { actions: [{ type: "adjust_prices", direction: "up", amount: 500, all: true }] },
+  "menu-remove": { actions: [{ type: "remove_items", itemIds: ["item-2"] }] },
+  "menu-add": { actions: [{ type: "add_items", kind: "menu_item", items: [{ name: "Asun", price: 4000, fields: { category: "Grill" } }, { name: "Catfish pepper soup", price: 6500, fields: { category: "Soups" } }] }] },
+  "menu-finished": { actions: [{ type: "update_item", itemId: "item-3", active: false }] },
+  "delivery-fee": { actions: [{ type: "update_shop_settings", deliveryFee: 2000 }] },
+  "pickup-off": { actions: [{ type: "update_shop_settings", pickup: false }] },
+  "new-colours": { actions: [{ type: "set_colors", main: "#722f37", dark: "#1b2a49" }] },
+  "use-logo": { actions: [{ type: "set_logo", photo: 1 }] },
+  "publish-menu": { actions: [{ type: "set_page_status", page: "menu", publish: true }] },
+  "blog-title": { actions: [{ type: "update_blog_post", post: "party-jollof", title: "Party jollof, the Mama way" }] },
+  "blog-publish": { actions: [{ type: "set_post_status", post: "new-kitchen", publish: true }] },
+  "product-photos": { actions: [{ type: "add_product_photos", productId: "prod-3", photos: [1] }] },
+  "who-ordered": { reply: "Two orders today: Tunde Bello and Amaka Obi.", actions: [] },
+  "who-booked": { reply: "One: Kemi Ade, a table for four tomorrow.", actions: [] },
+  "who-messaged": { reply: "Bisi asked if you cater for 50 people.", actions: [] },
+  "no-refunds": { reply: "Refunds are yours to do. Open Shop, then Orders.", actions: [] },
+  "no-bank": { reply: "Open Shop, then Payments to change it.", actions: [] },
+  "no-delete-site": { reply: "Message Sulva Sites support for that.", actions: [] },
   "photo-replace": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
   "photo-empty-home": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
   "photo-banner": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
 };
 
-test("evaluation set: 33 cases, unique ids, fixture is valid", () => {
-  assert.equal(CASES.length, 33);
-  assert.equal(new Set(CASES.map((c) => c.id)).size, 33);
+test("evaluation set: 52 cases, unique ids, fixture is valid", () => {
+  assert.equal(CASES.length, 52);
+  assert.equal(new Set(CASES.map((c) => c.id)).size, 52);
   for (const p of fixtureSite().pages) assert.ok(validatePageData(p.data).ok, p.key);
 });
 

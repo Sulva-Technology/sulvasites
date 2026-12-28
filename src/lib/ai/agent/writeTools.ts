@@ -24,6 +24,7 @@ import {
   isRecord,
   isSectionType,
   layoutOptions,
+  listBehind,
   pageRef,
   polishSection,
   profileFieldLabel,
@@ -31,13 +32,18 @@ import {
   shapeBlogPost,
   shapeEditedSection,
   shapeNewSection,
+  shapePostUpdate,
   shapeProfileUpdate,
   type AssistantAction,
   type AssistantResult,
+  type PostRef,
   type SiteSnapshot,
 } from "../siteAssistant.ts";
-import { describePriceAdjust, shapePriceAdjust } from "../priceAdjust.ts";
-import { MAX_PRODUCT_ACTIONS, describeProduct, shapeNewProduct, shapeProductUpdate, shapeStockUpdate } from "../shopAssistant.ts";
+import { MAX_NEW_ITEMS, matchExisting, shapeItemRemoval, shapeItemUpdate, shapeNewItems } from "../listItems.ts";
+import { describeSettings, shapeSettings } from "../shopSettings.ts";
+import { shapeColors } from "../siteColors.ts";
+import { describePriceAdjust, shapeExactPrices, shapePriceAdjust } from "../priceAdjust.ts";
+import { MAX_PRODUCT_ACTIONS, describeProduct, ownerNumbers, shapeNewProduct, shapeProductUpdate, shapeStockUpdate } from "../shopAssistant.ts";
 import type { Attachment, JsonSchema, ToolSpec } from "./types.ts";
 
 type DistributiveOmit<T, K extends keyof never> = T extends unknown ? Omit<T, K> : never;
@@ -49,6 +55,8 @@ export type ActionType = AssistantAction["type"];
 export type ProposalState = {
   snapshot: SiteSnapshot;
   ownerText: string;
+  /** The owner's words plus the text read from a price list they attached: both may vouch for a price of an item or product. */
+  said: string;
   /** Files the owner attached, already in the site's storage. The only photos a proposal can use. */
   attachments: Attachment[];
   /** Pictures already spoken for in this answer, so two photos never replace the same one. */
@@ -65,6 +73,10 @@ export type ProposalState = {
   takenPostTitles: string[];
   postCount: number;
   hasProfileUpdate: boolean;
+  /** One-off changes already in this answer: "colors", "logo", "settings", "page:menu", "post:my-post", "item:<id>", "photos:<id>". */
+  done: Set<string>;
+  /** Items added to a list in this answer. */
+  takenItems: Set<string>;
 };
 
 export type WriteTool = {
@@ -105,7 +117,14 @@ const editSection: WriteTool = {
     const slot = `${page.key}:${index}`;
     if (st.editedSections.has(slot)) return null;
     if (isRecord(a.content) && a.content.type !== undefined && a.content.type !== before.type) return null;
-    const after = polishSection(shapeEditedSection(before, a.content), before, st.facts);
+    let after = polishSection(shapeEditedSection(before, a.content), before, st.facts);
+    // Visitors see the owner's list here, not the page's own items, so an edit to those would change nothing.
+    const list = listBehind(st.snapshot, before.type);
+    if (list) {
+      const own = before.type === "team" ? { members: before.members } : { items: (before as { items: unknown }).items };
+      after = { ...after, ...own } as Section;
+      if (sameJson(before, after)) return `What visitors see there comes from your ${list} list. Tell me which one to change and I'll change it in the list.`;
+    }
     if (sameJson(before, after)) return null;
     st.editedSections.add(slot);
     return { type: "edit_section", ...pageRef(st.snapshot, page), sectionIndex: index, before, after, summary: summary || `Update the ${SECTION_LABEL_FOR[before.type]} section` };
@@ -388,7 +407,7 @@ const addProduct: WriteTool = {
   ),
   propose(a, st, summary) {
     if (!st.snapshot.shop) return null;
-    const made = shapeNewProduct(a, st.snapshot.shop, st.ownerText, st.facts, st.takenSlugs, st.takenNames);
+    const made = shapeNewProduct(a, st.snapshot.shop, st.said, st.facts, st.takenSlugs, st.takenNames);
     if (!made) return null;
     st.takenSlugs.push(made.product.slug);
     st.takenNames.push(made.product.name.toLowerCase());
@@ -417,7 +436,7 @@ const updateProduct: WriteTool = {
   ),
   propose(a, st, summary) {
     if (!st.snapshot.shop) return null;
-    const change = shapeProductUpdate(a, st.snapshot.shop, st.ownerText, st.facts);
+    const change = shapeProductUpdate(a, st.snapshot.shop, st.said, st.facts);
     if (!change || st.touchedProducts.has(`u:${change.product.id}`)) return null;
     st.touchedProducts.add(`u:${change.product.id}`);
     return {
@@ -462,29 +481,300 @@ const ids = (description: string): JsonSchema => ({ type: "array", items: { type
 const adjustPrices: WriteTool = {
   name: "adjust_prices",
   group: "shop",
-  description: "Raise or lower many shop prices by a percentage the owner stated. You give the percentage and which products; the new prices are worked out for you, options included.",
+  description:
+    "Raise or lower many prices at once, in the shop and on the owner's lists (menu, services, packages…), by a percentage or a fixed naira amount the owner stated. You say how much and which ones; the new prices are worked out for you, options included. Or give the exact new price of several things at once, from what the owner typed or their new price list.",
   jsonShape:
-    '{ "type": "adjust_prices", "direction": "up"|"down", "percent": number, "all": true for every product, else false, "categories": [category names from SHOP], "productIds": [ids from SHOP], "exceptCategories": [names], "exceptProductIds": [ids], "roundTo": 50 or 100, only when the owner asks for rounding }',
+    '{ "type": "adjust_prices", "direction": "up"|"down", "percent": number, or "amount": naira to add or take off, "all": true for every price in the shop and on the lists, else false, "lists": [list kinds from LISTS, or "shop" for every product], "categories": [category names from SHOP], "productIds": [PRODUCT or ITEM ids], "exceptCategories": [names], "exceptProductIds": [ids], "roundTo": 50 or 100, only when the owner asks for rounding } or, for exact new prices, { "type": "adjust_prices", "prices": [{ "id": PRODUCT or ITEM id, "price": naira }] }',
   parameters: params(
     {
       direction: { type: "string", enum: ["up", "down"], description: "up to raise prices, down to lower them." },
-      percent: num("The percentage the owner stated, e.g. 20 for 20%."),
-      all: bool("True only when the owner means every product. Otherwise false, with categories or productIds."),
-      categories: ids("Category names exactly as listed in SHOP."),
-      productIds: ids("Product ids exactly as shown in the SHOP block."),
+      percent: num("The percentage the owner stated, e.g. 20 for 20%. Leave out for a fixed amount."),
+      amount: num("The naira the owner wants added or taken off each price, e.g. 500. Leave out for a percentage."),
+      all: bool("True only when the owner means every price they have. Otherwise false, with lists, categories or productIds."),
+      lists: ids("Whole lists, by the kind shown in LISTS (e.g. menu_item), or \"shop\" for every product in the shop."),
+      categories: ids("Shop category names exactly as listed in SHOP."),
+      productIds: ids("Ids exactly as shown for a PRODUCT in SHOP or an ITEM in LISTS."),
       exceptCategories: ids("Categories the owner wants left alone."),
-      exceptProductIds: ids("Ids of products the owner wants left alone."),
+      exceptProductIds: ids("PRODUCT or ITEM ids the owner wants left alone."),
       roundTo: num("Round new prices to the nearest this many naira (5, 10, 50, 100, 500 or 1000). Only when the owner asks."),
+      prices: {
+        type: "array",
+        description: "Exact new prices instead of a percentage or amount; leave everything else out then.",
+        items: { type: "object", properties: { id: str("PRODUCT or ITEM id"), price: num("New price in naira") }, required: ["id", "price"], additionalProperties: false },
+      },
     },
-    ["direction", "percent", "all"],
+    [],
   ),
   propose(a, st) {
-    if (!st.snapshot.shop) return null;
-    const change = shapePriceAdjust(a, st.snapshot.shop, st.ownerText);
+    const { shop, lists, templateKey } = st.snapshot;
+    if (!shop && !lists) return null;
+    const change = Array.isArray(a.prices) && a.prices.length ? shapeExactPrices(a.prices, shop, lists, templateKey, st.said) : shapePriceAdjust(a, shop, st.ownerText, lists, templateKey);
     if (typeof change === "string") return change;
     if (change.lines.some((l) => st.repriced.has(l.id))) return "Some of those prices are already being changed in this answer.";
     for (const l of change.lines) st.repriced.add(l.id);
     return { type: "adjust_prices", ...change, summary: describePriceAdjust(change) };
+  },
+};
+
+/** The owner's Nth attached file. */
+const fileAt = (st: ProposalState, n: unknown) => st.attachments[Number(n) - 1] ?? null;
+const PHOTO_ARG: JsonSchema = { type: "integer", description: "Number of the owner's attached photo to use, if any." };
+
+/** Once per answer: false when this was already proposed. */
+function claim(st: ProposalState, key: string): boolean {
+  if (st.done.has(key)) return false;
+  st.done.add(key);
+  return true;
+}
+
+const addProductPhotos: WriteTool = {
+  name: "add_product_photos",
+  group: "shop",
+  description: "Add photos the owner attached to a product that is already in the shop.",
+  jsonShape: '{ "type": "add_product_photos", "productId": id from the SHOP block, "photos": [attachment numbers], "first": true to make it the main photo, "summary": string }',
+  parameters: params(
+    {
+      productId: str("Id exactly as shown in the SHOP block."),
+      photos: { type: "array", items: { type: "integer" }, description: "Numbers of the attached files. Leave out to use them all." },
+      first: bool("True when the owner wants it as the main photo, shown first."),
+    },
+    ["productId"],
+  ),
+  propose(a, st) {
+    const product = st.snapshot.shop?.products.find((p) => p.id === a.productId);
+    if (!product) return st.snapshot.shop ? "I couldn't find that product in your shop. Which one are the photos for?" : null;
+    const wanted = Array.isArray(a.photos) && a.photos.length ? a.photos.map((n) => fileAt(st, n)) : st.attachments;
+    const files = [...new Set(wanted.filter((f): f is Attachment => f !== null))];
+    if (!files.length) return `Send me the photo here and I'll add it to “${product.name}”.`;
+    if (product.imageCount + files.length > 10) return `“${product.name}” can have 10 photos and has ${product.imageCount}. Remove some on your products page first.`;
+    if (!claim(st, `photos:${product.id}`)) return null;
+    const what = files.length === 1 ? "your photo" : `${files.length} photos`;
+    return {
+      type: "add_product_photos", productId: product.id, productName: product.name,
+      photos: files.map((f) => ({ url: f.url, alt: product.name })), first: a.first === true,
+      summary: `Add ${what} to “${product.name}”`,
+    };
+  },
+};
+
+const ITEM_FIELDS: JsonSchema = obj("The list's other fields by name, exactly as LISTS names them, e.g. {\"category\": \"Soups\", \"description\": \"…\"}.");
+
+/** What the list checks need from the collector. */
+const shared = (st: ProposalState) => ({
+  lists: st.snapshot.lists!, templateKey: st.snapshot.templateKey, said: st.said, facts: st.facts, taken: st.takenItems,
+  photoUrl: (n: unknown) => (n === undefined || n === null ? null : (fileAt(st, n)?.url ?? null)),
+});
+
+const addItems: WriteTool = {
+  name: "add_items",
+  group: "shop",
+  description: "Add one or many items to one of the owner's lists (menu, services, timetable, doctors, programmes, packages, projects). They show on the website at once. Prices must be ones the owner typed or that are in the file they attached.",
+  jsonShape:
+    `{ "type": "add_items", "kind": list kind from LISTS, "items": [{ "name": string, "price": naira or null, "fields": { the list's other fields }, "photo": attachment number }] (up to ${MAX_NEW_ITEMS}), "keepCurrent": false only when these replace what the page shows now, "summary": string }`,
+  parameters: params(
+    {
+      kind: str("The list's kind, exactly as shown in LISTS."),
+      items: {
+        type: "array",
+        description: `Up to ${MAX_NEW_ITEMS} items, all in this one call.`,
+        items: {
+          type: "object",
+          properties: { name: str("Name"), price: { type: ["number", "null"], description: "Price in naira as the owner gave it; null when there is none." }, fields: ITEM_FIELDS, photo: PHOTO_ARG },
+          required: ["name"],
+          additionalProperties: false,
+        },
+      },
+      keepCurrent: bool("False only when the owner gave a full new list that replaces what the page shows now."),
+    },
+    ["kind", "items"],
+  ),
+  propose(a, st) {
+    if (!st.snapshot.lists) return null;
+    const made = shapeNewItems(a, shared(st), st.snapshot.pages.map((p) => p.data));
+    if (typeof made === "string") return made;
+    const names = made.items.length === 1 ? `“${made.items[0]!.name}”` : `${made.items.length} items`;
+    return { type: "add_items", ...made, summary: `Add ${names} to your ${made.listLabel} list` };
+  },
+};
+
+const updateItem: WriteTool = {
+  name: "update_item",
+  group: "shop",
+  description: "Change one item on the owner's lists: its name, price, description or other fields, its photo, or hide it (active:false) and show it again.",
+  jsonShape: '{ "type": "update_item", "itemId": id from LISTS, "newName": string, "price": naira or null for no price, "fields": { only the fields to change }, "active": boolean, "photo": attachment number, "summary": string }',
+  parameters: params(
+    {
+      itemId: str("ITEM id exactly as shown in LISTS."),
+      newName: str("New name"),
+      price: { type: ["number", "null"], description: "New price in naira as the owner gave it, or null to show no price." },
+      fields: ITEM_FIELDS,
+      active: bool("False hides it from the website; true shows it."),
+      photo: PHOTO_ARG,
+    },
+    ["itemId"],
+  ),
+  propose(a, st, summary) {
+    if (!st.snapshot.lists) return null;
+    const change = shapeItemUpdate(a, shared(st));
+    if (!change || typeof change === "string") return change;
+    if (!claim(st, `item:${change.itemId}`)) return null;
+    return { type: "update_item", ...change, summary: summary || `Update “${change.itemName}”` };
+  },
+};
+
+const removeItems: WriteTool = {
+  name: "remove_items",
+  group: "shop",
+  description: "Take items off the owner's lists for good, when they ask to remove or delete them. For \"finished\" or \"not available today\" use update_item with active:false instead.",
+  jsonShape: '{ "type": "remove_items", "itemIds": [ids from LISTS] }',
+  parameters: params({ itemIds: ids("ITEM ids exactly as shown in LISTS.") }, ["itemIds"]),
+  propose(a, st) {
+    if (!st.snapshot.lists) return null;
+    const gone = shapeItemRemoval(a, { lists: st.snapshot.lists, templateKey: st.snapshot.templateKey });
+    if (typeof gone === "string") return gone;
+    if (gone.items.some((i) => st.done.has(`item:${i.id}`))) return null;
+    for (const i of gone.items) st.done.add(`item:${i.id}`);
+    return { type: "remove_items", ...gone, summary: `Remove ${gone.items.length === 1 ? `“${gone.items[0]!.name}”` : `${gone.items.length} items`} from your ${gone.listLabel} list` };
+  },
+};
+
+const updateShopSettings: WriteTool = {
+  name: "update_shop_settings",
+  group: "shop",
+  description: "Change delivery fees, delivery areas, collection (pickup) and whether the shop is open. Fees must be ones the owner stated.",
+  jsonShape:
+    '{ "type": "update_shop_settings", "deliveryFee": naira for one fee everywhere, "sameEverywhere": true to replace the areas with that one fee, "areas": [{ "name": string, "fee": naira }] to add or change, "removeAreas": [names], "pickup": boolean, "pickupNote": string, "shopOpen": boolean }',
+  parameters: params(
+    {
+      deliveryFee: num("One fee for every delivery, in naira. 0 for free delivery."),
+      sameEverywhere: bool("True when the owner wants one fee instead of their delivery areas."),
+      areas: { type: "array", description: "Delivery areas to add or change. The others stay.", items: { type: "object", properties: { name: str("Area name"), fee: num("Fee in naira") }, required: ["name", "fee"], additionalProperties: false } },
+      removeAreas: ids("Names of areas to stop delivering to, as listed in DELIVERY."),
+      pickup: bool("Whether customers can collect their order."),
+      pickupNote: str("Where and when to collect, in the owner's words."),
+      shopOpen: bool("False closes the whole shop for now; true opens it. Only when the owner says so."),
+    },
+    [],
+  ),
+  propose(a, st) {
+    if (!st.snapshot.shopSettings) return null;
+    const change = shapeSettings(a, st.snapshot.shopSettings, st.ownerText);
+    if (!change || typeof change === "string") return change;
+    if (!claim(st, "settings")) return "Put every delivery change in one go.";
+    return { type: "update_shop_settings", ...change, summary: describeSettings(change) };
+  },
+};
+
+const setColors: WriteTool = {
+  name: "set_colors",
+  group: "site",
+  description: "Change the website's colours. Name them as #rrggbb; anything that would be hard to read is adjusted for you.",
+  jsonShape: '{ "type": "set_colors", "main": "#rrggbb" for buttons and links, "dark": "#rrggbb" for the dark bands and footer, "background": "#rrggbb" for the page, "reset": true to go back to the design\'s own colours, "summary": string }',
+  parameters: params(
+    {
+      main: str("#rrggbb for buttons, links and highlights."),
+      dark: str("#rrggbb for the dark bands and the footer. White text sits on it."),
+      background: str("#rrggbb for the page background. Only when the owner asks for the background."),
+      reset: bool("True to go back to the design's own colours."),
+    },
+    [],
+  ),
+  propose(a, st, summary) {
+    if (!st.snapshot.look) return null;
+    const change = shapeColors(a, st.snapshot.templateKey, st.snapshot.look);
+    if (!change || typeof change === "string") return change;
+    if (!claim(st, "colors")) return null;
+    return { type: "set_colors", ...change, summary: change.after === null ? "Go back to the design's own colours" : summary || "Change your website's colours" };
+  },
+};
+
+const setLogo: WriteTool = {
+  name: "set_logo",
+  group: "site",
+  description: "Use a file the owner attached as the website's logo, or remove the logo.",
+  jsonShape: '{ "type": "set_logo", "photo": attachment number, or "remove": true }',
+  parameters: params({ photo: { type: "integer", description: "Number of the owner's attached file." }, remove: bool("True to take the logo off the site.") }, []),
+  propose(a, st) {
+    const { look, businessName } = st.snapshot;
+    if (!look) return null;
+    const files = st.attachments.filter((f) => f.kind === "logo");
+    const file = a.remove === true ? null : (fileAt(st, a.photo) ?? (files.length === 1 ? files[0]! : null));
+    if (a.remove === true ? !look.logoAssetId : !file) return a.remove === true ? "There is no logo on your website right now." : "Send me your logo here as a picture and I'll put it on your website.";
+    if (!claim(st, "logo")) return null;
+    return { type: "set_logo", photo: file && { url: file.url, alt: `${businessName} logo` }, beforeAssetId: look.logoAssetId, summary: file ? "Use this as your logo" : "Take your logo off the website" };
+  },
+};
+
+const setPageStatus: WriteTool = {
+  name: "set_page_status",
+  group: "site",
+  description: "Publish a page (or its saved edits) so visitors can see it, or take a page off the website. Only when the owner asks.",
+  jsonShape: '{ "type": "set_page_status", "page": page key, "publish": true to put it live, false to take it down }',
+  parameters: params({ page: PAGE, publish: bool("True to put it live, false to take it down.") }, ["page", "publish"]),
+  propose(a, st) {
+    const page = findPage(st.snapshot, a.page);
+    if (!page || typeof a.publish !== "boolean") return null;
+    const ref = pageRef(st.snapshot, page);
+    if (!a.publish && page.key === "home" && page.kind === "core") return "Your home page is the front door of your website, so it stays up. To take the whole website down, message Sulva Sites support.";
+    if (a.publish && ref.pageLive) return `Your ${ref.pageLabel} page is already live, with nothing waiting to be published.`;
+    if (!a.publish && page.status !== "published") return `Your ${ref.pageLabel} page is not live, so visitors can't see it.`;
+    if (a.publish && !page.data.sections.length) return `Your ${ref.pageLabel} page is still empty. Shall I write it first?`;
+    if (!claim(st, `page:${page.key}`)) return null;
+    return { type: "set_page_status", ...ref, publish: a.publish, summary: a.publish ? (page.status === "published" ? `Put your saved changes to ${ref.pageLabel} live` : `Put your ${ref.pageLabel} page live`) : `Take your ${ref.pageLabel} page off the website` };
+  },
+};
+
+const POST: JsonSchema = str("The post's address as listed in BLOG, without /blog/.");
+
+function findPost(st: ProposalState, raw: unknown) {
+  const slug = typeof raw === "string" ? raw.replace(/^.*\/blog\//, "").trim() : "";
+  const post = st.snapshot.blog?.posts.find((p) => p.slug === slug);
+  return post?.id ? { post, ref: { postId: post.id, postSlug: post.slug, postTitle: post.title, postLive: post.status === "published" } satisfies PostRef } : null;
+}
+
+const updateBlogPost: WriteTool = {
+  name: "update_blog_post",
+  group: "site",
+  description: "Edit an existing blog post: title, intro, article text, topics, Google title and description, or its cover picture. Read it with get_blog_post first and send back the whole article when its text changes.",
+  jsonShape:
+    '{ "type": "update_blog_post", "post": post address from BLOG, "title": string, "excerpt": string, "body": the whole article html with your change, "tags": [string], "seoTitle": string, "seoDescription": string, "photo": attachment number for the cover, "summary": string } (only the parts to change)',
+  parameters: params(
+    {
+      post: POST, title: str("New title"), excerpt: str("New one-sentence intro"),
+      body: str("The whole article HTML with the change made. Keep every other paragraph and picture exactly as it is."),
+      tags: { type: "array", items: { type: "string" }, description: "The full list of topics." },
+      seoTitle: str("Google title"), seoDescription: str("Google description"),
+      photo: { type: "integer", description: "Number of the attached photo to use as the cover." },
+    },
+    ["post"],
+  ),
+  propose(a, st, summary) {
+    const hit = findPost(st, a.post);
+    if (!hit) return "Which blog post do you mean?";
+    if (!hit.post.content) return "I need to read that post first. Which one is it, by title?";
+    const now = hit.post.content;
+    const file = a.photo === undefined || a.photo === null ? null : fileAt(st, a.photo);
+    const facts = assistantFacts(st.snapshot, [st.ownerText, ...Object.values(now).flat()].join("\n"));
+    const change = shapePostUpdate(a, now, facts, file && { url: file.url, alt: now.title });
+    if (!change || typeof change === "string") return change;
+    if (!claim(st, `post:${hit.ref.postSlug}`)) return null;
+    return { type: "update_blog_post", ...hit.ref, ...change, summary: summary || `Edit “${hit.ref.postTitle}”` };
+  },
+};
+
+const setPostStatus: WriteTool = {
+  name: "set_post_status",
+  group: "site",
+  description: "Publish a blog post, or take one off the website (it is kept as a draft). Only when the owner asks.",
+  jsonShape: '{ "type": "set_post_status", "post": post address from BLOG, "publish": true to put it live, false to take it down }',
+  parameters: params({ post: POST, publish: bool("True to put it live, false to take it down.") }, ["post", "publish"]),
+  propose(a, st) {
+    const hit = findPost(st, a.post);
+    if (!hit) return "Which blog post do you mean?";
+    if (typeof a.publish !== "boolean") return null;
+    if (a.publish === hit.ref.postLive) return a.publish ? `“${hit.ref.postTitle}” is already live.` : `“${hit.ref.postTitle}” is not live, so visitors can't see it.`;
+    if (!claim(st, `status:${hit.ref.postSlug}`)) return null;
+    return { type: "set_post_status", ...hit.ref, publish: a.publish, summary: a.publish ? `Put “${hit.ref.postTitle}” live` : `Take “${hit.ref.postTitle}” off your blog` };
   },
 };
 
@@ -503,6 +793,16 @@ export const WRITE_TOOLS: { [K in ActionType]: WriteTool & { name: K } } = {
   update_product: updateProduct as WriteTool & { name: "update_product" },
   set_stock: setStock as WriteTool & { name: "set_stock" },
   adjust_prices: adjustPrices as WriteTool & { name: "adjust_prices" },
+  add_product_photos: addProductPhotos as WriteTool & { name: "add_product_photos" },
+  add_items: addItems as WriteTool & { name: "add_items" },
+  update_item: updateItem as WriteTool & { name: "update_item" },
+  remove_items: removeItems as WriteTool & { name: "remove_items" },
+  update_shop_settings: updateShopSettings as WriteTool & { name: "update_shop_settings" },
+  set_colors: setColors as WriteTool & { name: "set_colors" },
+  set_logo: setLogo as WriteTool & { name: "set_logo" },
+  set_page_status: setPageStatus as WriteTool & { name: "set_page_status" },
+  update_blog_post: updateBlogPost as WriteTool & { name: "update_blog_post" },
+  set_post_status: setPostStatus as WriteTool & { name: "set_post_status" },
 };
 
 export function writeToolList(): WriteTool[] {
@@ -523,7 +823,22 @@ export function jsonActionShape(): string {
   return `{\n  "reply": string,\n  "actions": [\n${writeToolList().map((t) => `    ${t.jsonShape}`).join(",\n")}\n  ]\n}`;
 }
 
-export type ProposeResult = { ok: true; action: AssistantAction } | { ok: false; reason: string };
+/** Words that tell the owner to go and look at a change. */
+const PROMISES = /\bcards?\b|\btap apply\b|\b(here (is|are)|i(?:'|’)ve (added|put|made|changed|updated|set))\b|\breview (it|them|and)\b/i;
+
+/** Prices a proposal would save, to tell the ones the owner typed from the ones read in their file. */
+function newPrices(a: AssistantAction): number[] {
+  const all = a.type === "add_product" ? [a.product.priceKobo, a.product.compareAtKobo, ...a.product.variants.map((v) => v.priceKobo)]
+    : a.type === "add_items" ? a.items.map((i) => i.price_kobo)
+      : a.type === "update_product" ? [a.after.priceKobo, a.after.compareAtKobo]
+        : a.type === "update_item" ? [a.after.priceKobo]
+          : a.type === "adjust_prices" ? a.lines.map((l) => l.to)
+            : [];
+  return all.filter((k): k is number => typeof k === "number" && k > 0);
+}
+
+/** `also` names the changes that came with it, such as the old items a new menu replaces. */
+export type ProposeResult = { ok: true; action: AssistantAction; also?: string[] } | { ok: false; reason: string };
 
 /**
  * Validates proposals from either path, numbers them and enforces the per-answer caps. A proposal
@@ -539,11 +854,16 @@ export class ProposalCollector {
   /** The owner's own words, which are never swapped for plainer ones. */
   private readonly own: string;
 
-  constructor(snapshot: SiteSnapshot, ownerText: string, attachments: Attachment[] = []) {
+  /** The owner attached a document whose text could not be read. */
+  private unread = false;
+
+  /** `fileText` is what was read from a menu or price list the owner attached. */
+  constructor(snapshot: SiteSnapshot, ownerText: string, attachments: Attachment[] = [], fileText = "") {
     this.own = [ownerText, snapshot.businessName, snapshot.profile.tagline, snapshot.profile.description].filter(Boolean).join("\n");
     this.st = {
       snapshot,
       ownerText,
+      said: ownerText,
       attachments,
       takenPhotoSlots: new Set(),
       facts: assistantFacts(snapshot, ownerText),
@@ -557,10 +877,41 @@ export class ProposalCollector {
       takenPostTitles: (snapshot.blog?.posts ?? []).map((x) => x.title.trim().toLowerCase()),
       postCount: 0,
       hasProfileUpdate: false,
+      done: new Set(),
+      takenItems: new Set(),
     };
+    this.readFile(fileText);
+  }
+
+  /** Adds the text of the owner's menu or price list: from here on its prices count as given. */
+  readFile(text: string) {
+    this.unread = !text && this.st.attachments.some((a) => a.kind === "document");
+    if (!text || this.st.said.includes(text)) return;
+    this.st.said = `${this.st.ownerText}\n${text}`;
+    this.st.facts = assistantFacts(this.st.snapshot, this.st.said);
   }
 
   propose(name: unknown, args: unknown): ProposeResult {
+    const first = this.proposeOne(name, args);
+    if (name !== "add_items" || !isRecord(args)) return first;
+    // A price list names dishes they already have: those get their new price instead of a second entry, and
+    // when it is their whole new menu the ones missing from it come off. Each is its own card.
+    const { repriced, missing, nothingNew } = matchExisting(args, this.st.snapshot.lists, this.st.said);
+    // The new items were turned down (a price is missing, say): change nothing until that is settled.
+    if (!first.ok && !nothingNew) return first;
+    const more = [
+      ...(repriced.length ? [this.proposeOne("adjust_prices", { prices: repriced })] : []),
+      ...(missing.length ? [this.proposeOne("remove_items", { itemIds: missing })] : []),
+    ].filter((r) => r.ok);
+    if (!more.length) return first;
+    // The new items take their place, so the list is not left empty.
+    for (const r of more) if (first.ok && r.action.type === "remove_items") r.action.emptied = false;
+    if (first.ok) return { ...first, also: more.map((r) => r.action.summary) };
+    this.refusal = null;
+    return { ...more[0]!, also: more.slice(1).map((r) => r.action.summary) };
+  }
+
+  private proposeOne(name: unknown, args: unknown): ProposeResult {
     if (!isWriteTool(name)) return { ok: false, reason: `There is no change called "${String(name).slice(0, 40)}".` };
     const tool: WriteTool = WRITE_TOOLS[name];
     const a = isRecord(args) ? args : {};
@@ -582,13 +933,17 @@ export class ProposalCollector {
     if (tool.group === "shop") this.shopCount++;
     else this.siteCount++;
     const action = { ...draft, id: `a${this.actions.length + 1}` } as AssistantAction;
+    if (this.st.said !== this.st.ownerText) {
+      const typed = ownerNumbers(this.st.ownerText);
+      if (newPrices(action).some((kobo) => !typed.has(kobo / 100))) action.fromFile = true;
+    }
     this.actions.push(action);
     return { ok: true, action };
   }
 
   /** "20% on everything, but the bag to 15,000": the price the owner gave wins over the percentage. */
   private settlePrices(): AssistantAction[] {
-    const own = new Set(this.actions.flatMap((a) => (a.type === "update_product" && ("priceKobo" in a.after || "compareAtKobo" in a.after) ? [a.productId] : [])));
+    const own = new Set(this.actions.flatMap((a) => (a.type === "update_product" && ("priceKobo" in a.after || "compareAtKobo" in a.after) ? [a.productId] : a.type === "update_item" && "priceKobo" in a.after ? [a.itemId] : [])));
     return this.actions.flatMap((a) => {
       if (a.type !== "adjust_prices" || !a.lines.some((l) => own.has(l.productId))) return [a];
       const next = { ...a, lines: a.lines.filter((l) => !own.has(l.productId)) };
@@ -598,6 +953,10 @@ export class ProposalCollector {
 
   result(reply: unknown): AssistantResult {
     const text = typeof reply === "string" ? plainReply(reply, this.own).slice(0, MAX_REPLY_CHARS) : "";
+    // The reply was written as if the change had gone through; the owner would look for a card that is not there.
+    if (!this.actions.length && this.refusal && PROMISES.test(text)) {
+      return { reply: this.unread ? "I couldn't read that file clearly. Send a closer, brighter photo of it, or type the items and prices here and I'll add them." : this.refusal, actions: [] };
+    }
     const fallback = this.actions.length
       ? "Here is what I suggest. Review each change and tap Apply on the ones you like."
       : "I did not get that one. Try saying it another way, like you would to a friend: \"change my phone number\" or \"make the first page shorter\".";
@@ -609,11 +968,11 @@ export class ProposalCollector {
  * Turns a JSON-in-text answer into validated actions. Anything malformed, pointing at a page or
  * section that does not exist, or making no change is dropped rather than shown to the owner.
  */
-export function parseAssistantOutput(raw: unknown, snapshot: SiteSnapshot, ownerText = "", attachments: Attachment[] = []): AssistantResult {
-  const collector = new ProposalCollector(snapshot, ownerText, attachments);
+export function parseAssistantOutput(raw: unknown, snapshot: SiteSnapshot, ownerText = "", attachments: Attachment[] = [], fileText = ""): AssistantResult & { refusal: string | null } {
+  const collector = new ProposalCollector(snapshot, ownerText, attachments, fileText);
   const obj = isRecord(raw) ? raw : {};
   const rawActions = Array.isArray(obj.actions) ? obj.actions.slice(0, (MAX_ACTIONS + MAX_PRODUCT_ACTIONS) * 2) : [];
   for (const a of rawActions) if (isRecord(a)) collector.propose(a.type, a);
   // One answer, no second turn: the reply was written before the change was turned down, so it may promise one.
-  return collector.result(collector.actions.length === 0 && collector.refusal ? collector.refusal : obj.reply);
+  return { ...collector.result(collector.actions.length === 0 && collector.refusal ? collector.refusal : obj.reply), refusal: collector.refusal };
 }

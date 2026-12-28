@@ -69,17 +69,17 @@ test("scope: categories, single products and exceptions", () => {
 
 test("anything unclear refuses instead of repricing more than was meant", () => {
   const no = (args, text = SAID) => { const r = ask(text, args); assert.equal(r.ok, false, JSON.stringify(args)); return r.reason; };
-  assert.match(no({ ...UP20, percent: 25 }), /percentage/);
-  assert.match(no(UP20, "increase all prices"), /percentage/);
+  assert.match(no({ ...UP20, percent: 25 }), /How much/);
+  assert.match(no(UP20, "increase all prices"), /How much/);
   assert.match(no({ ...UP20, direction: "sideways" }), /up or down/);
-  assert.match(no({ direction: "up", percent: 20 }), /every product/);
-  assert.match(no({ ...UP20, categories: ["Bags"] }), /every product/, "all and a category contradict");
+  assert.match(no({ direction: "up", percent: 20 }), /every price/);
+  assert.match(no({ ...UP20, categories: ["Bags"] }), /every price/, "all and a category contradict");
   assert.match(no({ direction: "up", percent: 20, all: false, categories: ["Hats"] }), /Hats/);
   assert.match(no({ ...UP20, exceptProductIds: ["nope"] }), /couldn't find/);
   assert.match(no({ direction: "down", percent: 100, all: true }, "100% off"), /by that much/);
   const big = shopFromRows({ ...rows(), total: 5000 });
   assert.match(ask(SAID, UP20, snap(big)).reason, /too many products/);
-  assert.match(ask(SAID, UP20, snap(shopFromRows({ categories: [], products: [], variants: [] }))).reason, /no products/);
+  assert.match(ask(SAID, UP20, snap(shopFromRows({ categories: [], products: [], variants: [] }))).reason, /no prices/);
 });
 
 test("rounding: nearest step, never undoing, reversing or zeroing a price", () => {
@@ -121,7 +121,7 @@ test("the same price is never raised twice in one answer", () => {
 test("a turned-down change does not leave a reply that promises it", () => {
   const out = parseAssistantOutput({ reply: "Here are your new prices.", actions: [{ type: "adjust_prices", ...UP20 }] }, snap(), "increase all prices");
   assert.deepEqual(out.actions, []);
-  assert.match(out.reply, /What percentage/);
+  assert.match(out.reply, /How much/);
 });
 
 test("WhatsApp card shows old and new prices, and stays short for a big shop", () => {

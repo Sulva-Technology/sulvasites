@@ -4,7 +4,8 @@
 // Pure; relative imports only (Node test runner).
 import type { Attachment, AttachmentKind } from "./types.ts";
 
-export const MAX_ATTACHMENTS = 3;
+/** Enough for a set of product photos, or the pages of a menu. */
+export const MAX_ATTACHMENTS = 6;
 export const ATTACHMENT_KINDS: AttachmentKind[] = ["photo", "logo", "document"];
 /** Pictures the vision models can read. */
 export const ATTACHMENT_TYPES = ["image/jpeg", "image/png", "image/webp"];

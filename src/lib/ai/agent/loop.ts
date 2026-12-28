@@ -31,7 +31,7 @@ export type LoopResult = {
 function proposalNote(collector: ProposalCollector, call: ToolCall): string {
   const r = collector.propose(call.name, call.args);
   return r.ok
-    ? `Proposed as change ${r.action.id} ("${r.action.summary}"). The owner will review it in the panel; it is not applied yet. Do not propose it again.${
+    ? `Proposed as change ${r.action.id} ("${r.action.summary}"). The owner will review it in the panel; it is not applied yet. Do not propose it again.${r.also?.length ? ` Proposed with it, each on its own card: ${r.also.join("; ")}.` : ""}${
         r.action.type === "edit_section" ? " Only its words change: pictures and where buttons lead stay as they were, so do not say those changed." : ""
       }`
     : r.reason;
