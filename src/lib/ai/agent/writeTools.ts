@@ -8,7 +8,8 @@
 import { defaultSection, type PageData, type Section } from "../../pageSchema.ts";
 import { slugify } from "../../slugify.ts";
 import { buildPresetPageData, uniquePageKey } from "../../../templates/pagePresets.ts";
-import { newGalleryIndex, slotsOf } from "./photoPlacement.ts";
+import { hasSectionPicture, sectionPlace } from "../../../templates/shared/photos.ts";
+import { isPictured, newGalleryIndex, slotsOf } from "./photoPlacement.ts";
 import { plainReply, plainWords } from "../plainWords.ts";
 import { BUDGETS } from "../prompts/rules.ts";
 import { cleanCopyField, fitSentence, type CopyFacts } from "../quality.ts";
@@ -176,14 +177,14 @@ const setPhoto: WriteTool = {
   name: "set_photo",
   group: "site",
   description:
-    "Put a photo the owner attached on a page: replace the page's main picture (the default), replace another picture, add it beside the others, or set a team member's photo. Works even when the photo has no description.",
+    "Put a photo the owner attached on a page: replace the page's main picture (the default), replace another picture, add it beside the others, set a team member's photo, or put it in a text section such as 'Our story'. Works even when the photo has no description.",
   jsonShape:
-    '{ "type": "set_photo", "page": page key, "photo": attachment number, "section": number of a gallery or team section (optional), "replace": which picture or person in it, counting from 1 (optional), "add": true to add it beside the pictures already there, "alt": what the photo shows, or "", "summary": string }',
+    '{ "type": "set_photo", "page": page key, "photo": attachment number, "section": number of the gallery, team or text section it goes in (optional), "replace": which picture or person in it, counting from 1 (optional), "add": true to add it beside the pictures already there, "alt": what the photo shows, or "", "summary": string }',
   parameters: params(
     {
       page: PAGE,
       photo: { type: "integer", description: "Number of the owner's attached file." },
-      section: { type: "integer", description: "The [number] of a gallery or team section. Leave out for the page's main picture." },
+      section: { type: "integer", description: "The [number] of the gallery, team or text section it goes in. Leave out for the page's main picture." },
       replace: { type: "integer", description: "Which picture or team member in that section, counting from 1. Leave out for the first picture." },
       add: bool("True to add the photo beside the others instead of replacing one."),
       alt: str("A few words on what the photo shows, only when you know; otherwise \"\"."),
@@ -209,17 +210,29 @@ const setPhoto: WriteTool = {
       return { ...base, target: "team", sectionIndex: given, slots, slot, summary: summary || `New photo for ${slots[slot].label}` };
     }
 
+    const asked = sections[given];
+    if (isPictured(asked) && asked.type !== "hero" && hasSectionPicture(st.snapshot.templateKey, asked.type, sectionPlace(page.key, page.kind === "extra", given))) {
+      if (st.takenPhotoSlots.has(`${page.key}:${given}:0`)) return null;
+      st.takenPhotoSlots.add(`${page.key}:${given}:0`);
+      st.editedSections.add(`${page.key}:${given}`);
+      const slots = slotsOf(asked);
+      return { ...base, target: asked.type, sectionIndex: given, slots, slot: slots.length ? 0 : null, summary: summary || "Put your photo in this section" };
+    }
+    // The design has no picture in the section they asked for. The card must say where the photo goes instead.
+    if (asked && asked.type !== "gallery" && asked.type !== "hero") summary = "";
+    const elsewhere = asked && asked.type !== "gallery" && asked.type !== "hero" ? " (this design shows no picture in the section you asked for)" : "";
+
     const hero = sections.findIndex((s) => s?.type === "hero" && slotsOf(s).length > 0);
     if (hero >= 0 && a.add !== true && sections[given]?.type !== "gallery" && !st.takenPhotoSlots.has(`${page.key}:${hero}:0`)) {
       st.takenPhotoSlots.add(`${page.key}:${hero}:0`);
       st.editedSections.add(`${page.key}:${hero}`);
-      return { ...base, target: "hero", sectionIndex: hero, slots: slotsOf(sections[hero]), slot: 0, summary: summary || "Replace the main picture with your photo" };
+      return { ...base, target: "hero", sectionIndex: hero, slots: slotsOf(sections[hero]), slot: 0, summary: summary || `Replace the main picture with your photo${elsewhere}` };
     }
 
     // A banner with no picture of its own shows the page's first gallery photo.
     const at = sections[given]?.type === "gallery" ? given : sections.findIndex((s) => s?.type === "gallery");
     if (at < 0) {
-      return { ...base, target: "new_gallery", sectionIndex: newGalleryIndex(sections), slots: [], slot: null, summary: summary || "Add your photo" };
+      return { ...base, target: "new_gallery", sectionIndex: newGalleryIndex(sections), slots: [], slot: null, summary: summary || `Add your photo to a gallery${elsewhere}` };
     }
     const slots = slotsOf(sections[at]);
     const free = slots.filter((s) => !st.takenPhotoSlots.has(`${page.key}:${at}:${s.index}`));
@@ -228,7 +241,7 @@ const setPhoto: WriteTool = {
     if (slot !== null) st.takenPhotoSlots.add(`${page.key}:${at}:${slot}`);
     // A text edit of this section carries its old pictures, so it must not follow a photo change.
     st.editedSections.add(`${page.key}:${at}`);
-    return { ...base, target: "gallery", sectionIndex: at, slots, slot, summary: summary || (slot === null ? "Add your photo" : "Replace a picture with your photo") };
+    return { ...base, target: "gallery", sectionIndex: at, slots, slot, summary: summary || `${slot === null ? "Add your photo to the gallery" : "Replace a gallery picture with your photo"}${elsewhere}` };
   },
 };
 

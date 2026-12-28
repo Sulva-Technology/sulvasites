@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import type { Section, SectionImage } from "@/lib/pageSchema";
 import { isSharedType } from "@/lib/sharedContent";
-import { hasSectionPicture, type SectionPlace } from "@/templates/shared/photos";
+import { borrowsPicture, hasSectionPicture, type SectionPlace } from "@/templates/shared/photos";
 import BackedByEditor from "./BackedByEditor";
 import ContactCardEditor from "./ContactCardEditor";
 import FAQEditor from "./FAQEditor";
@@ -40,7 +40,7 @@ export default function SectionEditor({ section, place, onChange }: { section: S
             onChange={(url) => setImage({ url, alt: image?.alt ?? "" })}
             onPick={(url, alt) => setImage({ url, alt })}
           />
-          {image?.url ? null : <p className="mt-1 text-xs text-gray-500">None chosen, so a photo from your gallery is shown here.</p>}
+          {image?.url ? null : <p className="mt-1 text-xs text-gray-500">{borrowsPicture(templateKey, section.type) ? "None chosen, so a photo from your gallery is shown here." : "None chosen, so this section shows its text only."}</p>}
         </div>
       ) : null}
       {isSharedType(section.type) ? (

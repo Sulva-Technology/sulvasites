@@ -42,7 +42,7 @@ const HERO_PICTURES: Record<SectionPlace["page"], string> = {
   contact: "t6 t15 t18 t19 t20 t21 t22 t23 t24",
   extra: "t2 t7 t8 t9 t10 t11 t12 t13 t14 t15 t16 t18 t19 t20 t21 t22 t23 t24",
 };
-const SECTION_PICTURES: Partial<Record<Section["type"], string>> = { values: "t8 t14 t19 t20 t21 t22 t23 t24", richtext: "t5", testimonials: "t14 t19 t20 t21 t22 t23 t24" };
+const SECTION_PICTURES: Partial<Record<Section["type"], string>> = { values: "t8 t14 t19 t20 t21 t22 t23 t24", richtext: "t5 t19 t20 t21 t22 t23 t24", testimonials: "t14 t19 t20 t21 t22 t23 t24" };
 const ITEM_PICTURES: Partial<Record<Section["type"], string>> = {
   use_cases: "t1 t2 t3 t6 t7 t8 t9 t11 t12 t13 t14 t15 t16 t19 t20 t21 t22 t23 t24",
   services: "t14 t19 t20 t21 t22 t23 t24",
@@ -55,6 +55,11 @@ const lists = (designs: string | undefined, templateKey: string) => !!designs?.s
 export function hasSectionPicture(templateKey: string, type: Section["type"], place: SectionPlace): boolean {
   if (type !== "hero") return lists(SECTION_PICTURES[type], templateKey);
   return (place.first || lists(EVERY_HERO, templateKey)) && lists(HERO_PICTURES[place.page], templateKey);
+}
+
+/** Whether a section left without a picture shows one from the gallery. The glass shops keep a text section to its words. */
+export function borrowsPicture(templateKey: string, type: Section["type"]): boolean {
+  return type !== "richtext" || templateKey === "t5";
 }
 
 /** Whether this design shows a picture on that item of the section. */

@@ -8,7 +8,12 @@ import type { PageData, Section } from "../../pageSchema.ts";
 
 /** A picture already on the page that the new photo could replace. */
 export type PhotoSlot = { index: number; url: string; label: string };
-export type PhotoTarget = "gallery" | "team" | "new_gallery" | "hero";
+/** Sections with one picture of their own. */
+type PicturedSection = Extract<Section, { type: "hero" | "richtext" | "values" | "testimonials" }>;
+const PICTURED = ["hero", "richtext", "values", "testimonials"];
+export const isPictured = (s: Section | undefined): s is PicturedSection => !!s && PICTURED.includes(s.type);
+
+export type PhotoTarget = "gallery" | "team" | "new_gallery" | PicturedSection["type"];
 export type PhotoPlacement = {
   target: PhotoTarget;
   /** Section it goes in; for "new_gallery", where the new section is inserted. */
@@ -32,9 +37,9 @@ export function slotsOf(section: Section | undefined): PhotoSlot[] {
   if (section?.type === "team") {
     return (section.members ?? []).map((m, index) => ({ index, url: m?.photoUrl?.trim() ?? "", label: m?.name?.trim() || `Person ${index + 1}` }));
   }
-  if (section?.type === "hero") {
+  if (isPictured(section)) {
     const url = section.image?.url?.trim();
-    return url ? [{ index: 0, url, label: "Main picture" }] : [];
+    return url ? [{ index: 0, url, label: section.type === "hero" ? "Main picture" : "Picture" }] : [];
   }
   return [];
 }
@@ -51,7 +56,7 @@ function findTarget(sections: Section[], p: PhotoPlacement, slot: number | null)
   const fits = (s: Section | undefined) => {
     if (!s || s.type !== p.target) return false;
     if (slot === null) return true;
-    const now = s.type === "gallery" ? s.images?.[slot]?.url : s.type === "team" ? s.members?.[slot]?.photoUrl : s.type === "hero" ? s.image?.url : undefined;
+    const now = s.type === "gallery" ? s.images?.[slot]?.url : s.type === "team" ? s.members?.[slot]?.photoUrl : isPictured(s) ? s.image?.url : undefined;
     return now !== undefined ? now.trim() === (expected ?? "") : s.type === "team" && !!s.members?.[slot] && !expected;
   };
   if (fits(sections[p.sectionIndex])) return p.sectionIndex;
@@ -88,7 +93,7 @@ export function placePhoto(page: PageData, p: PhotoPlacement, choice?: number | 
     };
     return { ...page, sections };
   }
-  if (s?.type === "hero") {
+  if (isPictured(s)) {
     sections[at] = { ...s, image: photo };
     return { ...page, sections };
   }

@@ -252,3 +252,24 @@ test("when the banner has its own picture, the new photo replaces that one", asy
   assert.ok(done.ok, done.error);
   assert.equal(db.state.page.data.sections[at].image.url, url("new"));
 });
+
+test("a photo for a text section goes in that section, and never over the banner's picture", () => {
+  const site = (templateKey) => {
+    const s = { ...fixtureSite(), templateKey };
+    s.pages[0].data.sections[0].image = { url: "https://example.com/banner.jpg", alt: "" };
+    s.pages[0].data.sections.splice(1, 0, { type: "richtext", title: "Our story", body: "<p>x</p>" });
+    return s;
+  };
+  const args = { page: "home", photo: 1, section: 1, summary: "Put her photo in Our story" };
+  const { action } = propose(site("t20"), args);
+  assert.deepEqual([action.target, action.sectionIndex, action.slot], ["richtext", 1, null]);
+  const placed = placePhoto(site("t20").pages[0].data, action);
+  assert.equal(placed.sections[1].image.url, url("new"));
+  assert.equal(placed.sections[0].image.url, "https://example.com/banner.jpg");
+  assert.equal(propose({ ...site("t20"), pages: [{ ...site("t20").pages[0], data: placed }] }, args).action.slot, 0);
+
+  // Where the design has no picture there, the card says what really happens, not what was asked for.
+  const other = propose(site("t7"), args).action;
+  assert.equal(other.target, "hero");
+  assert.match(other.summary, /main picture.*no picture in the section you asked for/);
+});

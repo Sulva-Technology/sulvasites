@@ -269,6 +269,8 @@ select.gx-input option { background: var(--d-surface); color: var(--d-ink); }
 
 .gx-prose { padding: clamp(24px, 4vw, 56px); display: grid; gap: 20px clamp(24px, 5vw, 80px); }
 .gx-prose[data-titled="true"], .gx-prose[data-titled=""] { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.3fr); }
+.gx-prose-side { display: grid; gap: clamp(20px, 2.4vw, 32px); align-content: start; }
+.gx-prose-photo { width: 100%; max-width: 460px; aspect-ratio: 4 / 5; object-fit: cover; object-position: var(--photo-at, 50% 10%); border-radius: var(--r-in); }
 .gx-prose-body { max-width: 68ch; font-size: 18px; line-height: 1.62; }
 .gx-prose-body :is(p, ul, ol, h3, h4, blockquote) + :is(p, ul, ol, h3, h4, blockquote) { margin-top: 1em; }
 .gx-prose-body p { white-space: pre-line; }
