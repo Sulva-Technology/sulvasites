@@ -17,6 +17,8 @@ export type SignupBody = {
   details: ParsedDetails;
   /** Colours pulled from the uploaded logo (or tweaked by hand); null = template default. */
   color: ColorChoice | null;
+  /** The owner ticked "list my business on the marketplace". */
+  joinMarketplace: boolean;
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -56,6 +58,7 @@ export function parseSignupBody(body: unknown, isKey: (k: string) => boolean): {
       interval: b.interval,
       details: withPriceList(parseDetails(b.details), typeof b.priceList === "string" ? b.priceList : ""),
       color: parseColor(b.color),
+      joinMarketplace: b.joinMarketplace === true,
     },
   };
 }

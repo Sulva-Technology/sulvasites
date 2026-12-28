@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { markOrderSource } from "@/lib/marketplace/marketplace.server";
 import { shopRateLimit } from "@/lib/shop/rateLimit";
 import { requireServiceClient, SHOP_NOT_CONFIGURED } from "@/lib/shop/serviceClient.server";
 import { canonicalSiteId } from "@/lib/shop/paymentInput";
@@ -108,7 +109,10 @@ export async function POST(req: Request, ctx: Ctx) {
           priced,
         }),
       );
-      if (!error && typeof data === "string") reference = candidate;
+      if (!error && typeof data === "string") {
+        reference = candidate;
+        if (input.via) await markOrderSource(db, data);
+      }
       else if (error?.code !== "23505") throw new Error("Could not create order");
     }
     if (!reference) throw new Error("Could not create order");

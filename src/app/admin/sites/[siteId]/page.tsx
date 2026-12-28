@@ -16,6 +16,7 @@ import ExtraPagesSection from "@/components/admin/site/ExtraPagesSection";
 import HandoverCard from "@/components/admin/site/HandoverCard";
 import SearchEnginesSection from "@/components/admin/site/SearchEnginesSection";
 import ShopAdminLink from "@/components/admin/site/ShopAdminLink";
+import MarketplaceCard from "@/components/marketplace/MarketplaceCard";
 import ProfileEditor from "@/components/site-editor/ProfileEditor";
 import TeamManager from "@/components/team/TeamManager";
 import type { ExtraPageRow } from "@/lib/extraPages";
@@ -366,6 +367,7 @@ export default function SiteOverviewPage({
     <div className="space-y-6">
       {publishCard}
       <HandoverCard siteId={siteId} published={site.status === "published"} />
+      <MarketplaceCard siteId={siteId} as="admin" />
       <ChangeTemplateCard siteId={siteId} templateKey={site.template_key} />
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">

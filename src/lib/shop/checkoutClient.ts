@@ -1,4 +1,5 @@
 import type { CartLine } from "./cart.ts";
+import { viaField } from "../marketplace/via.ts";
 
 export type CheckoutPayload = {
   lines: CartLine[];
@@ -68,7 +69,7 @@ export async function startCheckout(
   let res: Response;
   let key: string | undefined;
   try {
-    const body = JSON.stringify({ ...payload, returnUrl: env.href });
+    const body = JSON.stringify({ ...payload, ...viaField(siteId), returnUrl: env.href });
     key = await attemptKey(siteId, body);
     res = await env.fetch(`/api/shop/${encodeURIComponent(siteId)}/checkout`, {
       method: "POST",

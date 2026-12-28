@@ -7,6 +7,7 @@ import { isTemplateKey } from "@/lib/ai/templateChoice";
 import { normalizeEmail } from "@/lib/billing/identity";
 import { isUnlimitedBuilder } from "@/lib/billing/signupGuard";
 import { hashSignal } from "@/lib/billing/signupSignals.server";
+import { sellersInvited } from "@/lib/marketplace/core";
 import { shopRateLimit } from "@/lib/shop/rateLimit";
 import { canonicalSiteId } from "@/lib/shop/paymentInput";
 import { signupBuildBudgets, signupNetworkIp } from "@/lib/signup/buildLimits";
@@ -56,7 +57,7 @@ async function build(req: Request): Promise<NextResponse> {
   }
   const parsed = parseSignupBody(body, isTemplateKey);
   if (!parsed.ok) return json({ error: parsed.error }, 400);
-  const { answers, templateKey, tier, interval, details, color } = parsed.value;
+  const { answers, templateKey, tier, interval, details, color, joinMarketplace } = parsed.value;
 
   const secret = process.env.SIGNUP_SECRET;
   if (!secret) return json({ error: "Signup is not available right now." }, 503);
@@ -77,6 +78,7 @@ async function build(req: Request): Promise<NextResponse> {
     aiBudgetMs: AI_BUDGET_MS,
     createdVia: "dashboard",
     unlimited,
+    joinMarketplace: joinMarketplace && sellersInvited(),
     attemptId: attemptId ?? undefined,
   });
   if (!created.ok) return json({ error: created.error }, created.status);

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { TRACK_LIMITS } from "@/lib/insights/limits";
 import { countryFromHeaders, deviceClass, hasPrivacySignal, isBot, parseTrackBody, referrerHost } from "@/lib/insights/track";
 import { utcDay, visitorHash } from "@/lib/insights/visitor";
+import { VIA } from "@/lib/marketplace/via";
 import { canonicalSiteId } from "@/lib/shop/paymentInput";
 import { shopRateLimit } from "@/lib/shop/rateLimit";
 import { clientIp } from "@/lib/shop/requestIp";
@@ -52,7 +53,7 @@ export async function POST(req: Request, ctx: Ctx) {
   const text = await req.text();
   const parsed = parseTrackBody(text);
   if (!parsed.ok) return fail(400);
-  const { path, referrer } = parsed.value;
+  const { path, referrer, via } = parsed.value;
 
   const db = requireServiceClient();
   if (!db) return ok();
@@ -72,7 +73,8 @@ export async function POST(req: Request, ctx: Ctx) {
     const { error: insErr } = await db.from("page_views").insert({
       site_id: siteId,
       path,
-      referrer_host: referrerHost(referrer, ownHost),
+      // Shown to the owner under "Top referrers" and counted by marketplace_overview() (migration 048).
+      referrer_host: via ? VIA : referrerHost(referrer, ownHost),
       device: deviceClass(ua),
       country: countryFromHeaders(req.headers),
       visitor: visitorHash(secret, utcDay(new Date()), siteId, ip, ua),

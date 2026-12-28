@@ -77,3 +77,6 @@
 \ir ../migrations/047_site_handovers.sql
 \ir ../migrations/047_site_handovers.sql
 \ir 047_site_handovers_check.sql
+\ir ../migrations/048_marketplace.sql
+\ir ../migrations/048_marketplace.sql
+\ir 048_marketplace_check.sql

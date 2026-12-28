@@ -1,4 +1,5 @@
 import type { CartLine } from "./cart.ts";
+import { viaField } from "../marketplace/via.ts";
 
 export type WhatsAppOrderPayload = {
   lines: CartLine[];
@@ -64,7 +65,7 @@ export async function registerWhatsAppOrder(
   env: WhatsAppOrderEnv = browserEnv(),
 ): Promise<RegisteredWhatsAppOrder | null> {
   const key = `sulva-wa-order-${siteId}`;
-  const sig = JSON.stringify(payload);
+  const sig = JSON.stringify({ ...payload, ...viaField(siteId, env.storage) });
   try {
     const cached = JSON.parse(env.storage?.getItem(key) ?? "null") as { sig?: string; at?: number; order?: unknown } | null;
     if (cached && cached.sig === sig && typeof cached.at === "number" && env.now() - cached.at < REUSE_MS && isOrder(cached.order)) {

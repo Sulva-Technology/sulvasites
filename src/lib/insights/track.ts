@@ -18,7 +18,8 @@ export function normalizePath(raw: unknown): string | null {
   return p;
 }
 
-export function parseTrackBody(text: string): Parsed<{ path: string; referrer: string | null }> {
+/** `via`: the visitor followed a marketplace link (src/lib/marketplace/via.ts). */
+export function parseTrackBody(text: string): Parsed<{ path: string; referrer: string | null; via?: true }> {
   if (text.length > TRACK_LIMITS.maxBodyChars) return { ok: false, error: "Request too large." };
   let body: unknown;
   try {
@@ -37,7 +38,7 @@ export function parseTrackBody(text: string): Parsed<{ path: string; referrer: s
     }
     referrer = b.referrer || null;
   }
-  return { ok: true, value: { path, referrer } };
+  return { ok: true, value: { path, referrer, ...(b.via === "marketplace" ? { via: true as const } : {}) } };
 }
 
 function bareHost(h: string): string {

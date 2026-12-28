@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createHmac, randomUUID } from "node:crypto";
 import { reportProblem } from "@/lib/alerts/report.server";
+import { markOrderSource } from "@/lib/marketplace/marketplace.server";
 import { shopRateLimit } from "@/lib/shop/rateLimit";
 import { paystackRequest, PaystackError } from "@/lib/shop/paystack.server";
 import { requireServiceClient, SHOP_NOT_CONFIGURED } from "@/lib/shop/serviceClient.server";
@@ -149,6 +150,7 @@ export async function POST(req: Request, ctx: Ctx) {
     if (attempt.state === "ready") return json({ authorizationUrl: attempt.authorizationUrl, reference: attempt.reference });
     if (!attempt.id || !attempt.reference) throw new Error("Missing checkout attempt order.");
     const order = { id: attempt.id, reference: attempt.reference };
+    if (input.via) await markOrderSource(db, order.id);
     const callbackUrl = callbackFor(order.reference);
     if (!callbackUrl) return json({ error: SHOP_NOT_CONFIGURED }, 500);
 

@@ -27,6 +27,7 @@ fill content (by hand or with AI), and publish it to `<slug>.soothecontrols.site
    # AI_PROVIDERS=openrouter,gemini       # change which of the two goes first
    GROQ_API_KEY=...                     # optional last resort when the others fail or are slow
    # GROQ_MODEL=... GROQ_FALLBACK_MODEL=...   # optional Groq model overrides
+   # NEXT_PUBLIC_MARKETPLACE_SELLERS=on   # invite owners to join the marketplace, at signup and in their dashboard (default: off)
    # AI_ASSISTANT_MONTHLY_LIMIT=50        # "Ask AI" requests per site per month for owners (admins unmetered)
    # Product photos in "Ask AI" (add products by chat). A vision model (Gemini, else OpenRouter's) checks the photos:
    UNSPLASH_ACCESS_KEY=...              # recommended: free "Access Key" from unsplash.com/developers (demo mode: 50 searches/hour)
@@ -70,6 +71,7 @@ fill content (by hand or with AI), and publish it to `<slug>.soothecontrols.site
    - `supabase/migrations/045_gallery_videos.sql` before deploying video uploads in galleries.
    - `supabase/migrations/046_insights_plan_gate.sql` so the database also refuses visitor insights on Starter. Verify with `supabase/tests/046_insights_plan_gate_check.sql`.
    - `supabase/migrations/047_site_handovers.sql` before using **Send to client** on an admin site page (it emails a client a link to take ownership of a site; needs `RESEND_API_KEY` and `RESEND_FROM`). Verify with `supabase/tests/047_site_handovers_check.sql`.
+   - `supabase/migrations/048_marketplace.sql` before deploying the marketplace groundwork. Verify with `supabase/tests/048_marketplace_check.sql`.
    - `supabase/fixes/fix_storage_rls.sql` (bucket `site-assets`)
 4. Supabase → Authentication:
    - **SMTP settings:** use Resend (host `smtp.resend.com`, port 465, user `resend`, password = `RESEND_API_KEY`,
@@ -119,6 +121,20 @@ pass (≥ 85%) against the production keys.
 
 Both route families (`src/app/[slug]/…` and `src/app/d/[hostname]/…`) are thin wrappers around
 `src/lib/publicSite.server.ts` (lookup, metadata, JSON-LD) and `src/components/site/PublicSitePage.tsx`.
+
+## Marketplace (not open yet)
+
+Shoppers will search for a product or service and buy on the client's own site. There is no public page yet.
+
+- **Super admins** use `/admin/marketplace`: clients towards the 500 goal, sellers per city and category (5 makes a group ready
+  to open), sellers waiting to be checked, and the search itself.
+- **Joining** is the owner's choice. The card shows on every admin site page; owners only see it, and the signup tick box, when
+  `NEXT_PUBLIC_MARKETPLACE_SELLERS=on`. New sites get a city and category from the signup answers either way.
+- **Listed** means joined, checked by a super admin, published, and on a live plan that isn't a free trial (`marketplace_sellers`
+  in migration 048). Changing the city, category or business name sends the seller back to be checked.
+- **Counting:** a link with `?via=marketplace` (`src/lib/marketplace/via.ts`) counts as a visit from "marketplace" in the owner's insights,
+  and shop orders from that tab get `orders.source = 'marketplace'`. Bookings and contact messages are not marked yet.
+- Cities and categories live in `src/lib/marketplace/places.ts`. Their keys are stored, so never rename one.
 
 ## Templates
 

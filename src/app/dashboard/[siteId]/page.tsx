@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 
 import { useSite } from "@/components/dashboard/SiteShell";
 import UpgradeNudge from "@/components/dashboard/UpgradeNudge";
+import MarketplaceCard from "@/components/marketplace/MarketplaceCard";
+import { sellersInvited } from "@/lib/marketplace/core";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
 import { btnCls } from "@/components/shop-admin/common";
@@ -97,6 +99,8 @@ export default function DashboardOverviewPage() {
           ) : null}
         </ul>
       </section>
+
+      {canEdit && sellersInvited() ? <MarketplaceCard siteId={siteId} as={role === "admin" ? "admin" : "owner"} /> : null}
     </div>
   );
 }

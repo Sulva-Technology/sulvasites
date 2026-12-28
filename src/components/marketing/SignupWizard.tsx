@@ -9,6 +9,7 @@ import { TemplatePreviewImage } from "@/components/marketing/TemplateThumb";
 import type { ColorChoice } from "@/lib/ai/setupPalette";
 import { uploadLogo } from "@/lib/assets";
 import { normalizePhoneNg } from "@/lib/billing/identity";
+import { sellersInvited } from "@/lib/marketplace/core";
 import {
   OFFERED_TIERS, PLAN_INFO, TRIAL_DAYS, formatNaira, isInterval, isOfferedTier, offeredPlans,
   type Interval, type Tier,
@@ -34,6 +35,7 @@ type Saved = {
   detailsText: string;
   /** Colours read from the logo (or tweaked). */
   color: ColorChoice | null;
+  joinMarketplace: boolean;
 };
 
 const STORAGE_KEY = "sv-signup";
@@ -81,7 +83,7 @@ function fromParams(params: Params): Partial<Saved> {
 }
 
 function blankState(params: Params): Saved {
-  return { step: 1, answers: { ...BLANK_ANSWERS }, templateKey: "", tier: "business", interval: "monthly", interview: {}, detailsText: "", color: null, ...fromParams(params) };
+  return { step: 1, answers: { ...BLANK_ANSWERS }, templateKey: "", tier: "business", interval: "monthly", interview: {}, detailsText: "", color: null, joinMarketplace: false, ...fromParams(params) };
 }
 
 /** Read stored progress, validating the shape. A saved build step comes back as the plan step (never auto-rebuild). */
@@ -112,6 +114,7 @@ function load(): Saved | null {
         : {},
       detailsText: str(v.detailsText).slice(0, MAX_DETAILS_CHARS),
       color: c && HEX.test(str(c.accent)) && HEX.test(str(c.accent2)) ? { accent: c.accent!, accent2: c.accent2!, source: c.source === "custom" ? "custom" : "logo" } : null,
+      joinMarketplace: v.joinMarketplace === true,
     };
   } catch {
     return null;
@@ -202,7 +205,7 @@ export default function SignupWizard() {
       </ol>
       <div className="mt-8 rounded-3xl bg-white p-6 ring-1 ring-koi-ink/5 sm:p-8">
         {error ? <p role="alert" className="mb-4 rounded-2xl bg-koi-orange/10 px-4 py-3 text-sm text-koi-orange">{error}</p> : null}
-        {s.step === 1 ? <BusinessStep s={s} setAnswer={setAnswer} onNext={() => go(2)} setError={setError} /> : null}
+        {s.step === 1 ? <BusinessStep s={s} set={set} setAnswer={setAnswer} onNext={() => go(2)} setError={setError} /> : null}
         {s.step === 2 ? <LookStep s={s} set={set} onBack={() => go(1)} onNext={() => go(3)} /> : null}
         {s.step === 3 ? (
           <ContentStep
@@ -253,8 +256,8 @@ function Nav({ onBack, next, disabled }: { onBack?: () => void; next: string; di
   );
 }
 
-function BusinessStep({ s, setAnswer, onNext, setError }: {
-  s: Saved; setAnswer: (p: Partial<SignupAnswers>) => void; onNext: () => void; setError: (e: string | null) => void;
+function BusinessStep({ s, set, setAnswer, onNext, setError }: {
+  s: Saved; set: (p: Partial<Saved>) => void; setAnswer: (p: Partial<SignupAnswers>) => void; onNext: () => void; setError: (e: string | null) => void;
 }) {
   const a = s.answers;
   return (
@@ -285,6 +288,15 @@ function BusinessStep({ s, setAnswer, onNext, setError }: {
           <input type="checkbox" checked={a.sellOnline} onChange={(e) => setAnswer({ sellOnline: e.target.checked })} className="size-4 accent-koi-deep" />
           I want to sell products or take food orders online
         </label>
+        {sellersInvited() ? (
+          <label className="flex items-start gap-3 text-sm">
+            <input type="checkbox" checked={s.joinMarketplace} onChange={(e) => set({ joinMarketplace: e.target.checked })} className="mt-0.5 size-4 shrink-0 accent-koi-deep" />
+            <span>
+              List my business on the Sulva marketplace when it opens
+              <span className="block text-koi-ink/60">Shoppers will find what you sell there and buy on your website. It isn&apos;t open yet, and you can leave anytime.</span>
+            </span>
+          </label>
+        ) : null}
       </div>
       <Nav next="Next" />
     </form>
@@ -520,7 +532,7 @@ function BuildStep({ s, logo, onDone, onError }: { s: Saved; logo: LogoPick | nu
           headers: { "content-type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}),
             ...(buildKey.current ? { "idempotency-key": buildKey.current } : {}) },
           body: JSON.stringify({
-            answers: s.answers, templateKey: s.templateKey, tier: s.tier, interval: s.interval, color: s.color,
+            answers: s.answers, templateKey: s.templateKey, tier: s.tier, interval: s.interval, color: s.color, joinMarketplace: s.joinMarketplace,
             details: composeDetails(questionsFor(s), s.interview, s.detailsText), priceList: s.interview.offer ?? "",
           }),
         });

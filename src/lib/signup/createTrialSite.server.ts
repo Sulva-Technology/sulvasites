@@ -13,6 +13,7 @@ import { canStartSite, evaluateTrialSignup, IP_HOURLY_LIMIT, isUnlimitedBuilder 
 import { collectPriorSignals } from "@/lib/billing/signupSignals.server";
 import { DAY_MS } from "@/lib/billing/subscriptionState";
 import { listOwnedSites } from "@/lib/billing/subscriptions.server";
+import { placeNewSite } from "@/lib/marketplace/marketplace.server";
 import { TRIAL_DAYS, type Interval, type Tier } from "@/lib/marketing/pricing";
 import { briefFromAnswers, finishTrialBuild, type SignupAnswers } from "@/lib/signup/fallbackSite";
 import type { ParsedDetails } from "@/lib/signup/ownerDetails";
@@ -39,6 +40,8 @@ export type TrialSiteInput = {
   publish?: boolean;
   createdVia?: "dashboard" | "whatsapp";
   attemptId?: string;
+  /** The owner asked to be listed on the marketplace when it opens. */
+  joinMarketplace?: boolean;
   /** Set only by a server route that has checked who is asking: no trial rules, site is comped. */
   unlimited?: boolean;
 };
@@ -182,6 +185,9 @@ export async function createTrialSite(db: SupabaseClient, i: TrialSiteInput): Pr
   }
   const completed = data as Omit<Extract<TrialSiteResult, { ok: true }>, "ok">;
   const itemsWarning = completed.reused ? null : await saveStartingItems(db, completed.siteId, starting);
+  const placeWarning = completed.reused ? null : await placeNewSite(db, completed.siteId, i.userId, {
+    ...i.answers, templateKey: i.templateKey, join: i.joinMarketplace === true,
+  });
   if (completed.trial && !completed.reused) await sendLifecycleEmail(db, completed.siteId, "welcome");
-  return { ok: true, ...completed, warnings: itemsWarning ? [...completed.warnings, itemsWarning] : completed.warnings };
+  return { ok: true, ...completed, warnings: [...completed.warnings, ...[itemsWarning, placeWarning].filter((w) => w !== null)] };
 }

@@ -17,6 +17,8 @@ export type CheckoutInput = {
   address: string | null;
   notes: string | null;
   returnUrl: string | null;
+  /** The shopper came from the marketplace. */
+  via?: "marketplace";
 };
 
 export const MAX_LINES = 50;
@@ -130,6 +132,7 @@ export function parseCheckoutBody(body: unknown): Parsed<CheckoutInput> {
       address: deliveryMethod === "delivery" ? addr.value : null,
       notes: notes.value,
       returnUrl,
+      ...(b.via === "marketplace" ? { via: "marketplace" as const } : {}),
     },
   };
 }

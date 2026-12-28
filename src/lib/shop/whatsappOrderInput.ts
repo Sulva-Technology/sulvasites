@@ -20,6 +20,8 @@ export type WhatsAppOrderRequest = {
   customer: { name: string; email: string; phone: string };
   address: string | null;
   notes: string | null;
+  /** The shopper came from the marketplace. */
+  via?: "marketplace";
 };
 
 const TEXT_CONTROL_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
@@ -66,6 +68,7 @@ export function parseWhatsAppOrderBody(body: unknown): Parsed<WhatsAppOrderReque
       customer,
       address: deliveryMethod === "pickup" ? null : optionalText(b.address, 300),
       notes: optionalText(b.notes, 500),
+      ...(b.via === "marketplace" ? { via: "marketplace" as const } : {}),
     },
   };
 }
