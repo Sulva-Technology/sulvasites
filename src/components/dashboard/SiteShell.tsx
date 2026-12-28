@@ -10,7 +10,7 @@ import TrialBanner from "@/components/dashboard/TrialBanner";
 import SiteAssistantPanel from "@/components/assistant/SiteAssistantPanel";
 import { TourContextSync } from "@/components/tour/TourProvider";
 import { kindsForTemplate } from "@/lib/businessData/kinds";
-import { templateLabel, templateSupportsShop } from "@/templates/meta";
+import { templateSupportsShop } from "@/templates/meta";
 import { tabsForRole, type DashboardTab, type SiteRole } from "@/lib/siteAccess";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { INBOX_CHANGED_EVENT } from "@/components/inbox/InboxView";
@@ -200,7 +200,6 @@ function SiteHero({ value }: { value: SiteContextValue }) {
         </span>
       }
       title={value.businessName}
-      accent={templateLabel(value.site.template_key)}
     />,
   );
   return null;
