@@ -20,6 +20,7 @@ import {
   type ProfileFields,
   uniquePostSlug,
 } from "./siteAssistant";
+import { priceGroups, type PriceGroup } from "./priceAdjust";
 import {
   STANDARD_VARIANT,
   fieldsToColumns,
@@ -38,6 +39,7 @@ export type UndoRecord =
   | { kind: "product"; id: string; categoryId: string | null }
   | { kind: "product_update"; id: string; prev: Record<string, unknown>; next: Record<string, unknown>; categoryId: string | null }
   | { kind: "stock"; changes: Array<{ variantId: string; created: boolean; before: number | null; after: number | null }> }
+  | { kind: "prices"; groups: PriceGroup[] }
   | { kind: "blog_post"; id: string; title: string; body: string; published: boolean };
 
 /** Choices made in the panel that are not part of the proposal itself. */
@@ -46,6 +48,8 @@ export type ApplyOptions = {
   imageIndex?: number | null;
   /** Which picture an attached photo replaces; null = add it beside the others. Defaults to the suggested one. */
   photoSlot?: number | null;
+  /** Rounding for adjust_prices, in naira. Defaults to the suggested one. */
+  roundTo?: number | null;
 };
 
 export type ApplyResult = { ok: true; key: string; undo: UndoRecord } | { ok: false; error: string };
@@ -53,6 +57,8 @@ export type UndoResult = { ok: true } | { ok: false; error: string };
 
 const STALE =
   "This part of the page changed after I suggested the edit, so I didn't overwrite it. Ask me again to get a fresh suggestion.";
+const PRICES_STALE = "Some of these prices changed after I suggested this, so I left them all as they are. Ask me again to get a fresh suggestion.";
+const PRICES_UNDO_STALE = "Some of these prices were changed again after this, so I left them all alone. Change them on your products page instead.";
 const UNDO_STALE = "This was edited again after it was applied, so I left it alone. Change it in the editor instead.";
 
 /** Where `before` is now: its original slot, else its only exact match (earlier edits may have shifted it). */
@@ -229,6 +235,67 @@ async function applySetStock(db: Db, siteId: string, action: Extract<AssistantAc
   return { ok: true, key: action.productId, undo: { kind: "stock", changes: done } };
 }
 
+const PRICES_HALF_DONE = "Some prices changed and some did not. Check them on your products page before you try again.";
+
+/** The stored price (and "was" price) of every row in `groups` that still exists. */
+async function readPrices(db: Db, siteId: string, groups: PriceGroup[]): Promise<{ error: string } | { rows: Map<string, { price: number | null; was: number | null }> }> {
+  const rows = new Map<string, { price: number | null; was: number | null }>();
+  const num = (v: unknown) => (v == null ? null : Number(v));
+  const error = await inBatches(groups, async (g) => {
+    const { data, error } = await db.from(g.table).select(g.table === "products" ? "id, price_kobo, compare_at_kobo" : "id, price_kobo").eq("site_id", siteId).in("id", g.ids);
+    for (const r of (data ?? []) as unknown as Array<Record<string, unknown>>) rows.set(String(r.id), { price: num(r.price_kobo), was: num(r.compare_at_kobo) });
+    return error?.message ?? null;
+  });
+  return error ? { error } : { rows };
+}
+
+/** Runs `work` over the groups, a few at a time, and stops at the first error. */
+async function inBatches(groups: PriceGroup[], work: (g: PriceGroup) => Promise<string | null>): Promise<string | null> {
+  for (let i = 0; i < groups.length; i += 8) {
+    const failed = (await Promise.all(groups.slice(i, i + 8).map(work))).find((e) => e !== null);
+    if (failed) return failed;
+  }
+  return null;
+}
+
+/**
+ * Moves every group to its new price, or back. Each write only touches rows still at the price it expects,
+ * so an edit made meanwhile is never overwritten; if any row is missed, everything already moved is put back.
+ */
+async function movePrices(db: Db, siteId: string, groups: PriceGroup[], back: boolean, stale: string): Promise<string | null> {
+  const moved: PriceGroup[] = [];
+  const write = async (g: PriceGroup, toBefore: boolean) => {
+    const patch: Record<string, unknown> = { price_kobo: toBefore ? g.before : g.after };
+    if (g.clearedWas !== null) patch.compare_at_kobo = toBefore ? g.clearedWas : null;
+    return db.from(g.table).update(patch).eq("site_id", siteId).eq("price_kobo", toBefore ? g.after : g.before).in("id", g.ids).select("id");
+  };
+  const failed = await inBatches(groups, async (g) => {
+    const { data, error } = await write(g, back);
+    const ids = ((data ?? []) as Array<{ id: string }>).map((r) => r.id);
+    if (ids.length) moved.push({ ...g, ids });
+    return error?.message ?? (ids.length === g.ids.length ? null : stale);
+  });
+  if (!failed) return null;
+  const notRestored = await inBatches(moved, async (g) => {
+    const { data, error } = await write(g, !back);
+    return error || data?.length !== g.ids.length ? PRICES_HALF_DONE : null;
+  });
+  return notRestored ?? failed;
+}
+
+async function applyAdjustPrices(db: Db, siteId: string, action: Extract<AssistantAction, { type: "adjust_prices" }>, opts: ApplyOptions): Promise<ApplyResult> {
+  const groups = priceGroups(action, opts.roundTo ?? action.roundTo);
+  const now = await readPrices(db, siteId, groups);
+  if ("error" in now) return { ok: false, error: now.error };
+  const same = action.lines.every((l) => {
+    const row = now.rows.get(l.id);
+    return row && row.price === l.before && row.was === l.was;
+  });
+  if (!same) return { ok: false, error: PRICES_STALE };
+  const failed = await movePrices(db, siteId, groups, false, PRICES_STALE);
+  return failed ? { ok: false, error: failed } : { ok: true, key: "prices", undo: { kind: "prices", groups } };
+}
+
 async function applyBlogPost(db: Db, siteId: string, action: Extract<AssistantAction, { type: "add_blog_post" }>): Promise<ApplyResult> {
   const { post } = action;
   // Another post may have taken the address since the suggestion.
@@ -390,6 +457,7 @@ const APPLIERS: { [K in ActionType]: Applier<K> } = {
   add_product: applyAddProduct,
   update_product: applyUpdateProduct,
   set_stock: applySetStock,
+  adjust_prices: applyAdjustPrices,
 };
 
 export async function applyAssistantActionWith(db: Db, siteId: string, action: AssistantAction, opts: ApplyOptions = {}): Promise<ApplyResult> {
@@ -475,6 +543,19 @@ async function undoStock(db: Db, siteId: string, undo: Extract<UndoRecord, { kin
   return { ok: true };
 }
 
+async function undoPrices(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "prices" }>): Promise<UndoResult> {
+  const now = await readPrices(db, siteId, undo.groups);
+  if ("error" in now) return { ok: false, error: now.error };
+  // A product deleted since has no price to put back.
+  const groups = undo.groups.map((g) => ({ ...g, ids: g.ids.filter((id) => now.rows.has(id)) })).filter((g) => g.ids.length);
+  const untouched = groups.every((g) => g.ids.every((id) => {
+    const row = now.rows.get(id)!;
+    return row.price === g.after && (g.clearedWas === null || row.was === null);
+  }));
+  const failed = untouched ? await movePrices(db, siteId, groups, true, PRICES_UNDO_STALE) : PRICES_UNDO_STALE;
+  return failed ? { ok: false, error: failed } : { ok: true };
+}
+
 async function undoPage(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "page" | "new_page" }>): Promise<UndoResult> {
   const table = undo.kind === "new_page" ? "extra_pages" : undo.table;
   const { page: row, error } = await readPage(db, siteId, table, { id: undo.id });
@@ -500,6 +581,7 @@ const UNDOERS: { [K in UndoRecord["kind"]]: Undoer<K> } = {
   product_update: undoProductUpdate,
   blog_post: undoBlogPost,
   stock: undoStock,
+  prices: undoPrices,
   page: undoPage,
   new_page: undoPage,
 };

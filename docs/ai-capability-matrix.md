@@ -75,6 +75,7 @@ their site. Audited 2026-10-09 against `main` + the uncommitted blog-post work.
 | 30 | Add product (incl. owner photo) | Shop › Products › new | ✅ `add_product` | keep | W | L | Existing |
 | 31 | Edit / hide / feature product | ProductEditor, ProductList active toggle | ✅ `update_product` | keep | W | L/M | Existing |
 | 32 | Set stock | VariantTable | ✅ `set_stock` | keep | W | L | Existing |
+| 32a | Raise or lower many prices by a percentage | None (one product at a time) | ✅ `adjust_prices` | keep | W | M | Every old price kept; refused if any was edited since |
 | 33 | Add photos to an existing product | ProductEditor images | ✖ | `add_product_images {productId, attachments}` | W | L | Prior `images` array |
 | 34 | Reorder products | ProductList Up/Down | ✖ | `reorder_products {ids[]}` | W | L | Prior positions |
 | 35 | Delete product | ProductEditor (confirm; variants cascade; `order_items` links set null) | ✖ | `delete_product {productId}` — card offers "hide instead" first | W | H | Snapshot product + variants (same ids); re-insert. Order-item links can't be restored → card says so |

@@ -4,6 +4,7 @@
 // Pure: all IO through `deps`. Relative imports only (Node test runner).
 import type { ApplyResult, UndoRecord, UndoResult } from "../ai/assistantApplyCore.ts";
 import type { Attachment, AttachmentKind } from "../ai/agent/types.ts";
+import { priceChanges, wasPricesRemoved } from "../ai/priceAdjust.ts";
 import type { AssistantAction, AssistantMessage, AssistantResult } from "../ai/siteAssistant.ts";
 import type { ChatContext, PendingAction, SendResult, UserSite } from "./inbound.ts";
 import type { ButtonEvent, MediaEvent, TextEvent } from "./webhookPayload.ts";
@@ -105,8 +106,21 @@ export function whereLabel(a: AssistantAction): string {
   if (a.type === "update_profile") return "business details";
   if (a.type === "add_page") return "new page, draft";
   if (a.type === "add_blog_post") return a.post.publish ? "blog, will publish" : "blog draft";
-  if (a.type === "add_product" || a.type === "update_product" || a.type === "set_stock") return "shop";
+  if (a.type === "add_product" || a.type === "update_product" || a.type === "set_stock" || a.type === "adjust_prices") return "shop";
   return "";
+}
+
+const PRICES_SHOWN = 10;
+
+/** What the approval card says. A price change lists real old and new prices, since there is no screen to open. */
+export function cardSummary(a: AssistantAction): string {
+  if (a.type !== "adjust_prices") return a.summary;
+  const all = priceChanges(a);
+  const lines = all.slice(0, PRICES_SHOWN).map((c) => `• ${c.label.slice(0, 50)}: ${c.before} → ${c.after}`);
+  if (all.length > PRICES_SHOWN) lines.push(`…and ${all.length - PRICES_SHOWN} more.`);
+  const removed = wasPricesRemoved(a);
+  if (removed) lines.push(`The crossed-out old price comes off ${removed} product${removed === 1 ? "" : "s"}.`);
+  return [a.summary, ...lines].join("\n");
 }
 
 /** Whether an applied change is visible to visitors straight away. */
@@ -272,7 +286,7 @@ async function runEdit(ctx: ChatContext, convo: Conversation, text: string, atta
     });
     await deps.sendButtons(
       ctx.phone,
-      EDIT_COPY.approveBody(action.summary, whereLabel(action)).slice(0, 1024),
+      EDIT_COPY.approveBody(cardSummary(action), whereLabel(action)).slice(0, 1024),
       [
         { id: `approve:${id}`, title: "Approve" },
         { id: `skip:${id}`, title: "Skip" },

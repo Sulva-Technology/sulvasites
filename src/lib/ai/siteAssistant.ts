@@ -12,6 +12,7 @@ import { BUDGETS } from "./prompts/rules.ts";
 import { clampSection, cleanCopyField, copyFacts, dedupeSection, fitSentence, type CopyFacts } from "./quality.ts";
 import type { PhotoPlacement } from "./agent/photoPlacement.ts";
 import { sanitizeHtml } from "./rewrite.ts";
+import type { PriceAdjust } from "./priceAdjust.ts";
 import {
   renderShop,
   type ImageChoice,
@@ -104,13 +105,14 @@ export type AssistantAction =
   | (ActionBase & { type: "add_blog_post"; post: BlogPostDraft })
   | (ActionBase & { type: "add_product"; product: ProductDraft; categoryIsNew: boolean; imageOptions: ImageChoice[] })
   | (ActionBase & { type: "update_product"; productId: string; productName: string; before: ProductFields; after: ProductFields; categoryIsNew: boolean })
-  | (ActionBase & { type: "set_stock"; productId: string; productName: string; changes: StockChange[] });
+  | (ActionBase & { type: "set_stock"; productId: string; productName: string; changes: StockChange[] })
+  | (ActionBase & { type: "adjust_prices" } & PriceAdjust);
 
 export type { ImageChoice, ProductDraft, ProductFields, ShopSnapshot, StockChange };
 
 /** Actions that change the shop rather than the site's pages. They have their own, larger cap. */
 export const isProductAction = (type: unknown): boolean =>
-  type === "add_product" || type === "update_product" || type === "set_stock";
+  type === "add_product" || type === "update_product" || type === "set_stock" || type === "adjust_prices";
 
 export type AssistantResult = { reply: string; actions: AssistantAction[] };
 

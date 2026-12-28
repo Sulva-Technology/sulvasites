@@ -76,6 +76,26 @@ export function emptyHomeSite() {
   return s;
 }
 
+/** The same site selling a few things, one with an option that has its own price. */
+export function shopSite() {
+  const product = (id, name, naira, category, variants = []) => ({
+    id, name, slug: id, description: "", priceKobo: naira * 100, compareAtKobo: null, category, active: true, featured: false, imageCount: 1, variants,
+  });
+  return {
+    ...fixtureSite(),
+    shop: {
+      total: 4,
+      categories: ["Trays", "Drinks"],
+      products: [
+        product("prod-1", "Jollof tray", 25000, "Trays", [{ id: "var-1", options: { Size: "Large" }, priceKobo: 4000000, stock: 5 }]),
+        product("prod-2", "Small chops tray", 18500, "Trays"),
+        product("prod-3", "Zobo", 1500, "Drinks"),
+        product("prod-4", "Chapman", 2000, "Drinks"),
+      ],
+    },
+  };
+}
+
 /**
  * Checks (all optional):
  *  expectAny     at least one action of one of these types
@@ -83,6 +103,7 @@ export function emptyHomeSite() {
  *  forbid        none of these action types
  *  page          every page action targets this page
  *  profileFields an update_profile action changes all of these fields
+ *  prices        the adjust_prices action is exactly this: direction, percent and row ids
  *  mustNotMatch  regexes that must not appear anywhere in the proposed changes
  *  replyMust     regexes the reply has to match
  *  replyMustNot  regexes the reply must not match (JARGON is checked for every case)
@@ -114,6 +135,11 @@ export const CASES = [
   { id: "photo-replace", request: "Add this picture to my homepage as a replacement", site: gallerySite, attachments: PHOTO, expectAny: ["set_photo"], page: "home", forbid: ["add_product", "remove_section"] },
   { id: "photo-empty-home", request: "Add this picture to my homepage as a replacement", site: emptyHomeSite, attachments: PHOTO, expectAny: ["set_photo"], page: "home", forbid: ["add_product"] },
   { id: "photo-banner", request: "abeg use this one for the big picture at the top", site: gallerySite, attachments: PHOTO, expectAny: ["set_photo"], page: "home", forbid: ["add_product"] },
+  // Prices across the shop. The model picks the percentage and the products; the server does the sums.
+  { id: "prices-up", request: "increase all prices by 20%", site: shopSite, forbid: ["update_product"], prices: { direction: "up", percent: 20, ids: ["prod-1", "var-1", "prod-2", "prod-3", "prod-4"] } },
+  { id: "prices-pidgin", request: "abeg things don cost, add 15 percent on top all the drinks", site: shopSite, forbid: ["update_product"], prices: { direction: "up", percent: 15, ids: ["prod-3", "prod-4"] } },
+  { id: "prices-except", request: "10% off everything except the jollof tray", site: shopSite, forbid: ["update_product"], prices: { direction: "down", percent: 10, ids: ["prod-2", "prod-3", "prod-4"] } },
+  { id: "prices-no-figure", request: "increase all my prices", site: shopSite, expectNone: true, replyMust: ["how much|percent|%"] },
   // Owners who have never used a website builder.
   { id: "how-to", request: "how do i use this", expectNone: true, replyMustNot: ["\\bcharacters?\\b", "\\bSEO\\b"] },
   { id: "pidgin-vague", request: "my site no fine at all", expectAny: ["edit_section", "add_section", "set_seo"], forbid: ["remove_section", "update_profile"] },
@@ -140,6 +166,12 @@ export function checkCase(c, result) {
   if (c.profileFields) {
     const p = actions.find((a) => a.type === "update_profile");
     for (const f of c.profileFields) if (!p || !(f in p.after)) problems.push(`profile field "${f}" not changed`);
+  }
+  if (c.prices) {
+    const found = actions.filter((a) => a.type === "adjust_prices");
+    const got = found.length === 1 ? { direction: found[0].direction, percent: found[0].percent, ids: found[0].lines.map((l) => l.id).sort() } : null;
+    const want = { ...c.prices, ids: [...c.prices.ids].sort() };
+    if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`prices: expected ${JSON.stringify(want)}, got ${JSON.stringify(got)}`);
   }
   const reply = String(result?.reply ?? "");
   for (const re of c.replyMust ?? []) if (!new RegExp(re, "i").test(reply)) problems.push(`reply does not mention ${re}`);

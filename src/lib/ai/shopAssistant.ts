@@ -72,7 +72,8 @@ export type ProductFields = {
 export type StockChange = { variantId: string | null; label: string; before: number | null; after: number | null };
 
 export const MAX_PRODUCT_ACTIONS = 30;
-export const MAX_SHOP_PRODUCTS = 80;
+/** Products loaded for the assistant. The prompt lists as many as fit; a price change covers them all. */
+export const MAX_SHOP_PRODUCTS = 1000;
 export const STANDARD_VARIANT: Record<string, string> = { Option: "Standard" };
 const SHOP_BUDGET = 14000;
 const MAX_VARIANTS = 20;
@@ -97,13 +98,14 @@ const lower = (s: string) => s.trim().toLowerCase();
 /**
  * Every amount in the owner's own words, in naira/units: "12,500", "₦12500", "12.5k", "2m" and the
  * plain digits all count. A price or stock figure is only accepted when it is one of these, so the
- * model can never make one up.
+ * model can never make one up. A percentage is not an amount: "20%" must never vouch for a ₦20 price.
  */
 export function ownerNumbers(text: string): Set<number> {
   const out = new Set<number>();
   for (const m of text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s?(k|m|thousand|million)?\b/gi)) {
     const base = Number(m[1]!.replace(/,/g, ""));
     if (!Number.isFinite(base)) continue;
+    if (/^\s*(%|per\s?cent\b|pct\b)/i.test(text.slice(m.index + m[0].length))) continue;
     out.add(base);
     const unit = (m[2] ?? "").toLowerCase();
     if (unit === "k" || unit === "thousand") out.add(base * 1000);
@@ -435,7 +437,7 @@ export function shopFromRows(input: { categories: Row[]; products: Row[]; varian
     ]);
   }
   const products: SnapshotProduct[] = [];
-  for (const p of input.products.slice(0, MAX_SHOP_PRODUCTS * 3)) {
+  for (const p of input.products.slice(0, MAX_SHOP_PRODUCTS)) {
     const price = int(p.price_kobo);
     if (typeof p.id !== "string" || typeof p.name !== "string" || typeof p.slug !== "string" || price === null) continue;
     products.push({

@@ -68,14 +68,18 @@ const IDEAL = {
       { type: "add_section", page: "menu", position: 1, content: { type: "services", items: [{ title: "Jollof rice", desc: "Smoky party jollof." }, { title: "Fried rice", desc: "With mixed vegetables." }, { title: "Pepper soup", desc: "Hot and spicy." }, { title: "Small chops", desc: "Puff-puff, samosa and spring rolls." }] } },
     ],
   },
+  "prices-up": { actions: [{ type: "adjust_prices", direction: "up", percent: 20, all: true }] },
+  "prices-pidgin": { actions: [{ type: "adjust_prices", direction: "up", percent: 15, all: false, categories: ["Drinks"] }] },
+  "prices-except": { actions: [{ type: "adjust_prices", direction: "down", percent: 10, all: true, exceptProductIds: ["prod-1"] }] },
+  "prices-no-figure": { reply: "By how much? For example, 10% or 20%.", actions: [] },
   "photo-replace": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
   "photo-empty-home": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
   "photo-banner": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
 };
 
-test("evaluation set: 29 cases, unique ids, fixture is valid", () => {
-  assert.equal(CASES.length, 29);
-  assert.equal(new Set(CASES.map((c) => c.id)).size, 29);
+test("evaluation set: 33 cases, unique ids, fixture is valid", () => {
+  assert.equal(CASES.length, 33);
+  assert.equal(new Set(CASES.map((c) => c.id)).size, 33);
   for (const p of fixtureSite().pages) assert.ok(validatePageData(p.data).ok, p.key);
 });
 

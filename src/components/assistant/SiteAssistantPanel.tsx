@@ -11,8 +11,9 @@ import { applyAssistantAction, undoAssistantAction, type UndoRecord } from "@/li
 import { uploadAssistantAttachment } from "@/lib/assets";
 import { formatNaira } from "@/lib/shop/money";
 import { plainField } from "@/lib/ai/plainWords";
+import { priceChanges, wasPricesRemoved } from "@/lib/ai/priceAdjust";
 import { diffText, type TextChange } from "@/lib/ai/rewrite";
-import { MAX_MESSAGE_CHARS, profileFieldLabel, type AssistantAction } from "@/lib/ai/siteAssistant";
+import { MAX_MESSAGE_CHARS, isProductAction, profileFieldLabel, type AssistantAction } from "@/lib/ai/siteAssistant";
 import { sanitizePostHtml } from "@/lib/blog/sanitize";
 import { defaultSection } from "@/lib/pageSchema";
 import { ensureSession } from "@/lib/supabase/browser";
@@ -362,7 +363,7 @@ export default function SiteAssistantPanel({
     if (action.type === "update_profile") {
       return pathname.endsWith("/profile") || window.location.search.includes("view=settings");
     }
-    if (action.type === "add_page" || action.type === "add_blog_post" || action.type === "add_product" || action.type === "update_product" || action.type === "set_stock") return false;
+    if (action.type === "add_page" || action.type === "add_blog_post" || action.type === "add_product" || action.type === "update_product" || action.type === "set_stock" || action.type === "adjust_prices") return false;
     return action.page === focusPage;
   }
 
@@ -378,7 +379,7 @@ export default function SiteAssistantPanel({
     setApplied((a) => ({ ...a, [key]: "applying" }));
     let state: ApplyState;
     try {
-      const result = await applyAssistantAction(siteId, action, { imageIndex: picked[key], photoSlot: picked[key] });
+      const result = await applyAssistantAction(siteId, action, { imageIndex: picked[key], photoSlot: picked[key], roundTo: picked[key] });
       state = result.ok ? { done: result.key, undo: result.undo } : { error: friendlyError(result.error) };
     } catch (e) {
       state = { error: friendlyError(e) };
@@ -463,6 +464,7 @@ export default function SiteAssistantPanel({
     if (action.type === "add_page") return `${editorBase}/extra-pages/${appliedKey}`;
     if (action.type === "add_blog_post") return `${blogBase}/${appliedKey}`;
     if (action.type === "add_product" || action.type === "update_product" || action.type === "set_stock") return `${shopBase}/products/${appliedKey}`;
+    if (action.type === "adjust_prices") return `${shopBase}/products`;
     return `${editorBase}/${action.pageKind === "core" ? "pages" : "extra-pages"}/${action.page}`;
   }
 
@@ -622,7 +624,7 @@ export default function SiteAssistantPanel({
                 const changes = changesFor(action);
                 const note = noteFor(action);
                 const isOpen = expanded[key] ?? false;
-                const isProduct = action.type === "add_product" || action.type === "update_product" || action.type === "set_stock";
+                const isProduct = isProductAction(action.type);
                 const heading =
                   action.type === "add_page"
                     ? "New page"
@@ -636,11 +638,13 @@ export default function SiteAssistantPanel({
                           ? `Product · ${action.productName}`
                           : action.type === "set_stock"
                             ? `Stock · ${action.productName}`
+                            : action.type === "adjust_prices"
+                            ? "Shop prices"
                             : `${action.pageLabel} page`;
                 const live =
                   action.type === "add_blog_post"
                     ? action.post.publish
-                    : !isProduct && action.type !== "add_page" && action.type !== "update_profile" && action.pageLive;
+                    : action.type !== "add_product" && action.type !== "update_product" && action.type !== "set_stock" && action.type !== "adjust_prices" && action.type !== "add_page" && action.type !== "update_profile" && action.pageLive;
                 return (
                   <div key={key} className={`rounded-2xl bg-white p-3 ring-1 ring-koi-ink/10 ${skipped ? "opacity-55" : ""}`}>
                     <div className="text-[11px] font-medium uppercase tracking-wider text-koi-ink/45">{heading}</div>
@@ -701,6 +705,43 @@ export default function SiteAssistantPanel({
                         ) : null}
                       </div>
                     ) : null}
+                    {action.type === "adjust_prices" ? (() => {
+                      const roundTo = picked[key] ?? action.roundTo;
+                      const removed = wasPricesRemoved(action, roundTo);
+                      return (
+                        <div className="mt-2 space-y-2 text-xs text-koi-ink/70">
+                          {!done && !undone ? (
+                            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Round the new prices">
+                              <span className="font-medium text-koi-ink/60">Round to nearest</span>
+                              {[...new Set([1, 50, 100, action.roundTo])].sort((a, b) => a - b).map((n) => (
+                                <button
+                                  key={n}
+                                  type="button"
+                                  onClick={() => setPicked((x) => ({ ...x, [key]: n }))}
+                                  disabled={state === "applying"}
+                                  aria-pressed={roundTo === n}
+                                  className={`rounded-full px-2.5 py-1 font-medium ring-1 disabled:opacity-60 ${roundTo === n ? "bg-koi-ink text-white ring-koi-ink" : "text-koi-ink ring-koi-ink/15 hover:bg-koi-paper"}`}
+                                >
+                                  {formatNaira(n * 100)}
+                                </button>
+                              ))}
+                            </div>
+                          ) : null}
+                          <ul className="max-h-64 divide-y divide-koi-ink/10 overflow-y-auto rounded-xl bg-koi-paper px-3" aria-label="Old and new prices">
+                            {priceChanges(action, roundTo).map((c) => (
+                              <li key={c.id} className="flex items-baseline justify-between gap-3 py-1.5">
+                                <span className="min-w-0 break-words">{c.label}</span>
+                                <span className="shrink-0 tabular-nums">
+                                  <span className="text-koi-ink/55">{c.before}</span> → <span className="font-semibold text-koi-ink">{c.after}</span>
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                          {removed ? <p>The crossed-out old price comes off {removed} product{removed === 1 ? "" : "s"}, because the new price is no longer lower.</p> : null}
+                          {!done && !undone ? <p className="text-amber-700">Your shop shows the new prices right away.</p> : null}
+                        </div>
+                      );
+                    })() : null}
                     {action.type === "add_blog_post" ? (
                       <div className="mt-2 space-y-2 text-xs text-koi-ink/70">
                         <p>{action.post.excerpt}</p>
@@ -806,7 +847,7 @@ export default function SiteAssistantPanel({
                           <span className="text-xs font-medium text-emerald-700">✓ Applied</span>
                           {done ? (
                             <Link href={editorHref(action, done)} className="text-xs font-medium text-koi-ink underline underline-offset-2">
-                              {action.type === "add_page" ? "Open page" : action.type === "add_blog_post" ? "Open post" : isProduct ? "Open product" : "Open in editor"}
+                              {action.type === "add_page" ? "Open page" : action.type === "add_blog_post" ? "Open post" : action.type === "adjust_prices" ? "Open products" : isProduct ? "Open product" : "Open in editor"}
                             </Link>
                           ) : null}
                           <button

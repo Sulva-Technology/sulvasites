@@ -35,6 +35,7 @@ import {
   type AssistantResult,
   type SiteSnapshot,
 } from "../siteAssistant.ts";
+import { describePriceAdjust, shapePriceAdjust } from "../priceAdjust.ts";
 import { MAX_PRODUCT_ACTIONS, describeProduct, shapeNewProduct, shapeProductUpdate, shapeStockUpdate } from "../shopAssistant.ts";
 import type { Attachment, JsonSchema, ToolSpec } from "./types.ts";
 
@@ -57,6 +58,8 @@ export type ProposalState = {
   takenSlugs: string[];
   takenNames: string[];
   touchedProducts: Set<string>;
+  /** Stored prices already covered by an adjust_prices in this answer, so none is changed twice. */
+  repriced: Set<string>;
   takenPostSlugs: string[];
   takenPostTitles: string[];
   postCount: number;
@@ -71,8 +74,8 @@ export type WriteTool = {
   /** This tool's arguments as one line of the JSON-in-text shape. */
   jsonShape: string;
   parameters: JsonSchema;
-  /** The validated proposal, or null when it is invalid, unsafe or changes nothing. */
-  propose: (args: Record<string, unknown>, st: ProposalState, summary: string) => ActionDraft | null;
+  /** The validated proposal, or null when it is invalid, unsafe or changes nothing. A string says why not, in words fit for the owner. */
+  propose: (args: Record<string, unknown>, st: ProposalState, summary: string) => ActionDraft | string | null;
 };
 
 const str = (description: string): JsonSchema => ({ type: "string", description });
@@ -441,6 +444,37 @@ const setStock: WriteTool = {
   },
 };
 
+const ids = (description: string): JsonSchema => ({ type: "array", items: { type: "string" }, description });
+
+const adjustPrices: WriteTool = {
+  name: "adjust_prices",
+  group: "shop",
+  description: "Raise or lower many shop prices by a percentage the owner stated. You give the percentage and which products; the new prices are worked out for you, options included.",
+  jsonShape:
+    '{ "type": "adjust_prices", "direction": "up"|"down", "percent": number, "all": true for every product, else false, "categories": [category names from SHOP], "productIds": [ids from SHOP], "exceptCategories": [names], "exceptProductIds": [ids], "roundTo": 50 or 100, only when the owner asks for rounding }',
+  parameters: params(
+    {
+      direction: { type: "string", enum: ["up", "down"], description: "up to raise prices, down to lower them." },
+      percent: num("The percentage the owner stated, e.g. 20 for 20%."),
+      all: bool("True only when the owner means every product. Otherwise false, with categories or productIds."),
+      categories: ids("Category names exactly as listed in SHOP."),
+      productIds: ids("Product ids exactly as shown in the SHOP block."),
+      exceptCategories: ids("Categories the owner wants left alone."),
+      exceptProductIds: ids("Ids of products the owner wants left alone."),
+      roundTo: num("Round new prices to the nearest this many naira (5, 10, 50, 100, 500 or 1000). Only when the owner asks."),
+    },
+    ["direction", "percent", "all"],
+  ),
+  propose(a, st) {
+    if (!st.snapshot.shop) return null;
+    const change = shapePriceAdjust(a, st.snapshot.shop, st.ownerText);
+    if (typeof change === "string") return change;
+    if (change.lines.some((l) => st.repriced.has(l.id))) return "Some of those prices are already being changed in this answer.";
+    for (const l of change.lines) st.repriced.add(l.id);
+    return { type: "adjust_prices", ...change, summary: describePriceAdjust(change) };
+  },
+};
+
 /** Every write tool, keyed by the proposal type it produces. Adding a capability starts here. */
 export const WRITE_TOOLS: { [K in ActionType]: WriteTool & { name: K } } = {
   edit_section: editSection as WriteTool & { name: "edit_section" },
@@ -455,6 +489,7 @@ export const WRITE_TOOLS: { [K in ActionType]: WriteTool & { name: K } } = {
   add_product: addProduct as WriteTool & { name: "add_product" },
   update_product: updateProduct as WriteTool & { name: "update_product" },
   set_stock: setStock as WriteTool & { name: "set_stock" },
+  adjust_prices: adjustPrices as WriteTool & { name: "adjust_prices" },
 };
 
 export function writeToolList(): WriteTool[] {
@@ -486,6 +521,8 @@ export class ProposalCollector {
   private readonly st: ProposalState;
   private siteCount = 0;
   private shopCount = 0;
+  /** Why the latest turned-down change was turned down, when the tool could say so in the owner's words. */
+  refusal: string | null = null;
   /** The owner's own words, which are never swapped for plainer ones. */
   private readonly own: string;
 
@@ -502,6 +539,7 @@ export class ProposalCollector {
       takenSlugs: (snapshot.shop?.products ?? []).map((x) => x.slug),
       takenNames: (snapshot.shop?.products ?? []).map((x) => x.name.trim().toLowerCase()),
       touchedProducts: new Set(),
+      repriced: new Set(),
       takenPostSlugs: (snapshot.blog?.posts ?? []).map((x) => x.slug),
       takenPostTitles: (snapshot.blog?.posts ?? []).map((x) => x.title.trim().toLowerCase()),
       postCount: 0,
@@ -517,6 +555,10 @@ export class ProposalCollector {
       return { ok: false, reason: "That is as many changes as one answer can hold. Tell the owner to apply these first, then ask for the rest." };
     }
     const draft = tool.propose(a, this.st, plainWords(clip(a.summary, 160), this.own));
+    if (typeof draft === "string") {
+      this.refusal = draft;
+      return { ok: false, reason: `Not proposed: ${draft}` };
+    }
     if (!draft) {
       return {
         ok: false,
@@ -531,12 +573,22 @@ export class ProposalCollector {
     return { ok: true, action };
   }
 
+  /** "20% on everything, but the bag to 15,000": the price the owner gave wins over the percentage. */
+  private settlePrices(): AssistantAction[] {
+    const own = new Set(this.actions.flatMap((a) => (a.type === "update_product" && ("priceKobo" in a.after || "compareAtKobo" in a.after) ? [a.productId] : [])));
+    return this.actions.flatMap((a) => {
+      if (a.type !== "adjust_prices" || !a.lines.some((l) => own.has(l.productId))) return [a];
+      const next = { ...a, lines: a.lines.filter((l) => !own.has(l.productId)) };
+      return next.lines.length ? [{ ...next, summary: describePriceAdjust(next) }] : [];
+    });
+  }
+
   result(reply: unknown): AssistantResult {
     const text = typeof reply === "string" ? plainReply(reply, this.own).slice(0, MAX_REPLY_CHARS) : "";
     const fallback = this.actions.length
       ? "Here is what I suggest. Review each change and tap Apply on the ones you like."
       : "I did not get that one. Try saying it another way, like you would to a friend: \"change my phone number\" or \"make the first page shorter\".";
-    return { reply: text || fallback, actions: [...this.actions] };
+    return { reply: text || fallback, actions: this.settlePrices() };
   }
 }
 
@@ -549,5 +601,6 @@ export function parseAssistantOutput(raw: unknown, snapshot: SiteSnapshot, owner
   const obj = isRecord(raw) ? raw : {};
   const rawActions = Array.isArray(obj.actions) ? obj.actions.slice(0, (MAX_ACTIONS + MAX_PRODUCT_ACTIONS) * 2) : [];
   for (const a of rawActions) if (isRecord(a)) collector.propose(a.type, a);
-  return collector.result(obj.reply);
+  // One answer, no second turn: the reply was written before the change was turned down, so it may promise one.
+  return collector.result(collector.actions.length === 0 && collector.refusal ? collector.refusal : obj.reply);
 }

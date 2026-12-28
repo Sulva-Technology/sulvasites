@@ -1,7 +1,7 @@
 // Loads what "Ask AI" needs to know about a site (pages, profile, shop, blog) and its monthly usage,
 // with the service role. Shared by the dashboard assistant route and the WhatsApp bot. Server only.
 import { blogLabelFor } from "@/lib/blog/blogPath";
-import { shopFromRows, type ShopSnapshot } from "@/lib/ai/shopAssistant";
+import { MAX_SHOP_PRODUCTS, shopFromRows, type ShopSnapshot } from "@/lib/ai/shopAssistant";
 import {
   PROFILE_COLUMNS,
   USAGE_COUNTED,
@@ -31,18 +31,48 @@ export async function usedThisMonth(siteId: string, feature: string = USAGE_COUN
   return count ?? 0;
 }
 
+type Rows = Record<string, unknown>[];
+
+/** Every row up to `max`, a page at a time: the database returns at most 1,000 (or fewer) per request. */
+async function allRows(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; count: number | null; error: { message: string } | null }>,
+  max = Infinity,
+): Promise<{ data: Rows; count: number; error: { message: string } | null }> {
+  const data: Rows = [];
+  for (;;) {
+    const r = await page(data.length, Math.min(data.length + 1000, max) - 1);
+    if (r.error) return { data, count: 0, error: r.error };
+    data.push(...((r.data ?? []) as Rows));
+    const count = r.count ?? data.length;
+    if (!r.data?.length || data.length >= Math.min(count, max)) return { data, count, error: null };
+  }
+}
+
 /** Products, categories and stock for the prompt. Null when the shop tables cannot be read (the assistant then says so). */
 export async function loadShop(siteId: string): Promise<ShopSnapshot | null> {
   const db = supabaseService();
   const [cats, prods, vars] = await Promise.all([
     db.from("product_categories").select("id, name").eq("site_id", siteId).order("position"),
-    db
-      .from("products")
-      .select("id, name, slug, description, images, price_kobo, compare_at_kobo, category_id, active, featured, position", { count: "exact" })
-      .eq("site_id", siteId)
-      .order("position")
-      .limit(200),
-    db.from("product_variants").select("id, product_id, options, price_kobo, stock, position").eq("site_id", siteId).order("position").limit(2000),
+    allRows(
+      (from, to) =>
+        db
+          .from("products")
+          .select("id, name, slug, description, images, price_kobo, compare_at_kobo, category_id, active, featured, position", { count: "exact" })
+          .eq("site_id", siteId)
+          .order("position")
+          .order("id")
+          .range(from, to),
+      MAX_SHOP_PRODUCTS,
+    ),
+    allRows((from, to) =>
+      db
+        .from("product_variants")
+        .select("id, product_id, options, price_kobo, stock, position", { count: "exact" })
+        .eq("site_id", siteId)
+        .order("position")
+        .order("id")
+        .range(from, to),
+    ),
   ]);
   if (cats.error || prods.error || vars.error) {
     console.error("shop load failed for the assistant:", (cats.error ?? prods.error ?? vars.error)?.message);
@@ -50,9 +80,9 @@ export async function loadShop(siteId: string): Promise<ShopSnapshot | null> {
   }
   return shopFromRows({
     categories: (cats.data ?? []) as Record<string, unknown>[],
-    products: (prods.data ?? []) as Record<string, unknown>[],
-    variants: (vars.data ?? []) as Record<string, unknown>[],
-    total: prods.count ?? undefined,
+    products: prods.data,
+    variants: vars.data,
+    total: prods.count,
   });
 }
 
