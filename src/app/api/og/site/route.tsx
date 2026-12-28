@@ -127,9 +127,9 @@ export async function GET(req: NextRequest) {
           position: "relative", padding: 48, background: "#070a12", color: "#ffffff", textAlign: "center",
         }}
       >
-        <div style={{ position: "absolute", inset: 0, backgroundImage: templateGradient(site.template_key), opacity: 0.9 }} />
+        <div style={{ position: "absolute", top: 0, left: 0, width: 1200, height: 630, backgroundImage: templateGradient(site.template_key), opacity: 0.9 }} />
         {/* Keeps white words readable on the brightest designs. */}
-        <div style={{ position: "absolute", inset: 0, background: "rgba(7,10,18,0.42)" }} />
+        <div style={{ position: "absolute", top: 0, left: 0, width: 1200, height: 630, background: "rgba(7,10,18,0.42)" }} />
         {logo ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`data:image/png;base64,${logo.png.toString("base64")}`} width={logo.width} height={logo.height} style={{ borderRadius: 32 }} alt="" />
