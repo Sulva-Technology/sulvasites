@@ -51,6 +51,26 @@ async function isPale(png: Buffer): Promise<boolean> {
   return clear && light > 200;
 }
 
+/**
+ * The logo for a link preview: whole, on a backing it stands out from, within `maxW` x `maxH`. The picture
+ * renderer draws no WebP (it leaves a hole) and stops on AVIF, so it only ever gets this PNG.
+ */
+export async function logoForShare(file: Buffer, maxW: number, maxH: number): Promise<{ png: Buffer; width: number; height: number }> {
+  const logo = await prepareLogo(file);
+  const trimmed = await open(logo).trim({ threshold: 12 }).png().toBuffer().catch(() => logo);
+  const edge = await edgeColour(logo);
+  const background = edge.alpha === 1 ? edge : (await isPale(trimmed)) ? INK : WHITE;
+  const pad = Math.round(Math.min(maxW, maxH) * 0.12);
+  const png = await open(trimmed)
+    .resize(maxW - 2 * pad, maxH - 2 * pad, { fit: "inside" })
+    .flatten({ background })
+    .extend({ top: pad, bottom: pad, left: pad, right: pad, background })
+    .png()
+    .toBuffer();
+  const { width = maxW, height = maxH } = await open(png).metadata();
+  return { png, width, height };
+}
+
 /** The colour along the picture's edge, to continue its background when it has to be made square. */
 async function edgeColour(png: Buffer): Promise<Rgb & { alpha: number }> {
   const { data, info } = await open(png).resize(32, 32, { fit: "fill" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });

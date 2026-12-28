@@ -1,25 +1,24 @@
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
+import sharp from "sharp";
 
+import { shareLogo } from "@/lib/icon/siteIcon.server";
 import { resolveSiteByHostname, resolveSiteBySlug } from "@/lib/siteResolver.server";
 import { isPageKey, type PageKey } from "@/lib/pageSchema";
 
 // Node, not edge: loading a site can send an error alert, which needs Node.
 export const runtime = "nodejs";
 
-function toPublicAssetUrl(path: string) {
-  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!base) return null;
-  const normalized = base.replace(/\/$/, "");
-  // Public bucket: site-assets
-  return `${normalized}/storage/v1/object/public/site-assets/${path}`;
-}
-
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   const first = parts[0]?.[0] ?? "S";
   const last = parts.length > 1 ? parts[parts.length - 1]?.[0] : "";
   return `${first}${last}`.toUpperCase();
+}
+
+function clip(text: string, max: number) {
+  const t = text.replace(/\s+/g, " ").trim();
+  return t.length <= max ? t : `${t.slice(0, max - 1).replace(/\s+\S*$/, "")}…`;
 }
 
 function templateGradient(templateKey: string) {
@@ -114,114 +113,50 @@ export async function GET(req: NextRequest) {
     );
   }
 
-  const businessName = siteData.profile.business_name || "Business";
-  const seoTitle = siteData.pages[pageKey]?.seo?.title || "";
-  const seoDesc = siteData.pages[pageKey]?.seo?.description || siteData.profile.tagline || siteData.profile.description || "";
-  const title = seoTitle || businessName;
-  const subtitle = seoDesc || "Visit the site to learn more.";
+  const { profile, pages, site } = siteData;
+  const businessName = profile.business_name || "Business";
+  const line = clip(profile.tagline || pages[pageKey]?.seo?.description || profile.description || "Visit the site to learn more.", 120);
+  const logo = profile.logo_path ? await shareLogo(profile.logo_path, 760, 300) : null;
 
-  const rawLogoPath = siteData.profile.logo_path || "";
-  const logoUrl = rawLogoPath ? toPublicAssetUrl(rawLogoPath) : null;
-  const isSvgLogo = (rawLogoPath || "").toLowerCase().endsWith(".svg") || (logoUrl || "").toLowerCase().includes(".svg");
-
-  return new ImageResponse(
+  // Everything stands in the middle: chat apps often cut the picture down to its centre square.
+  const image = new ImageResponse(
     (
       <div
         style={{
-          width: "100%",
-          height: "100%",
-          display: "flex",
-          flexDirection: "column",
-          padding: 72,
-          background: "linear-gradient(180deg, rgba(7,10,18,1), rgba(7,10,18,1))",
-          color: "rgba(255,255,255,0.94)",
-          position: "relative",
-          overflow: "hidden",
+          width: "100%", height: "100%", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+          position: "relative", padding: 48, background: "#070a12", color: "#ffffff", textAlign: "center",
         }}
       >
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            backgroundImage: templateGradient(siteData.site.template_key),
-            opacity: 0.9,
-          }}
-        />
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            background:
-              "radial-gradient(900px 520px at 15% 10%, rgba(255,255,255,0.10), transparent 60%), radial-gradient(800px 520px at 85% 30%, rgba(255,255,255,0.06), transparent 60%)",
-          }}
-        />
-
-        <div style={{ position: "relative", display: "flex", alignItems: "center", gap: 22 }}>
-          {logoUrl && !isSvgLogo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={logoUrl}
-              width={92}
-              height={92}
-              style={{
-                borderRadius: 24,
-                objectFit: "cover",
-                border: "1px solid rgba(255,255,255,0.18)",
-                background: "rgba(0,0,0,0.18)",
-              }}
-              alt={businessName}
-            />
-          ) : (
-            <div
-              style={{
-                width: 92,
-                height: 92,
-                borderRadius: 24,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                border: "1px solid rgba(255,255,255,0.18)",
-                background: "rgba(0,0,0,0.18)",
-                fontSize: 34,
-                fontWeight: 900,
-                letterSpacing: "-0.02em",
-              }}
-            >
-              {initials(businessName)}
-            </div>
-          )}
-
-          <div style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ fontSize: 18, fontWeight: 900, letterSpacing: "0.14em", textTransform: "uppercase", opacity: 0.9 }}>
-              {businessName}
-            </div>
-            <div style={{ marginTop: 10, fontSize: 56, fontWeight: 950, letterSpacing: "-0.04em", lineHeight: 1.05 }}>
-              {title}
-            </div>
+        <div style={{ position: "absolute", inset: 0, backgroundImage: templateGradient(site.template_key), opacity: 0.9 }} />
+        {/* Keeps white words readable on the brightest designs. */}
+        <div style={{ position: "absolute", inset: 0, background: "rgba(7,10,18,0.42)" }} />
+        {logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={`data:image/png;base64,${logo.png.toString("base64")}`} width={logo.width} height={logo.height} style={{ borderRadius: 32 }} alt="" />
+        ) : (
+          <div
+            style={{
+              width: 220, height: 220, borderRadius: 48, display: "flex", alignItems: "center", justifyContent: "center",
+              background: "rgba(255,255,255,0.16)", fontSize: 96, fontWeight: 900, letterSpacing: "-0.02em",
+            }}
+          >
+            {initials(businessName)}
           </div>
+        )}
+        <div style={{ position: "relative", marginTop: 34, fontSize: businessName.length > 26 ? 50 : 66, fontWeight: 900, letterSpacing: "-0.03em", lineHeight: 1.08, maxWidth: 1040 }}>
+          {clip(businessName, 60)}
         </div>
-
-        <div style={{ position: "relative", marginTop: 26, fontSize: 26, opacity: 0.9, maxWidth: 980, lineHeight: 1.35 }}>
-          {subtitle}
-        </div>
-
-        <div style={{ position: "relative", marginTop: "auto", display: "flex", gap: 10, alignItems: "center", fontSize: 18, opacity: 0.92 }}>
-          <div style={{ padding: "8px 12px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(0,0,0,0.18)" }}>
-            {pageKey.toUpperCase()}
-          </div>
-          <div style={{ padding: "8px 12px", borderRadius: 999, border: "1px solid rgba(255,255,255,0.18)", background: "rgba(0,0,0,0.18)" }}>
-            {siteData.site.template_key.toUpperCase()}
-          </div>
-        </div>
+        <div style={{ position: "relative", marginTop: 14, fontSize: 30, lineHeight: 1.35, maxWidth: 900 }}>{line}</div>
       </div>
     ),
-    {
-      width: 1200,
-      height: 630,
-      headers: {
-        "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
-      },
-    },
+    { width: 1200, height: 630 },
   );
+  // JPEG, because WhatsApp drops a preview picture that is too heavy.
+  const jpeg = await sharp(Buffer.from(await image.arrayBuffer())).jpeg({ quality: 86 }).toBuffer();
+  return new Response(new Uint8Array(jpeg), {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800",
+    },
+  });
 }
-

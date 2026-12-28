@@ -202,6 +202,12 @@ function pageSeo(ctx: PublicSiteContext, page: PublicPage) {
   };
 }
 
+/** The page's link preview picture. `v` changes with the logo (and with the picture's design), so chat apps fetch the new one. */
+function shareImageUrl(ctx: PublicSiteContext, origin: string, page: string) {
+  const logo = /\/(\d+)-[^/]*$/.exec(ctx.siteData.profile.logo_path ?? "")?.[1] ?? "0";
+  return `${origin}/api/og/site?${ctx.siteQuery}&page=${encodeURIComponent(page)}&v=2-${logo}`;
+}
+
 export function buildSiteMetadata(ctx: PublicSiteContext, page: PublicPage): Metadata {
   const name = ctx.siteData.profile.business_name;
   const { title, description } = pageSeo(ctx, page);
@@ -211,9 +217,7 @@ export function buildSiteMetadata(ctx: PublicSiteContext, page: PublicPage): Met
     ? `https://${ctx.canonicalHost}${pagePath(page)}`
     : undefined;
   const ogPage = page.kind === "core" ? page.key : "home";
-  const ogImageUrl = origin
-    ? `${origin}/api/og/site?${ctx.siteQuery}&page=${encodeURIComponent(ogPage)}`
-    : undefined;
+  const ogImageUrl = origin ? shareImageUrl(ctx, origin, ogPage) : undefined;
   const iconUrl = origin ? `${origin}/api/icon/site?${ctx.siteQuery}` : undefined;
   const logoUrl = ctx.logoUrl;
 
@@ -233,7 +237,7 @@ export function buildSiteMetadata(ctx: PublicSiteContext, page: PublicPage): Met
               {
                 url: ogImageUrl,
                 secureUrl: ogImageUrl,
-                type: "image/png",
+                type: "image/jpeg",
                 width: 1200,
                 height: 630,
                 alt: name,
@@ -294,7 +298,7 @@ export function buildStructuredData(ctx: PublicSiteContext, page: PublicPage) {
       profile,
       url: root,
       logoUrl: ctx.logoUrl,
-      imageUrl: origin ? `${origin}/api/og/site?${ctx.siteQuery}&page=home` : undefined,
+      imageUrl: origin ? shareImageUrl(ctx, origin, "home") : undefined,
     });
   }
 

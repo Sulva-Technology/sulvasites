@@ -4,7 +4,7 @@ import { requireServiceClient } from "@/lib/shop/serviceClient.server";
 import { supabaseServer } from "@/lib/supabase/server";
 
 import { findMark } from "./findMark.server";
-import { iconFromLogo, logoForVision, prepareLogo } from "./render";
+import { iconFromLogo, logoForShare, logoForVision, prepareLogo } from "./render";
 
 /**
  * Where a site's icon comes from, in order:
@@ -80,6 +80,17 @@ async function wholePicture(db: SupabaseClient, path: string): Promise<Buffer | 
     return file && (await iconFromLogo(await prepareLogo(file), null));
   } catch (e) {
     console.error("[icon] unreadable picture", { path, error: e instanceof Error ? e.message : "error" });
+    return null;
+  }
+}
+
+/** A site's logo ready for its link preview, or null (the preview then shows initials) when it cannot be read. */
+export async function shareLogo(path: string, maxW: number, maxH: number) {
+  try {
+    const file = await download(supabaseServer(), path);
+    return file && (await logoForShare(file, maxW, maxH));
+  } catch (e) {
+    console.error("[og] unreadable logo", { path, error: e instanceof Error ? e.message : "error" });
     return null;
   }
 }

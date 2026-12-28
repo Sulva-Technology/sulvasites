@@ -67,7 +67,7 @@ export async function sendHandover(db: SupabaseClient, siteId: string, adminId: 
   const mail = buildHandoverEmail({
     businessName: site.name,
     siteUrl: site.url,
-    imageUrl: sitePhoto(home?.data) ?? `${platformOrigin()}/api/og/site?slug=${encodeURIComponent(site.slug)}`,
+    imageUrl: sitePhoto(home?.data) ?? `${platformOrigin()}/api/og/site?slug=${encodeURIComponent(site.slug)}&v=2`,
     claimUrl: `${platformOrigin()}/signup/claim#${token}`, // after the #, so the code never reaches server logs or analytics
     email: i.email,
     offer: offerText(i.tier, i.billing, isPromoActive()),

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import sharp from "sharp";
 
-import { ICON_SIZE, iconFromLogo, iconIco, iconPng, prepareLogo } from "../src/lib/icon/render.ts";
+import { ICON_SIZE, iconFromLogo, iconIco, iconPng, logoForShare, prepareLogo } from "../src/lib/icon/render.ts";
 import { findMark, parseMark } from "../src/lib/icon/findMark.server.ts";
 
 const svg = (body, bg = "") => prepareLogo(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400">${bg ? `<rect width="600" height="400" fill="${bg}"/>` : ""}${body}</svg>`));
@@ -62,4 +62,18 @@ test("the vision model's answer: a box, no mark, or nonsense", async () => {
     assert.equal(parseMark(bad), undefined, JSON.stringify(bad));
   }
   await assert.rejects(findMark("data:image/png;base64,AA==", { env: {} }), /No vision model/);
+});
+
+test("a logo in any format the upload takes reaches the link preview as a PNG it can draw", async () => {
+  const art = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900"><rect width="900" height="900" fill="#f7f7dc"/><rect x="200" y="400" width="500" height="100" fill="#c00000"/></svg>');
+  for (const format of ["png", "jpeg", "webp", "avif", "gif"]) {
+    const { png, width, height } = await logoForShare(await sharp(art)[format]().toBuffer(), 760, 300);
+    assert.equal((await sharp(png).metadata()).format, "png", format);
+    assert.ok(width <= 760 && height <= 300 && width > 700, `${format}: ${width}x${height}, its empty border trimmed`);
+    const { at } = await pixels(png);
+    assert.ok(near(at(width >> 1, height >> 1), [192, 0, 0, 255], 16), format);
+    assert.ok(near(at(3, 3), [247, 247, 220, 255], 16), `${format} keeps its own background`);
+  }
+  const white = await logoForShare(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><circle cx="150" cy="150" r="90" fill="#fff"/></svg>'), 760, 300);
+  assert.ok(near((await pixels(white.png)).at(2, 2), [17, 17, 17, 255]), "a white see-through logo gets a dark backing");
 });
