@@ -20,7 +20,7 @@ const EMPTY = { cat: null as string | null, facet: null as string | null, min: "
 
 /** Everything for sale, or one category: search, category links, the design's own way of narrowing down, price and sort. */
 export default function ShopList({ categorySlug }: { categorySlug?: string }) {
-  const { shop, baseUrl, query, setQuery, design } = useGlass();
+  const { shop, baseUrl, query, setQuery, design, searchLabel } = useGlass();
   const [sort, setSort] = useState<SortId>("featured");
   const [f, setF] = useState(EMPTY);
   const [open, setOpen] = useState(false);
@@ -118,9 +118,9 @@ export default function ShopList({ categorySlug }: { categorySlug?: string }) {
           ) : null}
           <div className="gx-tools">
             <label className="gx-search">
-              <span className="gx-sr">{design.words.search}</span>
+              <span className="gx-sr">{searchLabel}</span>
               <IconSearch size={18} />
-              <input type="search" value={query} placeholder={design.words.search} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
+              <input type="search" value={query} placeholder={searchLabel} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
             </label>
             {facet && values.length > 6 ? (
               <label className="gx-sort">

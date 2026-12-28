@@ -12,7 +12,7 @@ const DESIGN: GlassDesign = {
   key: "t20",
   className: "template20",
   fonts: "https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&display=swap",
-  words: { cart: "cart", search: "Search phones, laptops, chargers", grid: "On the shelf now" },
+  words: { cart: "cart", grid: "On the shelf now" },
   header: "bar",
   orbs: true,
   facet: { title: "Condition", labels: ["Condition"] },

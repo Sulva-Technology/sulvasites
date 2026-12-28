@@ -70,7 +70,6 @@
 .template21 .b21-inside { color: var(--g-soft); }
 .template21 .b21-inside b { color: var(--g-ink); }
 .template21 .b21-bundle .gx-h2 { font-size: clamp(42px, 5vw, 66px); line-height: 0.93; }
-@media (max-width: 1240px) { .template21 .gx-header .gx-nav { display: none; } .template21 .gx-burger { display: grid; } }
 @media (max-width: 720px) {
   .template21 .gx-price { font-size: 20px; }
   .template21 .b21-aisles { flex-wrap: nowrap; overflow-x: auto; width: calc(100% + 24px); margin-inline: -12px; padding: 2px 12px 8px; scrollbar-width: none; }

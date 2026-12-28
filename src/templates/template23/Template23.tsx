@@ -12,7 +12,7 @@ const DESIGN: GlassDesign = {
   key: "t23",
   className: "template23",
   fonts: "https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Tenor+Sans&display=swap",
-  words: { cart: "bag", search: "Search the cabinet", grid: "The front cabinet" },
+  words: { cart: "bag", grid: "The front cabinet" },
   header: "split",
   deep: ["bar", "card", "buy"],
   facet: { title: "Occasion", labels: ["Occasion"] },

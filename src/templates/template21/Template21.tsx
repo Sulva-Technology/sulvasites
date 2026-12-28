@@ -12,7 +12,7 @@ const DESIGN: GlassDesign = {
   key: "t21",
   className: "template21",
   fonts: "https://fonts.googleapis.com/css2?family=Gabarito:wght@400..900&display=swap",
-  words: { cart: "basket", search: "What are you cooking today?", grid: "From the market" },
+  words: { cart: "basket", grid: "From the market" },
   header: "search",
   facet: null,
   line: (p) => factOf(describe(p.description).facts, "Sold by", "Unit", "Pack") || describe(p.description).lead,

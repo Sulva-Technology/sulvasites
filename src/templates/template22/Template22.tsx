@@ -12,7 +12,7 @@ const DESIGN: GlassDesign = {
   key: "t22",
   className: "template22",
   fonts: "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap",
-  words: { cart: "cart", search: "Search the showroom", grid: "In the showroom" },
+  words: { cart: "cart", grid: "In the showroom" },
   header: "bar",
   facet: { title: "Material", labels: ["Material"] },
   line: (p) => {

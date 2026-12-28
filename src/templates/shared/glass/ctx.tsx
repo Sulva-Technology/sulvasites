@@ -34,6 +34,8 @@ export type GlassCtx = {
   closeCart: () => void;
   /** Politely announces a message to screen readers (e.g. "Added to your bag"). */
   announce: (message: string) => void;
+  /** What the search boxes say, named after what this shop stocks. */
+  searchLabel: string;
   /** Store search text, shared by the header search box and the product list filter. */
   query: string;
   setQuery: (q: string) => void;

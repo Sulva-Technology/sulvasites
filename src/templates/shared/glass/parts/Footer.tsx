@@ -23,7 +23,7 @@ const SOCIALS: Array<[key: string, label: string]> = [
 
 /** Closing band in the deep brand colour: brand, tagline, shop search and mode, then links, help and hours. */
 export default function Footer({ logoUrl }: { logoUrl: string | null }) {
-  const { baseUrl, navPages, profile, hours, shop, mode, toggleMode, design } = useGlass();
+  const { baseUrl, navPages, profile, hours, shop, mode, toggleMode, searchLabel } = useGlass();
   const editor = useInlineEditor();
   const router = useRouter();
   const [q, setQ] = useState("");
@@ -72,7 +72,7 @@ export default function Footer({ logoUrl }: { logoUrl: string | null }) {
                   inputMode="search"
                   enterKeyHint="search"
                   autoComplete="off"
-                  placeholder={design.words.search}
+                  placeholder={searchLabel}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                 />

@@ -2,8 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
-  compareRows, coverPoint, describe, detailFacts, factOf, fitCheck, groupValues, hasValue, letterLimit, orderNotes, parsePersonal,
-  personalLine, pinOf, scentNotes, smallPhoto, swatchOf, toCm, valuesOf, widthCm,
+  compareRows, coverPoint, describe, detailFacts, factOf, fitCheck, fitNav, groupValues, hasValue, letterLimit, orderNotes, parsePersonal,
+  personalLine, pinOf, scentNotes, searchPrompt, smallPhoto, swatchOf, toCm, valuesOf, widthCm,
 } from "../src/templates/shared/glass/lib.ts";
 
 const p = (description, variants = []) => ({ description, variants: variants.map((options) => ({ options })) });
@@ -85,4 +85,25 @@ test("colour names paint a swatch; blurred stock photos are asked for small", ()
   assert.equal(swatchOf("128GB"), null);
   assert.match(smallPhoto("https://images.unsplash.com/photo-1?auto=format&w=1600&q=75"), /w=480&/);
   assert.equal(smallPhoto("https://files.example/a.jpg?w=1600"), "https://files.example/a.jpg?w=1600");
+});
+
+test("the search box names what the shop stocks, in the owner's order, and never outgrows a phone", () => {
+  const shop = (...names) => ({ categories: names.map((name, i) => ({ id: name, name, position: i })), products: names.map((categoryId) => ({ categoryId })) });
+  assert.equal(searchPrompt(shop("Earrings")), "Search Earrings");
+  assert.equal(searchPrompt(shop("Earrings", "Rings", "Necklaces")), "Search Earrings, Rings");
+  assert.equal(searchPrompt(shop("Kitchen and dining accessories", "Rugs")), "Search Rugs");
+  assert.equal(searchPrompt({ ...shop("Phones", "Rings"), products: [{ categoryId: "Rings" }] }), "Search Rings");
+  assert.equal(searchPrompt({ categories: [], products: [{ categoryId: null }] }), "Search the shop");
+  assert.equal(searchPrompt(null), "Search the shop");
+});
+
+test("bar links leave for More one at a time as the room shrinks", () => {
+  const widths = [60, 80, 80, 80, 80];
+  const at = (room, split) => fitNav(widths, 50, 20, room, split);
+  assert.equal(at(460), 5); // 380 of links + 4 gaps: everything fits, so no More
+  const steps = Array.from({ length: 461 }, (_, i) => at(460 - i));
+  for (let i = 1; i < steps.length; i++) assert.ok(steps[i] <= steps[i - 1] && steps[i - 1] - steps[i] <= 1, `room ${460 - i}`);
+  assert.equal(steps.at(-1), 0);
+  assert.equal(at(260, true), 5); // three left of the brand (260), two right
+  assert.equal(at(259, true), 4);
 });

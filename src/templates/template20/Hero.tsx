@@ -55,7 +55,7 @@ function Featured({ product }: { product: ShopProduct }) {
 
 /** One gadget on a loud wall, a headline as wide as the photo, and the shop's search under it. */
 export default function Hero({ section, sectionIndex }: HeroProps) {
-  const { baseUrl, design, query, setQuery } = useGlass();
+  const { baseUrl, searchLabel, query, setQuery } = useGlass();
   const { photo, title, lead, cta } = useHero(section, sectionIndex, "Shop everything");
   const { products, shop } = useHomeShop();
   const router = useRouter();
@@ -79,10 +79,10 @@ export default function Hero({ section, sectionIndex }: HeroProps) {
             {shop && products.length ? (
               <form className="gx-search gx-glass" role="search" onSubmit={submit}>
                 <label className="gx-sr" htmlFor="v20-q">
-                  {design.words.search}
+                  {searchLabel}
                 </label>
                 <IconSearch size={20} />
-                <input id="v20-q" type="search" placeholder={design.words.search} value={query} onChange={(e) => setQuery(e.target.value)} />
+                <input id="v20-q" type="search" placeholder={searchLabel} value={query} onChange={(e) => setQuery(e.target.value)} />
                 <button type="submit" className="gx-btn">
                   Search
                 </button>

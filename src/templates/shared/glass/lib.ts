@@ -30,6 +30,35 @@ export function describe(description: string | null | undefined): Described {
   return { lead, body, facts };
 }
 
+/** Longest search prompt that still shows whole on a phone. */
+const SEARCH_CHARS = 26;
+
+/** The search prompt, from the shop's own stocked categories ("Search Earrings, Rings"), so no design's trade shows up on another. */
+export function searchPrompt(shop: { categories: Array<{ id: string; name: string; position: number }>; products: Array<{ categoryId: string | null }> } | null | undefined): string {
+  let text = "";
+  for (const c of [...(shop?.categories ?? [])].sort((a, b) => a.position - b.position)) {
+    const name = c.name.trim();
+    if (!name || !shop!.products.some((p) => p.categoryId === c.id)) continue;
+    const next = text ? `${text}, ${name}` : `Search ${name}`;
+    if (next.length <= SEARCH_CHARS) text = next;
+  }
+  return text || "Search the shop";
+}
+
+/**
+ * How many bar links fit, counted from the first; the rest go under "More", which needs room of its own.
+ * `room` is the width a row of links may take. A split bar has two such rows, one each side of the brand.
+ */
+export function fitNav(widths: number[], moreWidth: number, gap: number, room: number, split = false): number {
+  const row = (list: number[]) => list.reduce((sum, w) => sum + w, 0) + gap * Math.max(0, list.length - 1);
+  for (let n = widths.length; n > 0; n--) {
+    const half = split ? Math.ceil(n / 2) : 0;
+    const end = [...widths.slice(half, n), ...(n < widths.length ? [moreWidth] : [])];
+    if (row(widths.slice(0, half)) <= room && row(end) <= room) return n;
+  }
+  return 0;
+}
+
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export function factOf(facts: Fact[], ...labels: string[]): string {

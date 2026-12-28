@@ -64,7 +64,6 @@
 .template23 .c23-engrave { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; min-height: 680px; padding-block: 56px; margin-top: 40px; }
 .template23 .c23-engrave .gx-container { display: flex; justify-content: flex-end; }
 .template23 .gx-pdp-name { font-size: clamp(33px, 3.5vw, 48px); }
-@media (max-width: 1080px) { .template23 .gx-header[data-layout="split"] .gx-nav { display: none; } }
 @media (max-width: 720px) {
   .template23 .gx-brand { font-size: 23px; }
   .template23 .c23-engrave { align-items: flex-end; padding-block: 340px 12px; }

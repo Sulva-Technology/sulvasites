@@ -19,7 +19,6 @@ export type GlassDesign = {
   words: {
     /** What the cart is called, lowercase: "bag", "cart" or "basket". */
     cart: "bag" | "cart" | "basket";
-    search: string;
     /** Heading over the product grid on the home page. */
     grid: string;
   };

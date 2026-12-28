@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import EditableText from "@/components/inline-editor/EditableText";
 import { useInlineEditor } from "@/components/inline-editor/InlineEditorContext";
@@ -12,26 +12,13 @@ import { ModeToggle } from "@/templates/shared/colorMode";
 import { buildTelLink, navPageHref } from "@/templates/shared/links";
 import { shopHref, useGlass } from "../ctx";
 import { IconArrow, IconChevronDown, IconClose, IconMenu, IconPhone, IconSearch } from "../icons";
+import { fitNav } from "../lib";
 import { dealProducts, productHref } from "../shop/helpers";
 import { useBag } from "../shop/useBag";
 import { useFocusTrap } from "../shop/useFocusTrap";
 import Img from "./Img";
 
 type NavItem = { id: string; href: string; label: string; active: boolean; coreKey?: PageKey };
-
-/** Category links fit the bar by length, so long names never push the cart button off it. */
-const NAV_CHARS = 46;
-
-function fitting(labels: string[]): number {
-  let room = NAV_CHARS;
-  let n = 0;
-  for (const label of labels) {
-    room -= label.length + 2;
-    if (room <= 0 || n === 5) break;
-    n += 1;
-  }
-  return n;
-}
 
 function useNav(currentPage: PageKey | null, currentExtraKey: string | null | undefined) {
   const { baseUrl, navPages, profile, shop, pageKind } = useGlass();
@@ -99,7 +86,7 @@ function MobileMenu({ nav, onClose, logo, toggle }: { nav: ReturnType<typeof use
 
 /** Search box with product matches under it, used in the search sheet and in the bar of the grocery design. */
 function SearchBox({ id, onDone, autoFocus = false }: { id: string; onDone: () => void; autoFocus?: boolean }) {
-  const { baseUrl, shop, query, setQuery, shopViewKind, design } = useGlass();
+  const { baseUrl, shop, query, setQuery, shopViewKind, searchLabel } = useGlass();
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
   const [typing, setTyping] = useState(false);
@@ -127,7 +114,7 @@ function SearchBox({ id, onDone, autoFocus = false }: { id: string; onDone: () =
       onKeyDown={(e) => e.key === "Escape" && setTyping(false)}
     >
       <label htmlFor={id} className="gx-sr">
-        {design.words.search}
+        {searchLabel}
       </label>
       <IconSearch size={18} />
       <input
@@ -136,7 +123,7 @@ function SearchBox({ id, onDone, autoFocus = false }: { id: string; onDone: () =
         type="search"
         enterKeyHint="search"
         autoComplete="off"
-        placeholder={design.words.search}
+        placeholder={searchLabel}
         value={query}
         onChange={(e) => {
           setTyping(true);
@@ -162,26 +149,74 @@ function SearchBox({ id, onDone, autoFocus = false }: { id: string; onDone: () =
   );
 }
 
+/** How many of the bar's links fit beside the brand and the buttons. Null until measured in the browser. */
+function useFit(count: number, split: boolean) {
+  const barRef = useRef<HTMLDivElement>(null);
+  const rulerRef = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    const ruler = rulerRef.current;
+    if (!bar || !ruler) return;
+    const measure = () => {
+      const css = getComputedStyle(bar);
+      const gap = parseFloat(css.columnGap) || 0;
+      let room = bar.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + gap;
+      for (const el of bar.children) {
+        const box = getComputedStyle(el);
+        if (box.display === "none" || box.position === "absolute") continue;
+        room -= gap;
+        // The search field gives way down to its base width before any link has to.
+        if (el.tagName !== "NAV") room -= el.classList.contains("gx-search") ? parseFloat(box.flexBasis) || 0 : el.getBoundingClientRect().width;
+      }
+      const widths = [...ruler.children].map((el) => el.getBoundingClientRect().width);
+      const more = widths.pop() ?? 0;
+      setFit(fitNav(widths, more, parseFloat(getComputedStyle(ruler).columnGap) || 0, (split ? room / 2 : room) - 1, split));
+    };
+    const watch = new ResizeObserver(measure);
+    watch.observe(bar);
+    watch.observe(ruler);
+    for (const el of bar.children) if (el.tagName !== "NAV") watch.observe(el);
+    return () => watch.disconnect();
+  }, [count, split]);
+  return { barRef, rulerRef, fit };
+}
+
 /** One bar of glass that stays at the top of the page: brand, shop links, pages, search, mode and the cart. */
 export default function Header({ logoUrl, currentPage, currentExtraKey }: { logoUrl: string | null; currentPage: PageKey | null; currentExtraKey?: string | null }) {
-  const { baseUrl, profile, mode, toggleMode, shop, cart, openCart, design } = useGlass();
+  const { baseUrl, profile, mode, toggleMode, shop, cart, openCart, design, searchLabel } = useGlass();
   const { subtotal } = useBag();
   const editor = useInlineEditor();
   const nav = useNav(currentPage, currentExtraKey);
   const [open, setOpen] = useState(false);
-  const [sheet, setSheet] = useState<"search" | "more" | null>(null);
+  const [sheet, setSheet] = useState<"search" | "shop" | "more" | null>(null);
   const closeMenu = useCallback(() => setOpen(false), []);
-  const barRef = useRef<HTMLDivElement>(null);
   const moreRef = useRef<HTMLButtonElement>(null);
+  const shopRef = useRef<HTMLButtonElement>(null);
+  const hovering = useRef(false);
   const searchRef = useRef<HTMLButtonElement>(null);
 
-  // The search and "More" sheets close on Escape (focus goes back to their button) and on a click elsewhere.
+  const editing = !!editor?.enabled;
+  const socials = (profile.socials || {}) as Record<string, unknown>;
+  const saveLabel = (key: PageKey, next: string) => editor?.updateProfileField?.("socials", { ...socials, nav_labels: { ...nav.labels, [key]: next } });
+
+  // Shop leads and holds the categories in a dropdown; every page follows at full length. As the bar narrows
+  // the last links move under "More" one at a time, until the phone menu takes over (see .gx-burger).
+  // In the editor all of them stay in the bar so their names can be typed over.
+  const split = design.header === "split";
+  const items = [...(nav.all ? [nav.all] : []), ...(editing ? [nav.home] : []), ...nav.pages];
+  const { barRef, rulerRef, fit } = useFit(items.length, split);
+  const inShop = nav.all && !editing ? [...nav.cats, ...(nav.deals ? [nav.deals] : [])] : [];
+  const inBar = editing || fit === null ? items : items.slice(0, fit);
+  const more = items.slice(inBar.length).flatMap((it) => (it === nav.all ? [it, ...inShop] : [it]));
+
+  // The search, shop and "More" sheets close on Escape (focus goes back to their button) and on a click elsewhere.
   useEffect(() => {
     if (!sheet) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       setSheet(null);
-      (sheet === "more" ? moreRef : searchRef).current?.focus();
+      (sheet === "more" ? moreRef : sheet === "shop" ? shopRef : searchRef).current?.focus();
     };
     const onDown = (e: PointerEvent) => {
       if (!barRef.current?.contains(e.target as Node)) setSheet(null);
@@ -192,18 +227,7 @@ export default function Header({ logoUrl, currentPage, currentExtraKey }: { logo
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("pointerdown", onDown);
     };
-  }, [sheet]);
-
-  const editing = !!editor?.enabled;
-  const socials = (profile.socials || {}) as Record<string, unknown>;
-  const saveLabel = (key: PageKey, next: string) => editor?.updateProfileField?.("socials", { ...socials, nav_labels: { ...nav.labels, [key]: next } });
-
-  // With a live shop the bar leads with what is for sale and the pages sit under "More". In the editor
-  // the pages stay in the bar so their names can be typed over.
-  const cats = nav.cats.slice(0, fitting(nav.cats.map((c) => c.label)));
-  const lead = nav.all && !editing ? (cats.length > 1 ? cats : [nav.all]) : [];
-  const inBar = editing ? [...(nav.all ? [nav.all] : []), nav.home, ...nav.pages] : nav.all ? lead : nav.pages.slice(0, 5);
-  const more = editing ? [] : nav.all ? [...(cats.length > 1 ? [nav.all] : []), ...nav.cats.filter((c) => cats.length > 1 && !cats.includes(c)), ...(nav.deals ? [nav.deals] : []), ...nav.pages] : nav.pages.slice(5);
+  }, [sheet, barRef]);
 
   const link = (it: NavItem) => (
     <Link key={it.id} href={it.href} aria-current={it.active ? "page" : undefined} onClick={() => setSheet(null)}>
@@ -217,37 +241,76 @@ export default function Header({ logoUrl, currentPage, currentExtraKey }: { logo
   );
   const Cart = design.words.cart[0]!.toUpperCase() + design.words.cart.slice(1);
   const count = cart.ready ? cart.count : 0;
+  const barItem = (it: NavItem) =>
+    it === nav.all && inShop.length ? (
+      <span
+        key={it.id}
+        className="gx-nav-drop"
+        data-open={sheet === "shop"}
+        onPointerEnter={(e) => {
+          if (e.pointerType !== "mouse") return;
+          hovering.current = true;
+          setSheet("shop");
+        }}
+        onPointerLeave={(e) => {
+          if (e.pointerType !== "mouse") return;
+          hovering.current = false;
+          setSheet((s) => (s === "shop" ? null : s));
+        }}
+      >
+        {link(it)}
+        {/* A mouse has already opened it by getting here, so its click must not shut it again. */}
+        <button ref={shopRef} type="button" className="gx-nav-more" aria-label={`${it.label} categories`} aria-expanded={sheet === "shop"} aria-controls="gx-shop" onClick={() => setSheet((s) => (s === "shop" && !hovering.current ? null : "shop"))}>
+          <IconChevronDown size={14} />
+        </button>
+        {sheet === "shop" ? (
+          <div id="gx-shop" className="gx-more gx-glass">
+            {[{ ...it, id: "everything", label: "Everything" }, ...inShop].map(link)}
+          </div>
+        ) : null}
+      </span>
+    ) : (
+      link(it)
+    );
   const moreButton = more.length ? (
-    <button ref={moreRef} type="button" className="gx-nav-more" aria-expanded={sheet === "more"} aria-controls="gx-more" onClick={() => setSheet((s) => (s === "more" ? null : "more"))}>
-      More <IconChevronDown size={14} />
-    </button>
+    <span className="gx-nav-drop" data-end="true">
+      <button ref={moreRef} type="button" className="gx-nav-more" aria-expanded={sheet === "more"} aria-controls="gx-more" onClick={() => setSheet((s) => (s === "more" ? null : "more"))}>
+        More <IconChevronDown size={14} />
+      </button>
+      {sheet === "more" ? (
+        <div id="gx-more" className="gx-more gx-glass">
+          {more.map(link)}
+        </div>
+      ) : null}
+    </span>
   ) : null;
   const half = Math.ceil(inBar.length / 2);
-  const split = design.header === "split";
+  // Before the browser has measured, whatever does not fit is clipped rather than wrapped onto a second line.
+  const clip = !editing && fit === null ? true : undefined;
 
   return (
     <>
       <header className="gx-header" data-layout={design.header}>
         <div ref={barRef} className={`gx-bar gx-glass-bar${design.deep?.includes("bar") ? " gx-deep" : ""}`}>
-          {split ? <nav className="gx-nav" aria-label="Main">{inBar.slice(0, half).map(link)}</nav> : null}
+          {split ? <nav className="gx-nav" aria-label="Main" data-clip={clip} data-wrap={editing || undefined}>{inBar.slice(0, half).map(barItem)}</nav> : null}
           <Link href={`${baseUrl}/`} className="gx-brand" aria-label={`${profile.business_name} home`}>
             {logo}
           </Link>
           {split ? (
-            <nav className="gx-nav gx-nav-end" aria-label="More pages">
-              {inBar.slice(half).map(link)}
+            <nav className="gx-nav gx-nav-end" aria-label="More pages" data-clip={clip} data-wrap={editing || undefined}>
+              {inBar.slice(half).map(barItem)}
               {moreButton}
             </nav>
           ) : (
-            <nav className="gx-nav" aria-label="Main">
-              {inBar.map(link)}
+            <nav className="gx-nav" aria-label="Main" data-clip={clip} data-wrap={editing || undefined}>
+              {inBar.map(barItem)}
               {moreButton}
             </nav>
           )}
           {design.header === "search" && shop ? <SearchBox id="gx-bar-search" onDone={() => {}} /> : null}
           <div className="gx-actions">
             {shop ? (
-              <button ref={searchRef} type="button" className="gx-icon gx-search-btn" aria-label={design.words.search} aria-expanded={sheet === "search"} onClick={() => setSheet((s) => (s === "search" ? null : "search"))}>
+              <button ref={searchRef} type="button" className="gx-icon gx-search-btn" aria-label={searchLabel} aria-expanded={sheet === "search"} onClick={() => setSheet((s) => (s === "search" ? null : "search"))}>
                 <IconSearch size={18} />
               </button>
             ) : null}
@@ -262,11 +325,17 @@ export default function Header({ logoUrl, currentPage, currentExtraKey }: { logo
               <IconMenu size={20} />
             </button>
           </div>
-          {sheet === "more" ? (
-            <div id="gx-more" className="gx-more gx-glass">
-              {more.map(link)}
-            </div>
-          ) : null}
+          <div ref={rulerRef} className="gx-nav gx-nav-ruler" aria-hidden="true">
+            {items.map((it) => (
+              <span key={it.id} className="gx-nav-drop">
+                <span className="gx-nav-more">{it.label}</span>
+                {it === nav.all && inShop.length ? <span className="gx-nav-more"><IconChevronDown size={14} /></span> : null}
+              </span>
+            ))}
+            <span className="gx-nav-more">
+              More <IconChevronDown size={14} />
+            </span>
+          </div>
           {sheet === "search" ? (
             <div className="gx-searchsheet gx-glass">
               <SearchBox id="gx-sheet-search" onDone={() => setSheet(null)} autoFocus />

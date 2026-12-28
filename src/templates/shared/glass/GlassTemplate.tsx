@@ -17,6 +17,7 @@ import { ownImage } from "@/templates/shared/photos";
 import { sanitizeThemeStyle } from "@/templates/shared/theme";
 import { collectHours, GlassProvider } from "./ctx";
 import type { GlassDesign } from "./design";
+import { searchPrompt } from "./lib";
 import Ambient from "./parts/Ambient";
 import Footer from "./parts/Footer";
 import Header from "./parts/Header";
@@ -101,6 +102,7 @@ export default function GlassTemplate({
   const siteId = shop?.siteId ?? site.id;
   const cart = useCart(siteId);
   const personal = usePersonal(siteId);
+  const searchLabel = useMemo(() => searchPrompt(shop), [shop]);
   const [query, setQuery] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
   const openCart = useCallback(() => setCartOpen(true), []);
@@ -130,11 +132,11 @@ export default function GlassTemplate({
   const ctx = useMemo(
     () => ({
       design, baseUrl, navPages, photos, hours, profile, pageKind, pageLabel, mode, toggleMode, shop: shop ?? null, siteId, cart, personal,
-      cartOpen, openCart, closeCart, announce, query, setQuery, shopViewKind,
+      cartOpen, openCart, closeCart, announce, searchLabel, query, setQuery, shopViewKind,
     }),
     [
       design, baseUrl, navPages, photos, hours, profile, pageKind, pageLabel, mode, toggleMode, shop, siteId, cart, personal,
-      cartOpen, openCart, closeCart, announce, query, shopViewKind,
+      cartOpen, openCart, closeCart, announce, searchLabel, query, shopViewKind,
     ],
   );
 
