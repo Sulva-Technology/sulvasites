@@ -114,3 +114,20 @@ test("client.getDomain returns null on 404 and removeDomain ignores 404", async 
   assert.equal(await vercel.getDomain("gone.com"), null);
   await vercel.removeDomain("gone.com");
 });
+
+test("client.removeDomainWithWww drops the www redirect before the domain it points to", async () => {
+  const attached = new Set(["client.com", "www.client.com"]);
+  const fn = async (url, init) => {
+    assert.equal(init.method, "DELETE");
+    const name = new URL(url).pathname.split("/").at(-1);
+    if (name === "client.com" && attached.has("www.client.com")) {
+      const message = 'Cannot remove "client.com" until existing redirects to "client.com" are removed.';
+      return new Response(JSON.stringify({ error: { message } }), { status: 409 });
+    }
+    return new Response("{}", { status: attached.delete(name) ? 200 : 404 });
+  };
+  const vercel = createVercelClient({ token: "tok", projectId: "prj_1" }, fn);
+  await vercel.removeDomainWithWww("client.com");
+  assert.equal(attached.size, 0);
+  await vercel.removeDomainWithWww("client.com");
+});

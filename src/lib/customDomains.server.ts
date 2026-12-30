@@ -138,7 +138,7 @@ export async function connectDomain(req: Request, siteId: string) {
     console.error("connectDomain Vercel failed:", e);
     // Don't leave a row claiming a hostname Vercel won't serve.
     await service.from("domains").delete().eq("id", row.id);
-    await vercel.removeDomain(hostname).catch(() => {});
+    await vercel.removeDomainWithWww(hostname).catch(() => {});
     return json({ error: vercelMessage(e) }, 502);
   }
 }
@@ -165,7 +165,7 @@ export async function checkDomain(req: Request, siteId: string) {
   }
 }
 
-/** DELETE { domainId }: detach from Vercel (apex + www) and remove the row. */
+/** DELETE { domainId }: detach from Vercel (www + apex) and remove the row. */
 export async function removeDomain(req: Request, siteId: string) {
   let domainId = "";
   try {
@@ -178,8 +178,7 @@ export async function removeDomain(req: Request, siteId: string) {
     if (!row) return json({ error: "Domain not found." }, 404);
     const vercel = vercelClient();
     if (vercel && isManageable(row.hostname)) {
-      await vercel.removeDomain(row.hostname);
-      await vercel.removeDomain(`www.${row.hostname}`);
+      await vercel.removeDomainWithWww(row.hostname);
     }
     const { error } = await supabaseService().from("domains").delete().eq("id", row.id);
     if (error) throw new Error(error.message);

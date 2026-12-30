@@ -154,6 +154,15 @@ export function createVercelClient(cfg: VercelConfig, fetchFn: FetchFn = fetch) 
     }
   }
 
+  async function removeDomain(name: string): Promise<void> {
+    try {
+      await call("DELETE", one(name));
+    } catch (e) {
+      if (e instanceof VercelApiError && e.status === 404) return;
+      throw e;
+    }
+  }
+
   return {
     getDomain,
 
@@ -189,13 +198,12 @@ export function createVercelClient(cfg: VercelConfig, fetchFn: FetchFn = fetch) 
       return call<VercelDomainConfig>("GET", `/v6/domains/${encodeURIComponent(name)}/config${q}`);
     },
 
-    async removeDomain(name: string): Promise<void> {
-      try {
-        await call("DELETE", one(name));
-      } catch (e) {
-        if (e instanceof VercelApiError && e.status === 404) return;
-        throw e;
-      }
+    removeDomain,
+
+    /** Removes a domain and its www redirect. Vercel refuses to drop a domain while another still redirects to it, so www goes first. */
+    async removeDomainWithWww(name: string): Promise<void> {
+      await removeDomain(`www.${name}`);
+      await removeDomain(name);
     },
   };
 }
