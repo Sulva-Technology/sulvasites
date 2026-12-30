@@ -83,7 +83,7 @@ export default function T5Hero({
   );
   const cta = (cls = "t5-btn") => (
     <a className={cls} href={(section.ctaText && section.ctaHref) || bookHref(ctx)}>
-      <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
     </a>
   );
   const award = (
@@ -205,7 +205,7 @@ export default function T5Hero({
           {award}
           {title("t5-display t5-hero-title")}
           {lead("t5-lead t5-cover-lead")}
-          <div className="t5-hero-actions">
+          <div className="t5-hero-actions" data-nosnippet>
             {cta("t5-btn t5-btn-light")}
             <a className="t5-btn t5-btn-glass" href="#services">
               View services

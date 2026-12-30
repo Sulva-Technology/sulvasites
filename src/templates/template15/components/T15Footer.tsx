@@ -43,7 +43,7 @@ export default function T15Footer({ logoUrl }: { logoUrl: string | null }) {
                   ? "Ask about a car, book a private viewing or tell us what you're looking for — we'll come back to you personally."
                   : "Ask a question, book a visit or tell us what you're looking for — we'll come back to you personally."}
               </p>
-              <div className="t15-actions t15-actions-center">
+              <div className="t15-actions t15-actions-center" data-nosnippet>
                 <a className="t15-btn t15-btn-solid t15-btn-lg" href={enquireHref(ctx)}>
                   Make an enquiry <IconArrow size={18} />
                 </a>

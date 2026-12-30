@@ -109,7 +109,7 @@ export default function T10Hero({
     ) : null;
   const cta = (cls = "t10-btn t10-btn-lg") => (
     <a className={cls} href={section.ctaHref || applyHref(ctx)}>
-      <EditableText as="span" value={ctaText} placeholder="Apply now" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="Apply now" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow size={18} />
     </a>
   );
@@ -130,7 +130,7 @@ export default function T10Hero({
             <span className="t10-chip t10-chip-sun">About {profile.business_name}</span>
             {title("t10-h1")}
             {lead}
-            <div className="t10-actions">
+            <div className="t10-actions" data-nosnippet>
               {cta()}
               <Link className="t10-textlink" href={`${baseUrl}/contact`}>
                 Visit us <IconArrow size={16} />
@@ -232,7 +232,7 @@ export default function T10Hero({
             </nav>
             {title("t10-h1")}
             {lead}
-            <div className="t10-actions">
+            <div className="t10-actions" data-nosnippet>
               {cta()}
               {visit()}
             </div>
@@ -263,7 +263,7 @@ export default function T10Hero({
               )}
               {lead}
             </div>
-            <div className="t10-actions">{cta("t10-btn t10-btn-sun t10-btn-lg")}</div>
+            <div className="t10-actions" data-nosnippet>{cta("t10-btn t10-btn-sun t10-btn-lg")}</div>
           </div>
         </div>
       </section>
@@ -281,7 +281,7 @@ export default function T10Hero({
             </span>
             {title("t10-hero-title")}
             {lead}
-            <div className="t10-actions">
+            <div className="t10-actions" data-nosnippet>
               {cta()}
               {visit()}
             </div>

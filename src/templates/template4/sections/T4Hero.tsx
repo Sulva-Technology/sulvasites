@@ -69,7 +69,7 @@ export default function T4Hero({
   const lead = <EditableText as="p" className="t4-lead" value={subtext} placeholder="Hero subtext" multiline onCommit={(next) => set({ subtext: next })} />;
   const cta = (
     <a className="t4-btn t4-btn-accent" href={section.ctaHref || `${baseUrl}/contact`}>
-      <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow size={16} />
     </a>
   );
@@ -86,7 +86,7 @@ export default function T4Hero({
             <Intro>Our story</Intro>
             {title("t4-h1 t4-glow-text")}
             {lead}
-            <div className="t4-hero-actions">{cta}</div>
+            <div className="t4-hero-actions" data-nosnippet>{cta}</div>
           </div>
           <ol className="t4-timeline t4-reveal">
             {steps.map((s, i) => (
@@ -183,7 +183,7 @@ export default function T4Hero({
             <Intro>{pageLabel || profile.business_name}</Intro>
             {title("t4-h1 t4-glow-text")}
             {lead}
-            <div className="t4-hero-actions">{cta}</div>
+            <div className="t4-hero-actions" data-nosnippet>{cta}</div>
           </div>
         </div>
       </section>
@@ -196,7 +196,7 @@ export default function T4Hero({
         <div className="t4-container t4-hero-copy t4-center t4-reveal">
           {title("t4-h2")}
           {lead}
-          <div className="t4-hero-actions">{cta}</div>
+          <div className="t4-hero-actions" data-nosnippet>{cta}</div>
         </div>
       </section>
     );
@@ -210,7 +210,7 @@ export default function T4Hero({
           <Intro>{profile.tagline || `Introducing ${profile.business_name}`}</Intro>
           {title("t4-h1 t4-glow-text t4-hero-title")}
           {lead}
-          <div className="t4-hero-actions">
+          <div className="t4-hero-actions" data-nosnippet>
             {cta}
             <a className="t4-btn t4-btn-light" href="#features">
               See how it works
@@ -242,7 +242,7 @@ export default function T4Hero({
                 );
               })}
             </ul>
-            <div className="t4-product-cta">
+            <div className="t4-product-cta" data-nosnippet>
               {ctaText}
               <IconArrow size={15} />
             </div>

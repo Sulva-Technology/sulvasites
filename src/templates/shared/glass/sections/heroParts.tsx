@@ -27,7 +27,7 @@ export function useHero(section: HeroSection, sectionIndex?: number, fallbackCta
   const cta: ReactNode =
     enabled || (text && href) ? (
       <a className="gx-btn gx-btn-lg gx-hero-cta" href={href || undefined}>
-        <EditableText as="span" value={text} placeholder={fallbackCta} onCommit={(next) => set({ ctaText: next })} />
+        <EditableText as="span" noSnippet value={text} placeholder={fallbackCta} onCommit={(next) => set({ ctaText: next })} />
         <IconArrow size={18} />
       </a>
     ) : null;

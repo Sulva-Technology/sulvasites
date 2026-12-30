@@ -33,7 +33,7 @@ export default function T6Footer({ logoUrl }: { logoUrl: string | null }) {
       <section className="t6-cta">
         <div className="t6-cta-inner">
           <h2 className="t6-h2">{fit ? "Ready to find your next property?" : "Ready to get started?"}</h2>
-          <div className="t6-hero-actions">
+          <div className="t6-hero-actions" data-nosnippet>
             <Link className="t6-btn t6-btn-light" href={propertiesHref(ctx)}>
               {fit ? "Browse properties" : "See what we offer"} <IconArrow />
             </Link>

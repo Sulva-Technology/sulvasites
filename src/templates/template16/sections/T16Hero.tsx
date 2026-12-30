@@ -79,7 +79,7 @@ export default function T16Hero({
     ) : null;
   const cta = (cls = "t16-btn t16-btn-solid t16-btn-lg") => (
     <a className={cls} href={section.ctaHref || joinHref(ctx)}>
-      <EditableText as="span" value={ctaText} placeholder="Become a member" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="Become a member" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow size={18} />
     </a>
   );
@@ -99,7 +99,7 @@ export default function T16Hero({
             </span>
             {title("t16-h1")}
             {lead()}
-            <div className="t16-actions">
+            <div className="t16-actions" data-nosnippet>
               {cta()}
               <Link className="t16-textbtn" href={`${baseUrl}/contact`}>
                 Get in touch <IconArrow size={16} />
@@ -203,7 +203,7 @@ export default function T16Hero({
             </nav>
             {title("t16-h1")}
             {lead("t16-lead t16-lead-center")}
-            <div className="t16-actions t16-actions-center">{cta()}</div>
+            <div className="t16-actions t16-actions-center" data-nosnippet>{cta()}</div>
           </div>
           {shot ? (
             <figure className="t16-page-photo t16-reveal">
@@ -224,7 +224,7 @@ export default function T16Hero({
             <span className="t16-cta-glow" aria-hidden="true" />
             {title("t16-h2", "h2")}
             {lead("t16-cta-lead")}
-            <div className="t16-actions t16-actions-center">{cta("t16-btn t16-btn-white t16-btn-lg")}</div>
+            <div className="t16-actions t16-actions-center" data-nosnippet>{cta("t16-btn t16-btn-white t16-btn-lg")}</div>
           </div>
         </div>
       </section>
@@ -241,7 +241,7 @@ export default function T16Hero({
           <p className="t16-pill-eyebrow t16-rise">{eyebrow}</p>
           <div className="t16-rise t16-rise-2">{title("t16-hero-title")}</div>
           <div className="t16-rise t16-rise-3">{lead()}</div>
-          <div className="t16-actions t16-rise t16-rise-4">
+          <div className="t16-actions t16-rise t16-rise-4" data-nosnippet>
             {cta()}
             {pageHasCircles && section.ctaHref !== "#communities" ? (
               <a className="t16-textbtn" href="#communities">

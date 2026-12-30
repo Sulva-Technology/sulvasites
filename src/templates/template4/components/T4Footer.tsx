@@ -31,7 +31,7 @@ export default function T4Footer({ logoUrl }: { logoUrl: string | null }) {
         <div className="t4-cta-inner">
           <h2 className="t4-h2">Ready when you are.</h2>
           <p>Join the people already using {profile.business_name}. Getting started takes minutes.</p>
-          <div className="t4-hero-actions">
+          <div className="t4-hero-actions" data-nosnippet>
             <Link className="t4-btn" href={`${baseUrl}/contact`}>
               Get started <IconArrow />
             </Link>

@@ -100,7 +100,7 @@ export default function T14Hero({
   const cta = (cls: string): ReactNode =>
     showCta ? (
       <a className={cls} href={ctaHref || undefined}>
-        <EditableText as="span" value={ctaText} placeholder="Shop now" onCommit={(next) => set({ ctaText: next })} />
+        <EditableText as="span" noSnippet value={ctaText} placeholder="Shop now" onCommit={(next) => set({ ctaText: next })} />
         <IconArrow size={16} />
       </a>
     ) : null;
@@ -115,7 +115,7 @@ export default function T14Hero({
           <div className="t14-ab-text t14-reveal">
             {twoTone("t14-h1")}
             {lead("t14-lead")}
-            {showCta ? <div className="t14-ab-cta">{cta("t14-pill t14-pill-black t14-pill-lg")}</div> : null}
+            {showCta ? <div className="t14-ab-cta" data-nosnippet>{cta("t14-pill t14-pill-black t14-pill-lg")}</div> : null}
           </div>
           <div className="t14-ab-photo t14-reveal" data-photo={!!a}>
             {a ? (
@@ -189,7 +189,7 @@ export default function T14Hero({
             </nav>
             {twoTone("t14-h1")}
             {lead("t14-lead")}
-            {showCta ? <div className="t14-xp-cta">{cta("t14-pill t14-pill-black")}</div> : null}
+            {showCta ? <div className="t14-xp-cta" data-nosnippet>{cta("t14-pill t14-pill-black")}</div> : null}
           </div>
         </div>
         {shot ? (
@@ -220,7 +220,7 @@ export default function T14Hero({
               <h2 className="t14-h2 t14-cta-title">{headline}</h2>
             )}
             {lead("t14-cta-lead")}
-            {showCta ? <div className="t14-cta-act">{cta("t14-pill t14-pill-white t14-pill-lg")}</div> : null}
+            {showCta ? <div className="t14-cta-act" data-nosnippet>{cta("t14-pill t14-pill-white t14-pill-lg")}</div> : null}
           </div>
         </div>
       </section>
@@ -252,7 +252,7 @@ export default function T14Hero({
             <div>
               {lead("t14-hero-lead")}
               {showCta || shop ? (
-                <div className="t14-hero-ctas">
+                <div className="t14-hero-ctas" data-nosnippet>
                   {cta("t14-pill t14-pill-white")}
                   {shop ? (
                     <a className="t14-pill t14-pill-glass" href="#t14-showcase">

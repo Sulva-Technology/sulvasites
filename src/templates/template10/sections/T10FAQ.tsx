@@ -34,7 +34,7 @@ export default function T10FAQ({ section, sectionIndex }: { section: FAQSection;
           <div className="t10-help">
             <p className="t10-help-title">Still have a question?</p>
             <p>{fit ? "Come and see us, or talk to the admissions team." : "Come and see us, or send us a message."}</p>
-            <div className="t10-actions">
+            <div className="t10-actions" data-nosnippet>
               <a className="t10-btn t10-btn-sm" href={applyHref(ctx, { intent: "visit" })}>
                 <IconCalendar size={15} /> Book a visit
               </a>

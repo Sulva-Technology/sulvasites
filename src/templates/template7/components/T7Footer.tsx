@@ -40,7 +40,7 @@ export default function T7Footer({ logoUrl }: { logoUrl: string | null }) {
             <Ornament size={14} />
             <h2 className="t7-h2">{fit ? "Join us at the table" : "Ready when you are"}</h2>
             {hours[0] ? <p className="t7-band-note">{hours.slice(0, 2).join("  /  ")}</p> : null}
-            <div className="t7-actions">
+            <div className="t7-actions" data-nosnippet>
               <a className="t7-btn t7-btn-cream" href={reserveHref(ctx)}>
                 {fit ? "Reserve a table" : "Get in touch"} <IconArrow size={16} />
               </a>

@@ -55,7 +55,7 @@ export default function T2Hero({
   );
   const cta = (cls = "t2-btn") => (
     <a className={cls} href={section.ctaHref || `${baseUrl}/contact`}>
-      <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
     </a>
   );
 
@@ -161,7 +161,7 @@ export default function T2Hero({
           {title("t2-cover-title")}
           <div className="t2-cover-foot">
             {deck("t2-cover-deck")}
-            <div className="t2-cover-actions">
+            <div className="t2-cover-actions" data-nosnippet>
               {cta("t2-btn t2-btn-light")}
               <a className="t2-link-light" href="#stories">
                 Read the issue

@@ -42,7 +42,7 @@ export default function T11Footer({ logoUrl }: { logoUrl: string | null }) {
               </span>
               <h2 className="t11-invite-title">{fit ? "Got something to celebrate?" : "Ready to get started?"}</h2>
               <p>{fit ? "Share the occasion, the date and roughly how many guests, and let's start planning." : "Tell us what you need and we'll get back to you."}</p>
-              <div className="t11-actions t11-actions-center">
+              <div className="t11-actions t11-actions-center" data-nosnippet>
                 <a className="t11-btn t11-btn-peach t11-btn-lg" href={planHref(ctx)}>
                   {fit ? "Plan your event" : "Get in touch"} <IconArrow size={18} />
                 </a>

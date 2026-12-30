@@ -38,7 +38,8 @@ export default function HomePage() {
           <p className="mt-5 max-w-xl text-lg text-white/85">
             Pick a design, tell us about your business, and get a site with a dashboard, inbox, online shop and blog.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
+          {/* data-nosnippet: Google was joining the two button labels into its description. */}
+          <div className="mt-8 flex flex-wrap gap-3" data-nosnippet>
             <Link href="/signup" className="rounded-full bg-white px-6 py-3 font-medium text-koi-deep hover:bg-koi-paper">
               Start {TRIAL_DAYS}-day free trial
             </Link>
@@ -120,7 +121,7 @@ export default function HomePage() {
       <section className="mx-auto max-w-6xl px-4 pt-24">
         <div className="rounded-[2rem] bg-koi-ink px-6 py-12 text-center text-white sm:px-12">
           <h2 className="text-3xl font-semibold">Ready when you are.</h2>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
+          <div className="mt-6 flex flex-wrap justify-center gap-3" data-nosnippet>
             <Link href="/signup" className="rounded-full bg-white px-6 py-3 font-medium text-koi-ink">Start free trial</Link>
             <Link href="/start" className="rounded-full px-6 py-3 font-medium ring-1 ring-white/50">Have us build it</Link>
           </div>

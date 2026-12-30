@@ -40,7 +40,7 @@ export default function T12Footer({ logoUrl }: { logoUrl: string | null }) {
               <h2 className="t12-callband-title">{fit ? "Got a job that needs doing?" : "Ready to get started?"}</h2>
               <p className="t12-callband-note">{fit ? "Tell us what you need and where — we'll get back to you to talk it through." : "Tell us what you need — we'll get back to you to talk it through."}</p>
             </div>
-            <div className="t12-actions">
+            <div className="t12-actions" data-nosnippet>
               <a className="t12-btn t12-btn-ink t12-btn-lg" href={quoteHref(ctx)}>
                 {fit ? "Request a quote" : "Get in touch"} <IconArrow size={18} />
               </a>

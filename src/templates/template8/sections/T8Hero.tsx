@@ -162,7 +162,7 @@ export default function T8Hero({
     ) : null;
   const cta = (cls = "t8-btn") => (
     <a className={cls} href={(section.ctaText && section.ctaHref) || bookHref(ctx)}>
-      <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow size={16} />
     </a>
   );
@@ -184,7 +184,7 @@ export default function T8Hero({
             <span className="t8-eyebrow">About us</span>
             {title("t8-h1")}
             {lead}
-            <div className="t8-actions">
+            <div className="t8-actions" data-nosnippet>
               {cta()}
               <Link className="t8-textlink" href={`${baseUrl}/contact`}>
                 Visit us <IconArrow size={16} />
@@ -323,7 +323,7 @@ export default function T8Hero({
               </nav>
               {title("t8-h1")}
               {lead}
-              <div className="t8-actions">
+              <div className="t8-actions" data-nosnippet>
                 {cta()}
                 {callBtn}
               </div>
@@ -347,7 +347,7 @@ export default function T8Hero({
           <div className="t8-statement t8-reveal">
             {title("t8-h2", "h2")}
             {lead}
-            <div className="t8-actions t8-actions-center">{cta()}</div>
+            <div className="t8-actions t8-actions-center" data-nosnippet>{cta()}</div>
           </div>
         </div>
       </section>
@@ -365,7 +365,7 @@ export default function T8Hero({
           </span>
           {title("t8-hero-title")}
           {lead}
-          <div className="t8-actions">
+          <div className="t8-actions" data-nosnippet>
             {cta()}
             {callBtn}
           </div>

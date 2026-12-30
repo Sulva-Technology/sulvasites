@@ -81,6 +81,24 @@ export type BusinessProfile = {
   socials: Record<string, unknown> | null;
 };
 
+/**
+ * Other names for the WebSite, best first, that Google may show above a result when it does not use the
+ * business name: the name without "Ltd", a short name written as one word, then the site's address.
+ */
+export function siteAlternateNames(name: string, url: string): string[] {
+  const full = name.replace(/\s+/g, " ").trim();
+  const short = full.replace(/[\s,]+(?:(?:nig(?:eria)?\.?|company|co\.?)[\s,]+)?(?:ltd|limited|plc|llc|inc)\.?$/i, "").trim();
+  const words = short.split(" ");
+  const joined = words.length > 1 && words.length <= 3 && /^[\p{L}\p{N} ]+$/u.test(short) ? words.join("") : "";
+  const seen = new Set([full.toLowerCase()]);
+  return [short, joined, new URL(url).hostname.replace(/^www\./, "")].filter((n) => {
+    const key = n.toLowerCase();
+    if (!n || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 /** schema.org data for a site's home page: the business itself, plus the WebSite it lives on. */
 export function businessJsonLd(input: {
   templateKey: string;
@@ -127,6 +145,7 @@ export function businessJsonLd(input: {
         "@id": `${url.replace(/\/$/, "")}/#website`,
         url,
         name: profile.business_name,
+        alternateName: siteAlternateNames(profile.business_name, url),
         inLanguage: "en-NG",
         ...(id && { publisher: { "@id": id } }),
       }

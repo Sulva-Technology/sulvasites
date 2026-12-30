@@ -131,7 +131,7 @@ export default function T11Hero({
     ) : null;
   const cta = (cls = "t11-btn t11-btn-lg") => (
     <a className={cls} href={section.ctaHref || planHref(ctx)}>
-      <EditableText as="span" value={ctaText} placeholder="Plan your event" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="Plan your event" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow size={18} />
     </a>
   );
@@ -156,7 +156,7 @@ export default function T11Hero({
             </span>
             {title("t11-h1")}
             {lead}
-            <div className="t11-actions">
+            <div className="t11-actions" data-nosnippet>
               {cta()}
               <Link className="t11-textlink" href={`${baseUrl}/contact`}>
                 Get in touch <IconArrow size={16} />
@@ -265,7 +265,7 @@ export default function T11Hero({
             </nav>
             {title("t11-h1")}
             {lead}
-            <div className="t11-actions">
+            <div className="t11-actions" data-nosnippet>
               {cta()}
               {seePackages}
             </div>
@@ -299,7 +299,7 @@ export default function T11Hero({
               )}
               {lead}
             </div>
-            <div className="t11-actions">{cta("t11-btn t11-btn-peach t11-btn-lg")}</div>
+            <div className="t11-actions" data-nosnippet>{cta("t11-btn t11-btn-peach t11-btn-lg")}</div>
           </div>
         </div>
       </section>
@@ -319,7 +319,7 @@ export default function T11Hero({
           </span>
           {title("t11-hero-title")}
           {lead}
-          <div className="t11-actions t11-actions-center">
+          <div className="t11-actions t11-actions-center" data-nosnippet>
             {cta()}
             {seePackages}
           </div>

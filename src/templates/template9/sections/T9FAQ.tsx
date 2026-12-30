@@ -34,7 +34,7 @@ export default function T9FAQ({ section, sectionIndex }: { section: FAQSection; 
           <div className="t9-help">
             <p className="t9-help-title">Still got questions?</p>
             <p>{fit ? "Talk to the team before your first session." : "We are happy to help."}</p>
-            <div className="t9-actions">
+            <div className="t9-actions" data-nosnippet>
               {profile.phone ? (
                 <a className="t9-btn t9-btn-sm" href={buildTelLink(profile.phone)}>
                   <IconPhone size={15} /> Call us

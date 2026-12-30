@@ -38,7 +38,7 @@ export default function T9Footer({ logoUrl }: { logoUrl: string | null }) {
             <h2 className="t9-cta-title">
               Ready when <span>you are.</span>
             </h2>
-            <div className="t9-actions">
+            <div className="t9-actions" data-nosnippet>
               <a className="t9-btn t9-btn-dark" href={joinHref(ctx)}>
                 {fit ? "Start free trial" : "Get in touch"} <IconArrow size={18} />
               </a>

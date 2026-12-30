@@ -100,7 +100,7 @@ export default function T1Hero({
   );
   const cta = (
     <a className="t1-btn" href={(section.ctaText ? section.ctaHref : bookingHref(baseUrl, navPages)) || section.ctaHref || `${baseUrl}/contact`}>
-      <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
     </a>
   );
 
@@ -115,7 +115,7 @@ export default function T1Hero({
             <h1 className="t1-h1 t1-hero-title">
               {strong} {soft}
             </h1>
-            <div className="t1-hero-actions">
+            <div className="t1-hero-actions" data-nosnippet>
               {cta}
               <a className="t1-btn t1-btn-outline" href={`${baseUrl}/contact`}>
                 Get in touch
@@ -202,7 +202,7 @@ export default function T1Hero({
             <h1 className="t1-h1 t1-hero-title">{strong}</h1>
             <div className="t1-page-hero-side">
               <EditableText as="p" className="t1-lead" value={subtext} placeholder="Hero subtext" multiline onCommit={(next) => set({ subtext: next })} />
-              <div className="t1-hero-actions">{cta}</div>
+              <div className="t1-hero-actions" data-nosnippet>{cta}</div>
             </div>
           </div>
         </div>
@@ -219,7 +219,7 @@ export default function T1Hero({
             <h2 className="t1-h2 t1-hero-title">
               {strong} {soft}
             </h2>
-            <div className="t1-hero-actions">{cta}</div>
+            <div className="t1-hero-actions" data-nosnippet>{cta}</div>
           </div>
         </div>
       </section>
@@ -239,7 +239,7 @@ export default function T1Hero({
             <h1 className="t1-h1 t1-hero-title">
               {strong} {soft}
             </h1>
-            <div className="t1-hero-actions">
+            <div className="t1-hero-actions" data-nosnippet>
               {cta}
               <a className="t1-btn t1-btn-outline" href="#services">
                 Our services

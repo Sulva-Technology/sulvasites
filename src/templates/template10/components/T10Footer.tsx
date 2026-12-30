@@ -46,7 +46,7 @@ export default function T10Footer({ logoUrl }: { logoUrl: string | null }) {
                 </h2>
                 <p>{fit ? "Send an enquiry, book a visit or ask us anything — we're happy to help you choose." : "Send a message or ask us anything — we're happy to help."}</p>
               </div>
-              <div className="t10-actions">
+              <div className="t10-actions" data-nosnippet>
                 <a className="t10-btn t10-btn-navy" href={applyHref(ctx)}>
                   {fit ? "Apply now" : "Get in touch"} <IconArrow size={18} />
                 </a>

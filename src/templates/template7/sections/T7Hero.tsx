@@ -60,7 +60,7 @@ export default function T7Hero({
     ) : null;
   const cta = (cls = "t7-btn") => (
     <a className={cls} href={(section.ctaText && section.ctaHref) || reserveHref(ctx)}>
-      <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow size={16} />
     </a>
   );
@@ -88,7 +88,7 @@ export default function T7Hero({
               <span className="t7-signoff-name">{profile.business_name}</span>
               {city ? <span>{city}</span> : null}
             </div>
-            <div className="t7-actions">
+            <div className="t7-actions" data-nosnippet>
               {cta()}
               <a className="t7-textlink" href={menuHref(ctx)}>
                 See the menu <IconArrow size={16} />
@@ -175,7 +175,7 @@ export default function T7Hero({
           </span>
           {title("t7-h1")}
           {lead}
-          <div className="t7-actions t7-actions-center">
+          <div className="t7-actions t7-actions-center" data-nosnippet>
             {cta()}
             {profile.phone ? (
               <a className="t7-btn t7-btn-ghost" href={buildTelLink(profile.phone)}>
@@ -203,7 +203,7 @@ export default function T7Hero({
           <Ornament size={14} />
           {title("t7-h2", "h2")}
           {lead}
-          <div className="t7-actions t7-actions-center">{cta()}</div>
+          <div className="t7-actions t7-actions-center" data-nosnippet>{cta()}</div>
         </div>
       </section>
     );
@@ -238,7 +238,7 @@ export default function T7Hero({
         <div className="t7-hero-copy t7-reveal">
           {title("t7-hero-title")}
           {lead}
-          <div className="t7-actions">
+          <div className="t7-actions" data-nosnippet>
             {cta("t7-btn t7-btn-cream")}
             {ctx.shop ? (
               <a className="t7-btn t7-btn-glass" href={shopHref(ctx.baseUrl)}>

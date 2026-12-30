@@ -38,7 +38,7 @@ export default function T12FAQ({ section, sectionIndex }: { section: FAQSection;
             <Hazard className="t12-help-stripe" />
             <p className="t12-help-title">Need a hand?</p>
             <p>{fit ? "Tell us about the job and ask anything — we're happy to talk it through." : "Ask us anything — we're happy to talk it through."}</p>
-            <div className="t12-actions">
+            <div className="t12-actions" data-nosnippet>
               <a className="t12-btn t12-btn-sm" href={quoteHref(ctx)}>
                 {fit ? "Get a quote" : "Get in touch"} <IconArrow size={15} />
               </a>

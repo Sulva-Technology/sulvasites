@@ -41,7 +41,7 @@ export default function T17Hero({ section, sectionIndex, primary }: { section: H
     if (!text && !enabled) return null;
     return (
       <a className={cls} href={section.ctaHref || href}>
-        <EditableText as="span" value={text} placeholder={fallback} onCommit={(next) => set({ ctaText: next })} />
+        <EditableText as="span" noSnippet value={text} placeholder={fallback} onCommit={(next) => set({ ctaText: next })} />
         <IconArrow size={16} />
       </a>
     );

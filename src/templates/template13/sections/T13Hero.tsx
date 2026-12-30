@@ -59,7 +59,7 @@ export default function T13Hero({
   const cta = (cls = "t13-pill t13-pill-solid t13-pill-lg") =>
     showCta ? (
       <a className={cls} href={ctaHref || undefined}>
-        <EditableText as="span" value={ctaText} placeholder="Shop the collection" onCommit={(next) => set({ ctaText: next })} />
+        <EditableText as="span" noSnippet value={ctaText} placeholder="Shop the collection" onCommit={(next) => set({ ctaText: next })} />
         <IconArrow size={16} />
       </a>
     ) : null;
@@ -75,7 +75,7 @@ export default function T13Hero({
             <p className="t13-label">About</p>
             {title("t13-h1")}
             {lead()}
-            <div className="t13-actions">
+            <div className="t13-actions" data-nosnippet>
               {cta()}
               <Link className="t13-pill t13-pill-glass t13-pill-lg" href={`${baseUrl}/contact`}>
                 Contact us
@@ -158,7 +158,7 @@ export default function T13Hero({
             </nav>
             {title("t13-h1")}
             {lead()}
-            {showCta ? <div className="t13-actions t13-actions-center">{cta()}</div> : null}
+            {showCta ? <div className="t13-actions t13-actions-center" data-nosnippet>{cta()}</div> : null}
           </div>
           {shot ? (
             <figure className="t13-page-photo t13-graded t13-reveal">
@@ -188,7 +188,7 @@ export default function T13Hero({
               )}
               {lead("t13-banner-lead")}
             </div>
-            {showCta ? <div className="t13-actions">{cta("t13-pill t13-pill-white t13-pill-lg")}</div> : null}
+            {showCta ? <div className="t13-actions" data-nosnippet>{cta("t13-pill t13-pill-white t13-pill-lg")}</div> : null}
           </div>
         </div>
       </section>
@@ -207,11 +207,11 @@ export default function T13Hero({
     <form className="t13-hero-search t13-pill-glass" role="search" onSubmit={submit} inert={enabled}>
       <IconSearch size={18} />
       <label htmlFor="t13-hero-q" className="t13-sr">
-        Search the collection
+        <span data-nosnippet>Search the collection</span>
       </label>
       <input id="t13-hero-q" name="q" placeholder="Search the collection" autoComplete="off" />
       <button className="t13-pill t13-pill-white" type="submit">
-        {ctaText || "Shop now"} <IconArrow size={16} />
+        <span data-nosnippet>{ctaText || "Shop now"}</span> <IconArrow size={16} />
       </button>
     </form>
   ) : null;
@@ -237,18 +237,18 @@ export default function T13Hero({
         {lead("t13-hero-lead")}
         {enabled ? (
           <>
-            <div className="t13-actions">{cta("t13-pill t13-pill-white t13-pill-lg")}</div>
+            <div className="t13-actions" data-nosnippet>{cta("t13-pill t13-pill-white t13-pill-lg")}</div>
             {searchForm}
           </>
         ) : shop ? (
           searchForm
         ) : showCta ? (
-          <div className="t13-actions">{cta("t13-pill t13-pill-white t13-pill-lg")}</div>
+          <div className="t13-actions" data-nosnippet>{cta("t13-pill t13-pill-white t13-pill-lg")}</div>
         ) : null}
         {shop ? <p className="t13-hero-micro">{cardCheckoutOpen(shop.settings.checkoutMode) ? "Secure checkout with Paystack" : "Order on WhatsApp"}{shop.settings.pickupEnabled ? " · Pickup available" : ""}</p> : null}
         {shop ? (
           <a className="t13-hero-link" href="#t13-new-in">
-            Explore what’s new
+            <span data-nosnippet>Explore what’s new</span>
           </a>
         ) : null}
       </div>

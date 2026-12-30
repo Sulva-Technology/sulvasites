@@ -26,6 +26,8 @@ type EditableTextProps = {
   className?: string;
   style?: React.CSSProperties;
   multiline?: boolean;
+  /** Button text: keeps it out of the description Google writes from the page. */
+  noSnippet?: boolean;
 };
 
 /** The typed text. Not innerText: that returns "ABOUT US" for a heading the design shows in capitals. */
@@ -49,7 +51,7 @@ function cleanText(input: string, multiline: boolean) {
 export default function EditableText(props: EditableTextProps) {
   const editor = useInlineEditor();
   const Tag: EditableTag = props.as ?? "span";
-  if (!editor?.enabled) return <Tag className={props.className} style={props.style}>{props.value || ""}</Tag>;
+  if (!editor?.enabled) return <Tag className={props.className} style={props.style} data-nosnippet={props.noSnippet || undefined}>{props.value || ""}</Tag>;
   return <Editing {...props} />;
 }
 

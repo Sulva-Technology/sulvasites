@@ -45,7 +45,7 @@ export default function T16Footer({ logoUrl }: { logoUrl: string | null }) {
               <p className="t16-cta-lead">
                 {fit ? "Become part of a community that grows together — we'll welcome you personally and help you find your place." : "Tell us what you need — we'll get back to you personally."}
               </p>
-              <div className="t16-actions t16-actions-center">
+              <div className="t16-actions t16-actions-center" data-nosnippet>
                 {profile.whatsapp ? (
                   <a className="t16-btn t16-btn-white t16-btn-lg" href={buildWhatsAppLink(profile.whatsapp)} target="_blank" rel="noreferrer">
                     <IconChat size={16} /> {fit ? "Join via WhatsApp" : "Chat on WhatsApp"}

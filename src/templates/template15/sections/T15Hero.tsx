@@ -70,7 +70,7 @@ export default function T15Hero({
     ) : null;
   const cta = (cls = "t15-btn t15-btn-solid t15-btn-lg") => (
     <a className={cls} href={section.ctaHref || enquireHref(ctx)}>
-      <EditableText as="span" value={ctaText} placeholder="Make an enquiry" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="Make an enquiry" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow size={18} />
     </a>
   );
@@ -86,7 +86,7 @@ export default function T15Hero({
             <p className="t15-eyebrow">About {profile.business_name}</p>
             {title("t15-h1")}
             {lead()}
-            <div className="t15-actions">
+            <div className="t15-actions" data-nosnippet>
               {cta()}
               <Link className="t15-btn t15-btn-glass t15-btn-lg" href={`${baseUrl}/contact`}>
                 Visit us
@@ -196,7 +196,7 @@ export default function T15Hero({
             </nav>
             {title("t15-h1")}
             {lead()}
-            <div className="t15-actions">{cta()}</div>
+            <div className="t15-actions" data-nosnippet>{cta()}</div>
           </div>
           {shot ? (
             <figure className="t15-page-photo t15-reveal">
@@ -222,7 +222,7 @@ export default function T15Hero({
               )}
               {lead("t15-banner-lead")}
             </div>
-            <div className="t15-actions">{cta()}</div>
+            <div className="t15-actions" data-nosnippet>{cta()}</div>
           </div>
         </div>
       </section>
@@ -251,7 +251,7 @@ export default function T15Hero({
           <p className="t15-eyebrow">{eyebrow}</p>
           {title("t15-hero-title")}
           {lead()}
-          <div className="t15-actions">
+          <div className="t15-actions" data-nosnippet>
             {cta("t15-btn t15-btn-glass t15-btn-glass-strong t15-btn-lg")}
             {pageHasCollection && section.ctaHref !== "#collection" ? (
               <a className="t15-btn t15-btn-outline t15-btn-lg" href="#collection">

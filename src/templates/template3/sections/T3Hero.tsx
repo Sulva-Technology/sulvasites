@@ -104,7 +104,7 @@ export default function T3Hero({
   const lead = <EditableText as="p" className="t3-lead" value={subtext} placeholder="Hero subtext" multiline onCommit={(next) => set({ subtext: next })} />;
   const cta = (
     <a className="t3-btn" href={section.ctaHref || "#contact"}>
-      <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
     </a>
   );
   const ghost = secondary ? (
@@ -138,7 +138,7 @@ export default function T3Hero({
               <span className="t3-highlight-tail">{fit ? "to every project, from first call to final hand-off." : "to everything we do."}</span>
             </p>
             {lead}
-            <div className="t3-hero-actions">
+            <div className="t3-hero-actions" data-nosnippet>
               {cta}
               {ghost}
             </div>
@@ -231,7 +231,7 @@ export default function T3Hero({
           <span className="t3-page-num">{pad2(pageNumber)}</span>
           {title("t3-display t3-hero-title")}
           {lead}
-          {ghost ? <div className="t3-hero-actions">{ghost}</div> : null}
+          {ghost ? <div className="t3-hero-actions" data-nosnippet>{ghost}</div> : null}
         </div>
       </section>
     );
@@ -243,7 +243,7 @@ export default function T3Hero({
         <div className="t3-container t3-hero-copy t3-reveal">
           {title("t3-title", "h2")}
           {lead}
-          <div className="t3-hero-actions">{cta}</div>
+          <div className="t3-hero-actions" data-nosnippet>{cta}</div>
         </div>
       </section>
     );
@@ -262,7 +262,7 @@ export default function T3Hero({
           </span>
           {title("t3-display t3-hero-title")}
           {lead}
-          <div className="t3-hero-actions">
+          <div className="t3-hero-actions" data-nosnippet>
             {cta}
             {ghost}
           </div>

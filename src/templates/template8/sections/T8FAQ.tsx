@@ -34,7 +34,7 @@ export default function T8FAQ({ section, sectionIndex }: { section: FAQSection; 
           <div className="t8-help">
             <p className="t8-help-title">Still have a question?</p>
             <p className="t8-muted">{fit ? "Our team is happy to help before you book." : "We are happy to help."}</p>
-            <div className="t8-help-actions">
+            <div className="t8-help-actions" data-nosnippet>
               {profile.phone ? (
                 <a className="t8-btn t8-btn-sm" href={buildTelLink(profile.phone)}>
                   <IconPhone size={15} /> Call us

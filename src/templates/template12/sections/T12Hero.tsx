@@ -149,7 +149,7 @@ export default function T12Hero({
     ) : null;
   const cta = (cls = "t12-btn t12-btn-lg") => (
     <a className={cls} href={section.ctaHref || quoteHref(ctx)}>
-      <EditableText as="span" value={ctaText} placeholder="Request a quote" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="Request a quote" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow size={18} />
     </a>
   );
@@ -168,7 +168,7 @@ export default function T12Hero({
             {title("t12-h1")}
             {lead()}
             <T12Licence />
-            <div className="t12-actions">
+            <div className="t12-actions" data-nosnippet>
               {cta()}
               <Link className="t12-btn t12-btn-outline t12-btn-lg" href={`${baseUrl}/contact`}>
                 Contact us
@@ -274,7 +274,7 @@ export default function T12Hero({
             </nav>
             {title("t12-h1")}
             {lead()}
-            <div className="t12-actions">
+            <div className="t12-actions" data-nosnippet>
               {cta()}
               {svcHref && svcHref !== "#services" ? (
                 <a className="t12-btn t12-btn-outline t12-btn-lg" href={svcHref}>
@@ -308,7 +308,7 @@ export default function T12Hero({
               )}
               {lead("t12-banner-lead")}
             </div>
-            <div className="t12-actions">{cta("t12-btn t12-btn-ink t12-btn-lg")}</div>
+            <div className="t12-actions" data-nosnippet>{cta("t12-btn t12-btn-ink t12-btn-lg")}</div>
           </div>
         </div>
       </section>
@@ -334,7 +334,7 @@ export default function T12Hero({
           {title("t12-hero-title")}
           {lead()}
           <T12Licence className="t12-licence-hero" />
-          <div className="t12-actions">
+          <div className="t12-actions" data-nosnippet>
             {cta()}
             {profile.phone ? (
               <a className="t12-btn t12-btn-outline-light t12-btn-lg" href={buildTelLink(profile.phone)}>

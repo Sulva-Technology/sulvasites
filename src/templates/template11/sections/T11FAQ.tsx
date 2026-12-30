@@ -35,7 +35,7 @@ export default function T11FAQ({ section, sectionIndex }: { section: FAQSection;
             <Confetti set="card" />
             <p className="t11-help-title">{fit ? "Still deciding?" : "Still have questions?"}</p>
             <p>Tell us what you have in mind and ask anything — no question is too small.</p>
-            <div className="t11-actions">
+            <div className="t11-actions" data-nosnippet>
               <a className="t11-btn t11-btn-peach t11-btn-sm" href={planHref(ctx)}>
                 {fit ? "Plan your event" : "Get in touch"} <IconArrow size={15} />
               </a>

@@ -6,6 +6,8 @@ import { OFFERED_TIERS, PLAN_INFO, monthlyPrice } from "./pricing.ts";
 import type { Faq } from "./content.ts";
 
 export const BRAND = "Sulva Sites";
+/** Other ways people write the name, for the site name Google shows above a result. */
+export const BRAND_ALTERNATES = ["SulvaSites", "Sulva Site"];
 export const TAGLINE = "Websites for Nigerian businesses";
 
 export function platformHost(env: Record<string, string | undefined> = process.env): string {
@@ -48,6 +50,7 @@ export function brandJsonLd(origin = platformOrigin()) {
         "@type": "Organization",
         "@id": `${origin}/#organization`,
         name: BRAND,
+        alternateName: BRAND_ALTERNATES,
         url: `${origin}/`,
         logo: `${origin}/brand/sulva-icon-512.png`,
         description: `${TAGLINE}: a website with a dashboard, inbox, online shop and blog, live the same day.`,
@@ -59,6 +62,7 @@ export function brandJsonLd(origin = platformOrigin()) {
         "@id": `${origin}/#website`,
         url: `${origin}/`,
         name: BRAND,
+        alternateName: [...BRAND_ALTERNATES, new URL(origin).hostname],
         inLanguage: "en-NG",
         publisher: { "@id": `${origin}/#organization` },
       },

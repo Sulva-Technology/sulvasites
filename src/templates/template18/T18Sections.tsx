@@ -33,7 +33,7 @@ function HeroBlock({ section, sectionIndex, hero }: Props<HeroSection> & { hero:
         <EditableText as="p" value={section.subtext} placeholder="A line about your rooms and location" multiline onCommit={(subtext) => set({ subtext })} />
         {hero.compact ? null : (
           <Link className="t18-btn" href={hero.bookHref}>
-            <EditableText as="span" value={section.ctaText || "Check availability"} placeholder="Button text" onCommit={(ctaText) => set({ ctaText })} />
+            <EditableText as="span" noSnippet value={section.ctaText || "Check availability"} placeholder="Button text" onCommit={(ctaText) => set({ ctaText })} />
           </Link>
         )}
       </div>

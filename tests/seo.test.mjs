@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 
 import {
-  businessJsonLd, fallbackDescription, fallbackTitle, schemaTypeFor,
+  businessJsonLd, fallbackDescription, fallbackTitle, schemaTypeFor, siteAlternateNames,
 } from "../src/lib/seo/businessSchema.ts";
 import { socialProfileUrls, socialUrl, withSocialUrls } from "../src/lib/socialLinks.ts";
 import { brandJsonLd, faqJsonLd, ogImageUrl, pageMetadata, platformOrigin, productJsonLd } from "../src/lib/marketing/seo.ts";
@@ -96,4 +98,32 @@ test("product schema carries real naira prices; FAQ mirrors the visible question
   const faq = faqJsonLd([{ q: "Q?", a: "A." }]);
   assert.deepEqual(faq.mainEntity[0], { "@type": "Question", name: "Q?", acceptedAnswer: { "@type": "Answer", text: "A." } });
   assert.equal(brandJsonLd("https://sulvasites.com")["@graph"][0].logo, "https://sulvasites.com/brand/sulva-icon-512.png");
+});
+
+test("site names: Google gets other spellings to fall back on, never invented ones", () => {
+  const at = (name, host = "ada.sulvasites.com") => siteAlternateNames(name, `https://${host}/`);
+  assert.deepEqual(at("Ada Cakes"), ["AdaCakes", "ada.sulvasites.com"]);
+  assert.deepEqual(at("Ada Cakes Nigeria Ltd."), ["Ada Cakes", "AdaCakes", "ada.sulvasites.com"]);
+  assert.deepEqual(at("Zuri", "www.zuri.ng"), ["zuri.ng"]);
+  assert.deepEqual(at("Bola & Sons"), ["ada.sulvasites.com"]);
+  assert.deepEqual(at("The Old Lagos Book Shop"), ["ada.sulvasites.com"]);
+  assert.deepEqual(at("ada.sulvasites.com"), []);
+
+  const site = businessJsonLd({ templateKey: "t7", profile, url: "https://adacakes.sulvasites.com/", logoUrl: undefined, imageUrl: undefined })["@graph"][1];
+  assert.equal(site.name, "Ada Cakes");
+  assert.deepEqual(site.alternateName, ["AdaCakes", "adacakes.sulvasites.com"]);
+  const brand = brandJsonLd("https://sulvasites.com")["@graph"][1];
+  assert.equal(brand.name, "Sulva Sites");
+  assert.deepEqual(brand.alternateName, ["SulvaSites", "Sulva Site", "sulvasites.com"]);
+});
+
+test("button text stays out of Google's description on every design", () => {
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
+  const files = walk("src/templates").filter((f) => f.endsWith(".tsx") && !/[\\/]shop[\\/]/.test(f));
+  for (const f of files) {
+    readFileSync(f, "utf8").split("\n").forEach((line, i) => {
+      if (/<EditableText as="span"/.test(line) && /ctaText/.test(line)) assert.match(line, /noSnippet/, `${f}:${i + 1}`);
+      if (/className="t\d+-(?:hero-|cover-|plate-|help-)?actions[ "]/.test(line)) assert.match(line, /data-nosnippet/, `${f}:${i + 1}`);
+    });
+  }
 });

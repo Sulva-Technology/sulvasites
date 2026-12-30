@@ -45,7 +45,7 @@ export default function T8Footer({ logoUrl }: { logoUrl: string | null }) {
                     : fit ? "Send an appointment request or give us a call." : "Send us a message or give us a call."}
                 </p>
               </div>
-              <div className="t8-actions">
+              <div className="t8-actions" data-nosnippet>
                 <a className="t8-btn t8-btn-light" href={bookHref(ctx)}>
                   {fit ? "Book appointment" : "Get in touch"} <IconArrow size={16} />
                 </a>

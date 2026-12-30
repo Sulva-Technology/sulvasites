@@ -79,7 +79,7 @@ export default function T9Hero({
     ) : null;
   const cta = (cls = "t9-btn") => (
     <a className={cls} href={section.ctaHref || joinHref(ctx)}>
-      <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow size={18} />
     </a>
   );
@@ -101,7 +101,7 @@ export default function T9Hero({
             <span className="t9-kicker">About {profile.business_name}</span>
             {title("t9-h1")}
             {lead}
-            <div className="t9-actions">
+            <div className="t9-actions" data-nosnippet>
               {cta()}
               <Link className="t9-textlink t9-textlink-light" href={`${baseUrl}/contact`}>
                 Visit us <IconArrow size={16} />
@@ -204,7 +204,7 @@ export default function T9Hero({
             </nav>
             {title("t9-h1")}
             {lead}
-            <div className="t9-actions">
+            <div className="t9-actions" data-nosnippet>
               {cta()}
               {callBtn()}
             </div>
@@ -226,7 +226,7 @@ export default function T9Hero({
         <div className="t9-container t9-plain-inner t9-reveal">
           {title("t9-h2", "h2")}
           {lead}
-          <div className="t9-actions">{cta("t9-btn t9-btn-dark")}</div>
+          <div className="t9-actions" data-nosnippet>{cta("t9-btn t9-btn-dark")}</div>
         </div>
       </section>
     );
@@ -252,7 +252,7 @@ export default function T9Hero({
             </span>
             {title("t9-hero-title")}
             {lead}
-            <div className="t9-actions">
+            <div className="t9-actions" data-nosnippet>
               {cta("t9-btn t9-btn-lg")}
               {callBtn()}
             </div>

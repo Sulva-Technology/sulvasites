@@ -66,7 +66,7 @@ export default function T6Hero({
   const lead = <EditableText as="p" className="t6-lead" value={subtext} placeholder="Hero subtext" multiline onCommit={(next) => set({ subtext: next })} />;
   const cta = (
     <a className="t6-btn" href={section.ctaHref || propertiesHref(ctx)}>
-      <EditableText as="span" value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
+      <EditableText as="span" noSnippet value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
       <IconArrow />
     </a>
   );
@@ -215,7 +215,7 @@ export default function T6Hero({
             <figcaption>
               {title("t6-plate-title")}
               {lead}
-              <span className="t6-plate-actions">
+              <span className="t6-plate-actions" data-nosnippet>
                 {cta}
                 <a className="t6-textlink" href={bookingHref(baseUrl, ctx.navPages) ?? `${baseUrl}/contact`}>
                   Book a private viewing
