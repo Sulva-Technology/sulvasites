@@ -32,13 +32,13 @@ export default function T9Services({ section, sectionIndex }: { section: Service
       <div className="t9-container">
         <header className="t9-head t9-head-split t9-reveal">
           <div>
-            <span className="t9-kicker t9-kicker-dark">Timetable</span>
+            <span className="t9-kicker t9-kicker-dark">Classes &amp; plans</span>
             <h2 className="t9-h2">
               Find your <em>class</em>
             </h2>
           </div>
           <p className="t9-head-note">
-            {items.length} {items.length === 1 ? "class" : "classes"} · pick one and send us a request
+            {items.length} to choose from · pick one and send us a request
           </p>
         </header>
 

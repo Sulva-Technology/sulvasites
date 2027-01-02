@@ -8,6 +8,7 @@ import { hashSignal } from "@/lib/billing/signupSignals.server";
 import { platformDomain } from "@/lib/hostSite";
 import { isNotifiable, sendResend } from "@/lib/inbox/notify";
 import { createTrialSite } from "@/lib/signup/createTrialSite.server";
+import { withPriceList } from "@/lib/signup/ownerDetails";
 import { suggestTemplates } from "@/lib/signup/suggest";
 import { findUserByEmail } from "@/lib/supabase/requireSiteRole.server";
 import { TEMPLATE_META } from "@/templates/meta";
@@ -116,6 +117,7 @@ export function onboardDeps(db: SupabaseClient, cfg: WaConfig): OnboardDeps {
       };
       const templateKey = suggestTemplates(answers)[0] ?? "t1";
       const res = await createTrialSite(db, {
+        details: withPriceList({ kind: "empty" }, i.offer),
         userId,
         email: i.email,
         answers,
@@ -140,6 +142,7 @@ export function onboardDeps(db: SupabaseClient, cfg: WaConfig): OnboardDeps {
           siteUrl: siteUrlFor(res.slug),
           designUrl: `${platformOrigin()}/templates/${templateKey}`,
           usedAi: res.usedAi,
+          notes: res.warnings,
         },
       };
     },

@@ -13,9 +13,14 @@ export type StartingProduct = {
   name: string; slug: string; description: string | null; images: []; price_kobo: number; active: boolean; featured: false; position: number;
 };
 export type StartingItem = BusinessItemInput & { kind: BusinessKind; position: number };
+/** A hotel's room type, for the Bookings tab. */
+export type StartingRoom = {
+  kind: "room"; name: string; description: string; price_kobo: number; capacity: number; max_guests: number; position: number; active: boolean;
+};
 export type StartingItems = {
   products: StartingProduct[];
   items: StartingItem[];
+  rooms: StartingRoom[];
   /** Plain sentences for the owner about anything that needs a second look. */
   notes: string[];
 };
@@ -25,7 +30,7 @@ type Input = { templateKey: string; sellOnline: boolean; details: ParsedDetails;
 const clip = (s: string, max: number) => (s.length <= max ? s.trim() : s.slice(0, max - 1).replace(/\s+\S*$/, "") + "…");
 const LOOKS_PRICED = /₦|\bNGN\b|\bnaira\b|\d,\d{3}\b|\d+k\b/i;
 
-/** The kind of row the owner's offer becomes, or null when this design has no price list (classes need a day and time). */
+/** The kind of row the owner's offer becomes, or null when this design has no price list. Never the timetable: its rows need a day and time. */
 function offerKind(templateKey: string): BusinessKind | null {
   return kindsForTemplate(templateKey).find((k) => k !== "timetable_slot" && kindDefForTemplate(k, templateKey).target === "services") ?? null;
 }
@@ -103,10 +108,32 @@ function listingRows(d: OwnerDetails, templateKey: string): StartingItem[] {
   });
 }
 
+const GUESTS = /\b(?:sleeps|for|guests?:?|up to)\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:guests?|people|persons?|adults)\b/i;
+
+/** Guests book and pay the exact price, so a room whose price is missing or only a "from" price waits for the owner. */
+function roomRows(d: OwnerDetails, copy: Map<string, string>): { rooms: StartingRoom[]; notes: string[] } {
+  const rooms = d.services.map((s, position): StartingRoom => {
+    const price = readPrice(s.price);
+    const guests = GUESTS.exec(`${s.name} ${s.description}`);
+    return {
+      kind: "room", position, name: clip(s.name, 120), price_kobo: price?.kobo ?? 0, capacity: 1,
+      max_guests: Math.min(50, Math.max(1, Number(guests?.[1] ?? guests?.[2]) || 2)),
+      description: join([price?.from && !price.note ? "" : priceWords(price, s.price), s.description || copy.get(s.name.toLowerCase()) || ""], 600),
+      active: !!price && !price.from,
+    };
+  });
+  if (!rooms.length) return { rooms, notes: [] };
+  const waiting = rooms.filter((r) => !r.active).length;
+  return { rooms, notes: [
+    `Your ${rooms.length === 1 ? "room is" : "rooms are"} in the Bookings tab. Set how many of each you have, then switch on online booking.`,
+    ...(waiting ? [`${waiting === 1 ? "1 room needs" : `${waiting} rooms need`} an exact price for one night before guests can book ${waiting === 1 ? "it" : "them"}.`] : []),
+  ] };
+}
+
 const count = (n: number) => (n === 1 ? "1 product" : `${n} products`);
 
 export function startingItems(i: Input): StartingItems {
-  const out: StartingItems = { products: [], items: [], notes: [] };
+  const out: StartingItems = { products: [], items: [], rooms: [], notes: [] };
   if (i.details.kind !== "json") return out;
   const d = i.details.details;
   const seen = new Set<string>();
@@ -135,6 +162,8 @@ export function startingItems(i: Input): StartingItems {
     if (unpriced) out.notes.push(`${count(unpriced)} had no clear price in naira, so ${unpriced === 1 ? "it isn't" : "they aren't"} in your shop yet. Add ${unpriced === 1 ? "it" : "them"} in your Shop tab.`);
     return out;
   }
+
+  if (i.templateKey === "t18") return { ...out, ...roomRows({ ...d, services }, copy) };
 
   const kind = offerKind(i.templateKey);
   if (kind) out.items.push(...offerRows({ ...d, services }, kind, i.templateKey, copy));

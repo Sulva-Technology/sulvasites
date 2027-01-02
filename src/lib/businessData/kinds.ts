@@ -215,7 +215,7 @@ const BASE: Record<BusinessKind, KindDef> = {
 const KINDS_BY_CATEGORY: Partial<Record<PhotoCategory, BusinessKind[]>> = {
   food: ["menu_item"],
   clinic: ["doctor", "service"],
-  fitness: ["timetable_slot"],
+  fitness: ["timetable_slot", "service"],
   education: ["programme"],
   events: ["package"],
   construction: ["project", "service"],
@@ -301,6 +301,16 @@ const OVERRIDES: Partial<Record<PhotoCategory, Partial<Record<BusinessKind, Over
       nameLabel: "Title",
       namePlaceholder: "Brand film for Acme",
       emptyHint: "Add your first piece of work, or import it from your website.",
+    },
+  },
+  fitness: {
+    service: {
+      singular: "Plan",
+      plural: "Plans & prices",
+      blurb: "Memberships, personal training and classes with their prices.",
+      emptyHint: "Add your first plan, or import your prices from your website.",
+      nameLabel: "Plan or class",
+      namePlaceholder: "Monthly membership",
     },
   },
   beauty: {

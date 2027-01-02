@@ -3,6 +3,9 @@
 // Publish. "agent" at any point hands the chat to a person. Pure: all IO through `deps`.
 // Relative imports only (Node test runner).
 import { isDisposableEmail } from "../billing/identity.ts";
+import { suggestTemplates } from "../signup/suggest.ts";
+import { interviewQuestions } from "../signup/interview.ts";
+import { MAX_PRICE_LIST_CHARS, displayPrice, parsePriceList } from "../signup/priceList.ts";
 import { hashCode } from "./linkCodes.ts";
 import type { SendResult } from "./inbound.ts";
 import type { ButtonEvent, InboundEvent } from "./webhookPayload.ts";
@@ -11,7 +14,7 @@ export const EMAIL_CODE_TTL_MS = 15 * 60_000;
 export const MAX_EMAIL_CODE_TRIES = 5;
 export const MAX_BAD_ANSWERS = 3;
 
-export type OnboardStep = "welcome" | "name" | "what" | "city" | "sell" | "email" | "email_code" | "building" | "review" | "done";
+export type OnboardStep = "welcome" | "name" | "what" | "city" | "sell" | "offer" | "email" | "email_code" | "building" | "review" | "done";
 
 export type OnboardState = {
   step: OnboardStep;
@@ -19,6 +22,8 @@ export type OnboardState = {
   whatTheyDo?: string;
   city?: string;
   sellOnline?: boolean;
+  /** What they sell and for how much, as typed. */
+  offer?: string;
   email?: string;
   codeHash?: string;
   codeExpiresAt?: string;
@@ -28,7 +33,7 @@ export type OnboardState = {
   startedAt?: string;
 };
 
-export type BuiltSite = { siteId: string; slug: string; templateKey: string; templateName: string; siteUrl: string; designUrl: string; usedAi: boolean };
+export type BuiltSite = { siteId: string; slug: string; templateKey: string; templateName: string; siteUrl: string; designUrl: string; usedAi: boolean; /** What still needs the owner: hidden products, rooms to count. */ notes?: string[] };
 
 export interface OnboardDeps {
   now(): number;
@@ -41,7 +46,7 @@ export interface OnboardDeps {
   newCode(): string;
   sendEmailCode(email: string, code: string): Promise<boolean>;
   /** Creates (or finds) the account for a verified email, links the phone, builds the draft site. */
-  buildSite(i: { phone: string; email: string; businessName: string; whatTheyDo: string; city: string; sellOnline: boolean }): Promise<{ ok: true; site: BuiltSite } | { ok: false; error: string }>;
+  buildSite(i: { phone: string; email: string; businessName: string; whatTheyDo: string; city: string; sellOnline: boolean; /** What they sell, as typed; "" when skipped. */ offer: string }): Promise<{ ok: true; site: BuiltSite } | { ok: false; error: string }>;
   /** Publishes a draft site the phone's linked user owns. */
   publishSite(phone: string, siteId: string): Promise<{ ok: true; siteUrl: string } | { ok: false; error: string }>;
   handoff(phone: string, reason: "requested" | "confused" | "onboarding", note: string): Promise<void>;
@@ -57,6 +62,9 @@ export const ONBOARD_COPY = {
   askWhat: "What does your business do? One line is perfect, e.g. \"Custom cakes and small chops for parties\".",
   askCity: "Which city or area are you in?",
   askSell: "Do you want to sell products or take orders online?",
+  askOffer: (ask: string, example: string) => `${ask}\n\nSend each one on its own line with the price, like this:\n${example}\n\nI'll put them on your website, so you never type them twice. Send SKIP to do it later.`,
+  gotOffer: (list: string) => `Here's what I have:\n${list}\n\nSend more, or tap Done.`,
+  badOffer: "I couldn't read a list there. Put each thing you sell on its own line, e.g. \"Chocolate cake 15k\". Or send SKIP.",
   askEmail: "Last step: what's your email address? I'll send a code to confirm it, and it's how you'll sign in to your dashboard.",
   badName: "Please send your business name (2 to 80 characters).",
   badWhat: "Please tell me in a few words what your business does.",
@@ -96,6 +104,34 @@ function textOf(ev: InboundEvent): string | null {
 /** Is this button one the onboarding flow owns? (They can arrive after the phone is linked.) */
 export function isOnboardButton(payload: string): boolean {
   return payload.startsWith("onb:");
+}
+
+/** The price question worded for their trade, as the website signup words it. */
+function offerQuestion(s: OnboardState): string {
+  const answers = { businessName: s.businessName ?? "", whatTheyDo: s.whatTheyDo ?? "", city: s.city ?? "", whatsapp: "", sellOnline: s.sellOnline === true };
+  const q = interviewQuestions({ ...answers, templateKey: suggestTemplates(answers)[0] ?? "t1" })[0]!;
+  return ONBOARD_COPY.askOffer(q.ask, q.example);
+}
+
+const OFFER_BUTTONS = [{ id: "onb:offer:done", title: "Done" }, { id: "onb:offer:again", title: "Start the list again" }];
+
+/** What we understood, so a misread price is caught here and not on the live site. */
+function offerList(offer: string): string {
+  const { items } = parsePriceList(offer);
+  const lines = items.map((i) => `• ${i.name}: ${i.price ? displayPrice(i.price) : "no price"}`);
+  const shown = lines.slice(0, 15);
+  return [...shown, ...(lines.length > shown.length ? [`…and ${lines.length - shown.length} more`] : [])].join("\n").slice(0, 900);
+}
+
+async function afterSell(phone: string, s: OnboardState, sellOnline: boolean, deps: OnboardDeps): Promise<void> {
+  const next: OnboardState = { ...s, step: "offer", sellOnline, offer: undefined, badAnswers: 0 };
+  await deps.saveState(phone, next);
+  await deps.sendButtons(phone, offerQuestion(next).slice(0, 1024), [{ id: "onb:offer:skip", title: "Skip" }], "onboard");
+}
+
+async function afterOffer(phone: string, s: OnboardState, deps: OnboardDeps): Promise<void> {
+  await deps.saveState(phone, { ...s, step: "email", badAnswers: 0 });
+  await ask(phone, "email", deps);
 }
 
 async function ask(phone: string, step: OnboardStep, deps: OnboardDeps): Promise<void> {
@@ -217,8 +253,19 @@ export async function handleUnknown(ev: InboundEvent, deps: OnboardDeps): Promis
     const yes = /^(y|yes|yeah|yep|sure|ok)\b/i.test(t.trim());
     const no = /^(n|no|nope|not now)\b/i.test(t.trim());
     if (!yes && !no) return bad(phone, s, ONBOARD_COPY.badSell, deps).then(() => true);
-    await deps.saveState(phone, { ...s, step: "email", sellOnline: yes, badAnswers: 0 });
-    await ask(phone, "email", deps);
+    await afterSell(phone, s, yes, deps);
+    return true;
+  }
+  if (s.step === "offer") {
+    if (word === "SKIP" || (s.offer && /^(DONE|OK|OKAY|YES|NO|THAT'?S ALL|FINISHED?)[.!]?$/.test(word))) {
+      await afterOffer(phone, word === "SKIP" && !s.offer ? { ...s, offer: undefined } : s, deps);
+      return true;
+    }
+    // Owners send a list as several messages, so each one adds to it.
+    const offer = [s.offer, t.trim()].filter(Boolean).join("\n").slice(0, MAX_PRICE_LIST_CHARS);
+    if (!parsePriceList(t).items.length) return bad(phone, s, ONBOARD_COPY.badOffer, deps).then(() => true);
+    await deps.saveState(phone, { ...s, offer, badAnswers: 0 });
+    await deps.sendButtons(phone, ONBOARD_COPY.gotOffer(offerList(offer)).slice(0, 1024), OFFER_BUTTONS, "onboard");
     return true;
   }
   if (s.step === "email") {
@@ -267,6 +314,7 @@ async function build(phone: string, s: OnboardState, deps: OnboardDeps): Promise
     whatTheyDo: s.whatTheyDo!,
     city: s.city!,
     sellOnline: s.sellOnline === true,
+    offer: s.offer ?? "",
   });
   if (!res.ok) {
     await deps.saveState(phone, { ...s, step: "email", codeHash: undefined });
@@ -283,6 +331,8 @@ async function build(phone: string, s: OnboardState, deps: OnboardDeps): Promise
     ],
     "onboard_review",
   );
+  const notes = res.site.notes ?? [];
+  if (notes.length) await deps.sendText(phone, `A few things to finish from your dashboard:\n${notes.map((n) => `• ${n}`).join("\n")}`.slice(0, 2000), "onboard");
   return true;
 }
 
@@ -307,8 +357,13 @@ export async function handleOnboardButton(ev: ButtonEvent, deps: OnboardDeps): P
   }
   if (p === "onb:sell:yes" || p === "onb:sell:no") {
     if (!s || s.step !== "sell") return true;
-    await deps.saveState(phone, { ...s, step: "email", sellOnline: p.endsWith(":yes"), badAnswers: 0 });
-    await ask(phone, "email", deps);
+    await afterSell(phone, s, p.endsWith(":yes"), deps);
+    return true;
+  }
+  if (p.startsWith("onb:offer:")) {
+    if (!s || s.step !== "offer") return true;
+    if (p === "onb:offer:again") await afterSell(phone, s, s.sellOnline === true, deps);
+    else await afterOffer(phone, s, deps);
     return true;
   }
   if (p === "onb:change") {

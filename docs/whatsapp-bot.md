@@ -53,7 +53,7 @@ chat**, pick a pretend number and chat. Bot buttons show in the log as `[Approve
 type the id to "tap" it. Photos and voice notes need live mode (media is downloaded from Meta).
 
 Useful scripts to run in the test chat:
-- Onboarding: `hi` → `onb:start` → name, what, city → `onb:sell:no` → your email → the code from the email.
+- Onboarding: `hi` → `onb:start` → name, what, city → `onb:sell:no` → what you sell with prices, one per line (`onb:offer:done`, or `SKIP`) → your email → the code from the email.
 - Linking: Dashboard → WhatsApp tab → Link WhatsApp (needs `WA_PUBLIC_NUMBER`) → send `LINK <code>` from the test chat.
 - Editing: `change my opening hours to 9am to 6pm` → `approve:<id>` → `undo:<id>`.
 

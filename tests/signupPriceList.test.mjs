@@ -136,3 +136,27 @@ test("every design's rows pass the dashboard's own validation", () => {
     }
   }
 });
+
+test("a gym's classes and plans are saved with their prices, beside the timetable", () => {
+  const out = run("t9", withPriceList({ kind: "empty" }, "Monthly membership 20k\nYoga class 5,000"));
+  assert.deepEqual(out.items.map((i) => [i.kind, i.name, i.price_kobo]), [["service", "Monthly membership", 2_000_000], ["service", "Yoga class", 500_000]]);
+
+  const row = (id, kind, data, price_kobo = null) => ({ id, site_id: "s", kind, name: id, position: 0, active: true, data, price_kobo });
+  const classes = Array.from({ length: 8 }, (_, i) => row(`Spin ${i}`, "timetable_slot", { day: "mon", start: `0${i}:00` }));
+  const page = { seo: {}, sections: [{ type: "services", items: [] }] };
+  const all = [...classes, row("Membership", "service", {}, 2_000_000)];
+  const full = mergeBusinessData(page, all, { templateKey: "t9" }).sections[0].items;
+  assert.equal(full.length, 9);
+  const home = mergeBusinessData(page, all, { templateKey: "t9", pageKey: "home", homeTeaser: true }).sections[0].items;
+  assert.equal(home.length, 7, "the first classes, and still every price");
+  assert.match(home.at(-1).desc, /₦20,000/);
+});
+
+test("a hotel's rooms go to Bookings; one without an exact price waits for the owner", () => {
+  const out = run("t18", withPriceList({ kind: "empty" }, "Standard room 25,000\nFamily suite for 4 guests 60k\nDeluxe room from 40k\nPenthouse"));
+  assert.deepEqual(out.rooms.map((r) => [r.name, r.price_kobo, r.max_guests, r.active]), [
+    ["Standard room", 2_500_000, 2, true], ["Family suite for 4 guests", 6_000_000, 4, true], ["Deluxe room", 4_000_000, 2, false], ["Penthouse", 0, 2, false],
+  ]);
+  assert.deepEqual([out.products, out.items], [[], []]);
+  assert.match(out.notes.join(" "), /2 rooms need an exact price/);
+});

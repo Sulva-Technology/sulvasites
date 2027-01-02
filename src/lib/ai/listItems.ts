@@ -192,7 +192,7 @@ export function shapeNewItems(raw: Record<string, unknown>, s: Shared, pages: Pa
   if (!items.length) return list.length ? `${list.length === 1 ? "That is" : "Those are"} already in your ${def.plural} list. Tell me what to change on ${list.length === 1 ? "it" : "them"}.` : "What should I add? Tell me the name and the price.";
   if (mine.length + items.length > MAX_PER_LIST) return `Your ${def.plural} list is full. Remove a few first, then I can add these.`;
   // An empty list lets the page show its own text; the first item replaces all of it.
-  const showing = mine.some((i) => i.active) || s.lists.hidden.includes(def.target)
+  const showing = s.lists.items.some((i) => i.active && kindDefForTemplate(i.kind, s.templateKey).target === def.target) || s.lists.hidden.includes(def.target)
     ? []
     : seedFromPages(kind, s.templateKey, pages, [...mine.map((i) => i.name), ...items.map((i) => i.name)]);
   const keep = raw.keepCurrent === false ? [] : showing.filter((i) => parseItemForm(kind, s.templateKey, itemToForm(def, i), def).ok);

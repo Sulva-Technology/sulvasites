@@ -33,7 +33,7 @@ test("koboToNairaInput / formatKobo", () => {
 test("kinds per template category", () => {
   assert.deepEqual(kindsForTemplate("t7"), ["menu_item"]);
   assert.deepEqual(kindsForTemplate("t8"), ["doctor", "service"]);
-  assert.deepEqual(kindsForTemplate("t9"), ["timetable_slot"]);
+  assert.deepEqual(kindsForTemplate("t9"), ["timetable_slot", "service"]);
   assert.deepEqual(kindsForTemplate("t10"), ["programme"]);
   assert.deepEqual(kindsForTemplate("t11"), ["package"]);
   assert.deepEqual(kindsForTemplate("t12"), ["project", "service"]);
@@ -50,8 +50,9 @@ test("kinds per template category", () => {
   assert.equal(kindDefForTemplate("project", "t12").plural, "Projects");
 });
 
-test("no template offers two kinds for one section target", () => {
-  for (let i = 1; i <= 14; i++) {
+test("only a gym offers two kinds for one section: its timetable, then its prices", () => {
+  for (let i = 1; i <= 24; i++) {
+    if (i === 9) continue;
     const kinds = kindsForTemplate(`t${i}`);
     const targets = kinds.map((k) => kindDefForTemplate(k, `t${i}`).target);
     assert.equal(new Set(targets).size, targets.length, `t${i}`);

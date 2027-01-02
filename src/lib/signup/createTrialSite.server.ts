@@ -59,7 +59,7 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 
 /** Puts what the owner sells in their Shop or price-list tab. Returns a sentence for the owner when that failed. */
 async function saveStartingItems(db: SupabaseClient, siteId: string, s: StartingItems): Promise<string | null> {
-  const rows = s.products.length ? { table: "products", data: s.products } : { table: "business_items", data: s.items };
+  const rows = s.products.length ? { table: "products", data: s.products } : s.rooms.length ? { table: "booking_resources", data: s.rooms } : { table: "business_items", data: s.items };
   if (!rows.data.length) return null;
   // One insert, so it is all or nothing. The site is already saved: this never fails the signup.
   const { error } = await db.from(rows.table).insert(rows.data.map((r) => ({ ...r, site_id: siteId })));

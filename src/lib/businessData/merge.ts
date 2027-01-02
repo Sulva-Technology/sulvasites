@@ -130,19 +130,18 @@ export function planBusinessData(items: BusinessItemRow[], templateKey: string, 
   const category = categoryForTemplate(templateKey);
   const allowed = kindsForCategory(category);
   const plan: Plan = { gallery: [], rows: {} };
-  const used = new Set<SectionTarget>();
 
   for (const kind of allowed) {
     const mine = items.filter((i) => i.kind === kind && i.active);
     if (mine.length === 0) continue;
     const def = kindDef(kind, category);
-    if (used.has(def.target) || hidden.includes(def.target)) continue;
-    used.add(def.target);
+    if (hidden.includes(def.target)) continue;
     const ordered = orderItems(mine, def);
-    plan.rows[def.target] = ordered;
-    if (def.target === "services") plan.services = ordered.map(toServiceItem);
-    else if (def.target === "team") plan.team = ordered.map(toTeamMember);
-    else plan.use_cases = ordered.map(toUseCaseItem);
+    // A gym's timetable and its prices share one section, one after the other.
+    plan.rows[def.target] = [...(plan.rows[def.target] ?? []), ...ordered];
+    if (def.target === "services") plan.services = [...(plan.services ?? []), ...ordered.map(toServiceItem)];
+    else if (def.target === "team") plan.team = [...(plan.team ?? []), ...ordered.map(toTeamMember)];
+    else plan.use_cases = [...(plan.use_cases ?? []), ...ordered.map(toUseCaseItem)];
     if (def.galleryFrom) for (const it of ordered) plan.gallery.push(...galleryUrls(it, def.galleryFrom));
   }
   return plan;
@@ -159,17 +158,20 @@ export function mergeBusinessData(page: PageData, items: BusinessItemRow[], opts
   if (!hidden.size && !plan.services && !plan.team && !plan.use_cases && plan.gallery.length === 0) return page;
 
   const teaser = opts.homeTeaser && opts.pageKey === "home";
-  const cap = <T,>(list: T[], target: SectionTarget): T[] =>
-    teaser && HOME_TEASER_KINDS.includes(plan.rows[target]?.[0]?.kind as BusinessKind) ? list.slice(0, HOME_TEASER_MAX) : list;
+  /** Only the long kinds are cut short: a gym's prices still show after the first few classes. */
+  const cap = <T,>(list: T[], target: SectionTarget): T[] => {
+    let long = 0;
+    return teaser ? list.filter((_, i) => !HOME_TEASER_KINDS.includes(plan.rows[target]?.[i]?.kind as BusinessKind) || ++long <= HOME_TEASER_MAX) : list;
+  };
 
   const sections = page.sections.filter((s) => !hidden.has(s.type)).map((s): Section => {
     switch (s.type) {
       case "services":
         return plan.services
-          ? { ...s, items: cap(plan.services, "services").map((it, i) => {
+          ? { ...s, items: cap(plan.services.map((it, i) => {
               const photoUrl = s.itemPhotos?.[plan.rows.services![i]!.id]?.photoUrl;
               return photoUrl ? { ...it, photoUrl } : it;
-            }) }
+            }), "services") }
           : s;
       case "team":
         return plan.team ? { ...s, members: cap(plan.team, "team") } : s;

@@ -45,6 +45,11 @@ async function answerAll(st, deps) {
   await handleUnknown(text("Custom cakes and small chops"), deps);
   await handleUnknown(text("Lagos"), deps);
   await handleOnboardButton(button("onb:sell:yes"), deps);
+  assert.match(last(st).body, /with the price/);
+  await handleUnknown(text("Chocolate cake 15k\nMeat pie 1,500"), deps);
+  await handleUnknown(text("Small chops"), deps);
+  assert.match(last(st).body, /Chocolate cake: ₦15,000\n• Meat pie: ₦1,500\n• Small chops: no price/);
+  await handleOnboardButton(button("onb:offer:done"), deps);
   await handleUnknown(text("Ada@Example.com"), deps);
 }
 
@@ -63,7 +68,7 @@ test("the full conversation: questions, email code, draft build, publish", async
 
   await handleUnknown(text("123 456"), deps);
   assert.equal(st.built.length, 1);
-  assert.deepEqual(st.built[0], { phone: PHONE, email: "ada@example.com", businessName: "Ada Cakes", whatTheyDo: "Custom cakes and small chops", city: "Lagos", sellOnline: true });
+  assert.deepEqual(st.built[0], { phone: PHONE, email: "ada@example.com", businessName: "Ada Cakes", whatTheyDo: "Custom cakes and small chops", city: "Lagos", sellOnline: true, offer: "Chocolate cake 15k\nMeat pie 1,500\nSmall chops" });
   const review = last(st);
   assert.equal(review.kind, "onboard_review");
   assert.match(review.body, /Bistro/);
@@ -88,6 +93,8 @@ test("typing instead of tapping still starts; Yes/No can be typed", async () => 
   await handleUnknown(text("Ibadan"), deps);
   await handleUnknown(text("no"), deps);
   assert.equal(st.state.sellOnline, false);
+  await handleUnknown(text("skip"), deps);
+  assert.equal(st.state.offer, undefined);
   assert.equal(last(st).body, ONBOARD_COPY.askEmail);
 });
 
@@ -114,6 +121,7 @@ test("email checks: format, disposable inbox, CHANGE, wrong and expired codes", 
   await handleUnknown(text("Cakes"), deps);
   await handleUnknown(text("Lagos"), deps);
   await handleOnboardButton(button("onb:sell:no"), deps);
+  await handleOnboardButton(button("onb:offer:skip"), deps);
   await handleUnknown(text("not-an-email"), deps);
   assert.equal(last(st).body, ONBOARD_COPY.badEmail);
   await handleUnknown(text("x@mailinator.com"), deps);
