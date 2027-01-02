@@ -132,14 +132,29 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
     setSaved("");
     const { error: failed } = await supabaseBrowser().from("bookings").update({ status: "confirmed" }).eq("id", b.id);
     if (failed) return setError(errMsg(failed));
-    let note = "They left no email, so send them the WhatsApp message on their booking below.";
-    if (b.email) {
-      const res = await apiFetch<{ sent?: boolean }>(`/api/sites/${siteId}/bookings/${b.reference}/confirmation`, { method: "POST" })
-        .catch(() => null);
-      note = res?.data.sent ? `We've emailed ${b.email}.` : "The email didn't send, so send them the WhatsApp message on their booking below.";
-    }
-    setSaved(`Booking confirmed. ${note}`);
+    setSaved(`Booking confirmed. ${await tellCustomer(b)}`);
     await load();
+  }
+
+  async function cancelBooking(b: Booking) {
+    if (!window.confirm("Cancel this booking?")) return;
+    setError("");
+    setSaved("");
+    const { error: failed } = await supabaseBrowser().from("bookings").update({ status: "cancelled" }).eq("id", b.id);
+    if (failed) return setError(errMsg(failed));
+    // Someone who never paid to hold the slot, or whose visit has passed, has nothing to be told.
+    const told = b.status !== "held" && Date.parse(b.ends_at) > loadedAt ? ` ${await tellCustomer(b)}` : "";
+    const deposit = b.payment_status === "paid" ? " They paid a deposit: if you owe it back, refund it in Paystack." : "";
+    setSaved(`Booking cancelled.${told}${deposit}`);
+    await load();
+  }
+
+  /** Emails the customer about the booking's new status, and says what the owner should do when that isn't possible. */
+  async function tellCustomer(b: Booking): Promise<string> {
+    if (!b.email) return "They left no email, so send them the WhatsApp message on their booking below.";
+    const res = await apiFetch<{ sent?: boolean }>(`/api/sites/${siteId}/bookings/${b.reference}/confirmation`, { method: "POST" })
+      .catch(() => null);
+    return res?.data.sent ? `We've emailed ${b.email}.` : "The email didn't send, so send them the WhatsApp message on their booking below.";
   }
 
   if (loading) return <Card><p className="text-sm text-koi-ink/60">Loading…</p></Card>;
@@ -197,7 +212,7 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
                     {b.status === "pending" ? <button type="button" className={btnCls} onClick={() => confirmBooking(b)}>Confirm</button> : null}
                     {b.status === "confirmed" ? <button type="button" className={btnGhostCls} onClick={() => setStatus(b.id, "completed")}>Done</button> : null}
                     {["held", "pending", "confirmed"].includes(b.status) ? (
-                      <button type="button" className={btnGhostCls} onClick={() => window.confirm("Cancel this booking?") && setStatus(b.id, "cancelled")}>Cancel</button>
+                      <button type="button" className={btnGhostCls} onClick={() => cancelBooking(b)}>Cancel</button>
                     ) : null}
                   </div>
                 </li>

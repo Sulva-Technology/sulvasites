@@ -30,3 +30,11 @@ test("a payment for a taken slot offers a refund, with no balance or check-in ti
   assert.match(mail.text, /refund/);
   assert.doesNotMatch(mail.text, /Balance|Check in from|No parties/);
 });
+
+test("a cancelled booking says so, and mentions the deposit only when one was paid", () => {
+  const mail = buildCustomerEmail({ ...base, stage: "cancelled" });
+  assert.match(mail.subject, /cancelled/);
+  assert.match(mail.text, /contact Palm <Court> about your deposit/);
+  assert.doesNotMatch(mail.text, /Balance|Check in from/);
+  assert.doesNotMatch(buildCustomerEmail({ ...base, stage: "cancelled", paid: false }).text, /deposit/i);
+});

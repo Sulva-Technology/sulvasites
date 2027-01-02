@@ -10,9 +10,9 @@ const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
  * customers' business details) and have daily request caps; set OPENROUTER_MODEL to the model id
  * without ":free" for the paid, no-data-retention endpoint.
  */
-export const DEFAULT_OPENROUTER_MODEL = "thinkingmachines/inkling:free";
+export const DEFAULT_OPENROUTER_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free";
 /** Tried by OpenRouter itself when the main model errors (down, at capacity). OPENROUTER_FALLBACK_MODEL=off disables it. */
-export const DEFAULT_OPENROUTER_FALLBACK_MODEL = "nvidia/nemotron-3-ultra-550b-a55b:free";
+export const DEFAULT_OPENROUTER_FALLBACK_MODEL = "z-ai/glm-5.3:free";
 const ATTEMPTS = 2;
 const MAX_BACKOFF_MS = 8000;
 /**

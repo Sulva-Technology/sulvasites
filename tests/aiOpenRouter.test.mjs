@@ -35,9 +35,9 @@ function harness(env, ...answers) {
   };
 }
 
-test("body: default free Inkling, hidden reasoning, JSON mode", () => {
+test("body: default free model, hidden reasoning, JSON mode", () => {
   const b = openRouterBody(DEFAULT_OPENROUTER_MODEL, { system: "s", user: "u", json: true, reasoningEffort: "low", maxTokens: 999 });
-  assert.equal(b.model, "thinkingmachines/inkling:free");
+  assert.equal(b.model, "nvidia/nemotron-3-ultra-550b-a55b:free");
   assert.equal(b.models, undefined);
   assert.equal(b.provider, undefined);
   assert.deepEqual(b.reasoning, { effort: "low", exclude: true });
@@ -61,10 +61,10 @@ test("OpenRouter is used first when its key is set", async () => {
   assert.equal(h.calls[0].headers.Authorization, "Bearer or");
 });
 
-test("Nemotron Ultra is OpenRouter's own fallback for text; OPENROUTER_FALLBACK_MODEL=off removes it", async () => {
+test("A second free model is OpenRouter's own fallback for text; OPENROUTER_FALLBACK_MODEL=off removes it", async () => {
   const h = harness({ OPENROUTER_API_KEY: "or" }, ok("x"));
   await aiChat({ user: "hi" }, h.deps);
-  assert.deepEqual(h.calls[0].body.models, ["thinkingmachines/inkling:free", DEFAULT_OPENROUTER_FALLBACK_MODEL]);
+  assert.deepEqual(h.calls[0].body.models, ["nvidia/nemotron-3-ultra-550b-a55b:free", DEFAULT_OPENROUTER_FALLBACK_MODEL]);
   assert.equal(h.calls[0].body.provider, undefined);
   const h2 = harness({ OPENROUTER_API_KEY: "or", OPENROUTER_FALLBACK_MODEL: "off" }, ok("x"));
   await aiChat({ user: "hi" }, h2.deps);

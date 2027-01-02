@@ -42,7 +42,7 @@ export default function T2Hero({
   const { set } = useSectionEditor(section, sectionIndex);
   const headline = section.headline || "Ideas, made visible";
   const subtext =
-    section.subtext || "An independent studio telling stories through design, image and words — for brands with something to say.";
+    section.subtext || profile.tagline || "";
   const ctaText = section.ctaText || "Work with us";
   const mono = initials(profile.business_name);
   const year = new Date().getFullYear();
@@ -144,7 +144,7 @@ export default function T2Hero({
   }
 
   const cover = photos[0];
-  const lines = (contents.length ? contents : ["Brand stories", "Art direction", "Editorial design"]).slice(0, 3);
+  const lines = contents.slice(0, 3);
 
   return (
     <section className="t2-hero t2-cover" data-photo={cover ? "true" : "false"}>
@@ -170,14 +170,16 @@ export default function T2Hero({
           </div>
         </div>
 
-        <ol className="t2-cover-lines t2-reveal">
-          {lines.map((l, i) => (
-            <li key={l}>
-              <span>{pad2(i + 1)}</span>
-              {l}
-            </li>
-          ))}
-        </ol>
+        {lines.length ? (
+          <ol className="t2-cover-lines t2-reveal">
+            {lines.map((l, i) => (
+              <li key={l}>
+                <span>{pad2(i + 1)}</span>
+                {l}
+              </li>
+            ))}
+          </ol>
+        ) : null}
       </div>
     </section>
   );

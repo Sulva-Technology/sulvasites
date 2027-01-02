@@ -53,7 +53,7 @@ export async function writeAuditLog(db: SupabaseClient, e: AuditEntry): Promise<
 }
 
 /** Login emails of the site's owners (capped). Soft-fails to an empty list. */
-async function ownerLoginEmails(siteId: string): Promise<string[]> {
+export async function ownerLoginEmails(siteId: string): Promise<string[]> {
   try {
     const service = supabaseService();
     const { data, error } = await service

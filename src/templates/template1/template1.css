@@ -1791,3 +1791,13 @@ a.t1-line-card:hover {
     max-width: none;
   }
 }
+
+/* No services yet: the values card takes the empty column. */
+@media (min-width: 601px) {
+  .t1-hero-bento:not(:has(> .t1-bento-list)) {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.9fr);
+  }
+  .t1-hero-bento:not(:has(> .t1-bento-list)) > .t1-bento-points {
+    grid-column: auto;
+  }
+}

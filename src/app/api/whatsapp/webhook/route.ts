@@ -3,7 +3,7 @@ import { after, NextResponse } from "next/server";
 import { requireServiceClient } from "@/lib/shop/serviceClient.server";
 import { drainWhatsAppEvents, enqueueWhatsAppEvents } from "@/lib/whatsapp/eventQueue.server";
 import { waConfig } from "@/lib/whatsapp/runtime.server";
-import { verifySignature } from "@/lib/whatsapp/signature";
+import { webhookGate } from "@/lib/whatsapp/signature";
 import { parseWebhook } from "@/lib/whatsapp/webhookPayload";
 
 export const runtime = "nodejs";
@@ -30,12 +30,10 @@ export async function POST(req: Request) {
   const raw = await req.text();
   if (raw.length > MAX_BODY) return NextResponse.json({ error: "Too large" }, { status: 413 });
 
-  if (cfg.appSecret) {
-    if (!verifySignature(raw, req.headers.get("x-hub-signature-256"), cfg.appSecret)) {
-      return NextResponse.json({ error: "Bad signature" }, { status: 401 });
-    }
-  } else if (cfg.mode === "live") {
-    console.error("[whatsapp] WA_APP_SECRET missing in live mode; refusing webhook");
+  const gate = webhookGate(cfg, raw, req.headers.get("x-hub-signature-256"), process.env.NODE_ENV === "production");
+  if (gate === "bad_signature") return NextResponse.json({ error: "Bad signature" }, { status: 401 });
+  if (gate === "not_configured") {
+    console.error("[whatsapp] WA_APP_SECRET is not set; refusing webhook");
     return NextResponse.json({ error: "Not configured" }, { status: 503 });
   }
 

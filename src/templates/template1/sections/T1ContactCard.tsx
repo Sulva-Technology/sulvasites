@@ -30,7 +30,7 @@ export default function T1ContactCard({ section }: { section: ContactCardSection
               {fit ? <>Book a <em>consultation</em></> : <>Get in <em>touch</em></>}
             </h2>
           </div>
-          <p className="t1-lead">{fit ? "Tell us about your organisation and what you'd like to achieve. We respond within one business day." : "Tell us what you need and we'll get back to you."}</p>
+          <p className="t1-lead">{fit ? "Tell us about your organisation and what you'd like to achieve." : "Tell us what you need and we'll get back to you."}</p>
         </div>
 
         <div className="t1-contact t1-reveal">

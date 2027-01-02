@@ -1,0 +1,107 @@
+/** Emails about one shop order, to the shop and to the shopper. Relative imports only (unit-tested). */
+import { formatNaira } from "./money.ts";
+
+/** paid: card payment arrived. whatsapp: sent to the shop's WhatsApp, not paid yet. attention: money arrived but the order needs a look. */
+export type OrderEmailEvent = "paid" | "whatsapp" | "attention";
+
+export type OrderEmailInput = {
+  siteName: string;
+  reference: string;
+  deliveryMethod: string;
+  deliveryAddress: string | null;
+  notes: string | null;
+  customer: { name: string; email: string; phone: string };
+  items: Array<{ name: string; variantLabel: string | null; quantity: number; lineTotalKobo: number }>;
+  subtotalKobo: number;
+  deliveryKobo: number;
+  totalKobo: number;
+  /** More was ordered than was in stock. */
+  stockIssue: boolean;
+};
+
+type Mail = { subject: string; text: string; html: string };
+type Row = [string, string];
+
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+const oneLine = (s: string) => s.replace(/[\r\n\t]+/g, " ").trim();
+
+function itemRows(i: OrderEmailInput): Row[] {
+  return [
+    ...i.items.map((it): Row => [`${it.quantity} × ${it.name}${it.variantLabel ? ` (${it.variantLabel})` : ""}`, formatNaira(it.lineTotalKobo)]),
+    ...(i.deliveryKobo > 0 ? [["Subtotal", formatNaira(i.subtotalKobo)], ["Delivery", formatNaira(i.deliveryKobo)]] as Row[] : []),
+    ["Total", formatNaira(i.totalKobo)],
+  ];
+}
+
+const table = (rows: Row[]) =>
+  `<table cellpadding="6" style="border-collapse:collapse">` +
+  rows.map(([k, v]) => `<tr><td style="color:#666;vertical-align:top">${esc(k)}</td><td style="white-space:pre-wrap">${esc(v)}</td></tr>`).join("") +
+  `</table>`;
+const lines = (rows: Row[]) => rows.map(([k, v]) => `${k}: ${v}`).join("\n");
+
+/** To the shop: what was ordered, who by, where it goes, and a link to the order. */
+export function buildShopOrderEmail(event: OrderEmailEvent, i: OrderEmailInput, orderUrl: string): Mail {
+  const site = oneLine(i.siteName);
+  const total = formatNaira(i.totalKobo);
+  const [title, intro] = {
+    paid: [`New paid order: ${total}`, `You have a new order on ${site}, paid by card.`],
+    whatsapp: [
+      `New WhatsApp order: ${total}`,
+      `Someone started an order on ${site} to send you on WhatsApp. It is not paid yet. If their message doesn't arrive, contact them with the details below.`,
+    ],
+    attention: [
+      `Check this payment: order ${i.reference}`,
+      `A card payment arrived on ${site}, but the order was already cancelled or the amount is different. Don't send the items until you have checked it.`,
+    ],
+  }[event];
+  const warning = event === "paid" && i.stockIssue ? "More was ordered than you had in stock. Check before you promise delivery." : "";
+
+  const who: Row[] = [];
+  if (i.customer.name) who.push(["Name", i.customer.name]);
+  if (i.customer.phone) who.push(["Phone", i.customer.phone]);
+  if (i.customer.email) who.push(["Email", i.customer.email]);
+  who.push(["Delivery or pickup", i.deliveryMethod === "pickup" ? "Pickup" : "Delivery"]);
+  if (i.deliveryMethod !== "pickup" && i.deliveryAddress) who.push(["Address", i.deliveryAddress]);
+  if (i.notes) who.push(["Notes", i.notes]);
+  who.push(["Reference", i.reference]);
+
+  return {
+    subject: oneLine(`${title} - ${site}`).slice(0, 200),
+    text: `${[intro, warning].filter(Boolean).join("\n\n")}\n\n${lines(itemRows(i))}\n\n${lines(who)}\n\nOpen the order: ${orderUrl}\n`,
+    html:
+      `<p>${esc(intro)}</p>${warning ? `<p><strong>${esc(warning)}</strong></p>` : ""}${table(itemRows(i))}${table(who)}` +
+      (/^https?:\/\//.test(orderUrl) ? `<p><a href="${esc(orderUrl)}">Open the order</a></p>` : ""),
+  };
+}
+
+/**
+ * To the shopper. Nothing they typed goes in here: the address isn't verified, so their name, notes or
+ * delivery address would let a stranger send their own words to someone else under the shop's name.
+ */
+export function buildShopperOrderEmail(
+  event: "paid" | "whatsapp",
+  i: OrderEmailInput,
+  shop: { phone: string | null; email: string | null; pickupNote: string | null; address: string | null },
+): Mail {
+  const site = oneLine(i.siteName);
+  const [title, intro] = {
+    paid: ["Your order is confirmed", `Thank you. ${site} has your payment and your order.`],
+    whatsapp: ["Your order details", `Send the WhatsApp message to ${site} to place this order. Nothing has been paid yet.`],
+  }[event];
+  const rows: Row[] = [["Reference", i.reference]];
+  // Whether a WhatsApp order is delivered can still be undecided, so only a paid one says.
+  if (event === "paid") {
+    rows.push(["Delivery or pickup", i.deliveryMethod === "pickup" ? "Pickup" : "Delivery"]);
+    if (i.deliveryMethod === "pickup" && shop.address) rows.push(["Pick up from", shop.address]);
+    if (i.deliveryMethod === "pickup" && shop.pickupNote?.trim()) rows.push(["Pickup details", shop.pickupNote.trim()]);
+  }
+  if (shop.phone) rows.push(["Shop phone", shop.phone]);
+  if (shop.email) rows.push(["Shop email", shop.email]);
+  const footer = "If you didn't make this order, you can ignore this email.";
+  return {
+    subject: oneLine(`${title} - ${site}`).slice(0, 200),
+    text: `${intro}\n\n${lines(itemRows(i))}\n\n${lines(rows)}\n\n${footer}\n`,
+    html: `<p>${esc(intro)}</p>${table(itemRows(i))}${table(rows)}<p style="color:#666;font-size:13px">${esc(footer)}</p>`,
+  };
+}

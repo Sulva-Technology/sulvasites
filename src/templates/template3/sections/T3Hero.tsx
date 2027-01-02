@@ -86,8 +86,7 @@ export default function T3Hero({
   const { enabled, set } = useSectionEditor(section, sectionIndex);
   const headline = section.headline || "Thoughtful work, made to last";
   const subtext =
-    section.subtext ||
-    "Write a clear, benefit-focused description of what you do, who you help, and what outcomes people can expect.";
+    section.subtext || profile?.tagline || "";
   const ctaText = section.ctaText || "Start a project";
   const [head, tail] = splitLastWord(headline);
   const { photos: sitePhotos, highlights, projects } = heroData;
@@ -135,7 +134,7 @@ export default function T3Hero({
                   {i < words.length - 2 ? ", " : i === words.length - 2 ? " and " : " "}
                 </span>
               ))}
-              <span className="t3-highlight-tail">{fit ? "to every project, from first call to final hand-off." : "to everything we do."}</span>
+              <span className="t3-highlight-tail">{fit ? "to every project." : "to everything we do."}</span>
             </p>
             {lead}
             <div className="t3-hero-actions" data-nosnippet>
@@ -176,7 +175,7 @@ export default function T3Hero({
           <div className="t3-hero-copy t3-reveal">
             <span className="t3-status">
               <i aria-hidden="true" />
-              Replying within a day
+              Open to new enquiries
             </span>
             {title("t3-display t3-hero-title")}
             {lead}
@@ -249,7 +248,7 @@ export default function T3Hero({
     );
   }
 
-  const entries = projects.length ? projects : ["Brand identity", "Website", "Campaign"].map((name) => ({ title: name, desc: "" }));
+  const entries = projects.length ? projects : [{ title: businessName, desc: "" }];
 
   return (
     <section className="t3-hero t3-hero-home">

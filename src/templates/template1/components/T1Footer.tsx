@@ -77,14 +77,16 @@ export default function T1Footer({ logoUrl }: { logoUrl: string | null }) {
               </div>
             </div>
 
-            <div>
-              <h4>Services</h4>
-              <div className="t1-footer-links">
-                {(serviceNames.length ? serviceNames : ["Advisory", "Strategy", "Operations"]).slice(0, 5).map((s) => (
-                  <span key={s}>{s}</span>
-                ))}
+            {serviceNames.length ? (
+              <div>
+                <h4>Services</h4>
+                <div className="t1-footer-links">
+                  {serviceNames.slice(0, 5).map((s) => (
+                    <span key={s}>{s}</span>
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : null}
 
             <div>
               <h4>

@@ -1,7 +1,7 @@
 import { formatNaira, formatWhen, type BookingKind } from "./core.ts";
 
-/** received: waiting for the business. confirmed: it's on. conflict: paid, but the slot had gone. */
-export type CustomerEmailStage = "received" | "confirmed" | "conflict";
+/** received: waiting for the business. confirmed: it's on. conflict: paid, but the slot had gone. cancelled: by the business. */
+export type CustomerEmailStage = "received" | "confirmed" | "conflict" | "cancelled";
 
 export type CustomerEmailInput = {
   stage: CustomerEmailStage;
@@ -35,17 +35,22 @@ export function buildCustomerEmail(i: CustomerEmailInput): { subject: string; te
     received: ["We got your booking request", `${site} has your request and will confirm it.`],
     confirmed: ["Your booking is confirmed", `${site} has confirmed your booking.`],
     conflict: ["Your payment arrived, but that time was taken", `We're sorry. ${site} will contact you to arrange another time or refund your deposit.`],
+    cancelled: [
+      "Your booking was cancelled",
+      `${site} has cancelled your booking.${i.paid && i.depositKobo > 0 ? ` Please contact ${site} about your deposit.` : ""}`,
+    ],
   }[i.stage];
+  const on = i.stage === "received" || i.stage === "confirmed";
 
   const rows: Array<[string, string]> = [
     [i.kind === "room" ? "Room" : "Booking", i.resourceName],
     ["When", formatWhen(i.kind, i.startsAt, i.endsAt)],
   ];
-  if (i.kind === "room" && i.stage !== "conflict") rows.push(["Times", `Check in from ${i.checkInTime}, check out by ${i.checkOutTime}`]);
+  if (i.kind === "room" && on) rows.push(["Times", `Check in from ${i.checkInTime}, check out by ${i.checkOutTime}`]);
   rows.push(["Total", formatNaira(i.totalKobo)]);
   if (i.paid && i.depositKobo > 0) {
     rows.push(["Deposit paid", formatNaira(i.depositKobo)]);
-    if (i.stage !== "conflict") rows.push(["Balance", formatNaira(Math.max(0, i.totalKobo - i.depositKobo))]);
+    if (on) rows.push(["Balance", formatNaira(Math.max(0, i.totalKobo - i.depositKobo))]);
   }
   rows.push(["Reference", i.reference]);
   if (i.address) rows.push(["Address", i.address]);

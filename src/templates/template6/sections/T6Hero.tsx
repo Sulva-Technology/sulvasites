@@ -54,11 +54,9 @@ export default function T6Hero({
 
   const headline = section.headline || "Find a home that fits the life you want";
   const subtext =
-    section.subtext ||
-    `${profile.business_name} helps you buy, sell and rent with verified listings, honest advice and a team that knows every neighbourhood.`;
+    section.subtext || profile.tagline || "";
   const ctaText = section.ctaText || "Browse properties";
   const mono = initials(profile.business_name);
-  const titles = listings.length ? listings : ["Four-bedroom family home", "Modern city apartment", "Serviced plot"];
 
   const title = (cls: string) => (
     <EditableText as="h1" className={cls} value={headline} placeholder="Hero headline" multiline onCommit={(next) => set({ headline: next })} />
@@ -85,11 +83,12 @@ export default function T6Hero({
   const variant = primary ? pageKind : "plain";
 
   if (variant === "about") {
+    // Only facts we know: no founding year is stored, and the city comes from the real address.
+    const city = profile.address?.split(",").slice(-1)[0]?.trim() || "";
     const facts = [
-      { k: "Est.", v: String(new Date().getFullYear() - 8) },
-      { k: "Listings", v: `${Math.max(titles.length, 3)}+` },
-      { k: "Based in", v: profile.address?.split(",").slice(-1)[0]?.trim() || "Lagos" },
-    ];
+      listings.length ? { k: "Listings", v: String(listings.length) } : null,
+      city ? { k: "Based in", v: city } : null,
+    ].filter((f): f is { k: string; v: string } => f !== null);
     return (
       <section className="t6-hero t6-hero-about">
         <div className="t6-container t6-about-hero">
@@ -165,7 +164,7 @@ export default function T6Hero({
               </span>
               {title("t6-h1")}
             </div>
-            <span className="t6-count">({pad2(titles.length)})</span>
+            {listings.length ? <span className="t6-count">({pad2(listings.length)})</span> : null}
           </div>
           <div className="t6-catalog-bar">
             {lead}
@@ -226,9 +225,13 @@ export default function T6Hero({
           <figure className="t6-plate">
             <Plate src={photos[1]?.url} alt={photos[1]?.alt} fallback={pad2(1)} />
             <figcaption>
-              <b>{fit ? "New listing." : "Featured."}</b> {titles[0]} — {photos[1]?.alt || (fit ? "available now for viewings." : "ask us about it.")}{" "}
+              {listings.length ? (
+                <>
+                  <b>Featured.</b> {listings[0]} — {photos[1]?.alt || "ask us about it."}{" "}
+                </>
+              ) : null}
               <a className="t6-textlink" href={propertiesHref(ctx)}>
-                {fit ? `See all ${titles.length} listings` : "See all"}
+                {fit && listings.length > 1 ? `See all ${listings.length} listings` : "See all"}
               </a>
             </figcaption>
           </figure>

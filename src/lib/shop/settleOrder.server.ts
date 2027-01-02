@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { paystackRequest, PaystackError } from "./paystack.server";
 import { getShopPaymentConfig, ShopPaymentsNotConfiguredError } from "./shopSecrets.server";
 import { isBlockedTestPayment } from "./testMode";
+import { announceOrder } from "./orderNotify.server";
 import { keyRefFor, keyRefMatches } from "./keyIdentity";
 
 export type SettleableOrder = {
@@ -105,6 +106,8 @@ export async function settleOrder(db: SupabaseClient, order: SettleableOrder): P
 
   switch (data) {
     case "paid":
+      // Returned once per order, so the webhook and the shopper's own check can't both send.
+      await announceOrder(db, order.id, "paid");
       return { kind: "paid" };
     case "already_paid":
       return { kind: "already_paid" };
@@ -114,6 +117,7 @@ export async function settleOrder(db: SupabaseClient, order: SettleableOrder): P
     case "not_pending":
     case "not_found":
       console.warn("[shop] payment needs attention", { order: order.id, reference: order.reference, result: data });
+      if (data === "paid_after_cancel" || data === "amount_mismatch") await announceOrder(db, order.id, "attention");
       return { kind: "flagged", reason: data };
     default:
       throw new Error("Unexpected payment result");

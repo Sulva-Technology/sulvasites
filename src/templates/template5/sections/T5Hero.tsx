@@ -67,13 +67,12 @@ export default function T5Hero({
   const { set } = useSectionEditor(section, sectionIndex);
   // Dates depend on the visitor's clock/locale, so the server renders none.
   const days = useSyncExternalStore(noSubscribe, clientDays, () => NO_DAYS);
-  const headline = section.headline || "Soft glam, made for you";
+  const headline = section.headline || profile.business_name;
   const subtext =
-    section.subtext ||
-    "Polished, skin-first beauty for weddings, events and every day — in a calm studio where you feel looked after.";
+    section.subtext || profile.tagline || "";
   const ctaText = section.ctaText || "Book an appointment";
   const mono = initials(profile.business_name);
-  const services = (serviceNames.length ? serviceNames : ["Bridal glam", "Soft glam", "Brows & lashes", "Skin prep"]).slice(0, 5);
+  const services = serviceNames.slice(0, 5);
 
   const title = (cls: string) => (
     <EditableText as="h1" className={cls} value={headline} placeholder="Hero headline" multiline onCommit={(next) => set({ headline: next })} />
@@ -86,12 +85,13 @@ export default function T5Hero({
       <EditableText as="span" noSnippet value={ctaText} placeholder="CTA" onCommit={(next) => set({ ctaText: next })} />
     </a>
   );
-  const award = (
+  // The owner's own tagline only; no invented praise when there is none.
+  const award = profile.tagline ? (
     <span className="t5-award">
       <IconSparkle size={14} />
-      {profile.tagline || (fit ? "Loved by clients across the city" : profile.business_name)}
+      {profile.tagline}
     </span>
-  );
+  ) : null;
 
   const variant = primary ? pageKind : "plain";
 
@@ -169,13 +169,15 @@ export default function T5Hero({
           <span className="t5-chip-label">{pageLabel || profile.business_name}</span>
           {title("t5-display t5-hero-title")}
           {lead()}
-          <div className="t5-chips">
-            {services.map((s) => (
-              <a key={s} href={bookHref(ctx, s)}>
-                {s}
-              </a>
-            ))}
-          </div>
+          {services.length ? (
+            <div className="t5-chips">
+              {services.map((s) => (
+                <a key={s} href={bookHref(ctx, s)}>
+                  {s}
+                </a>
+              ))}
+            </div>
+          ) : null}
         </div>
       </section>
     );
@@ -193,7 +195,7 @@ export default function T5Hero({
     );
   }
 
-  const stats = (valueTitles.length ? valueTitles : ["Skin-first", "Long-wear", "By appointment"]).slice(0, 3);
+  const stats = valueTitles.slice(0, 3);
 
   return (
     <section className="t5-hero t5-hero-home">
@@ -212,23 +214,27 @@ export default function T5Hero({
             </a>
           </div>
         </div>
-        <div className="t5-progress" aria-hidden="true">
-          <span>
-            <i />
-            {services[0]} · in progress
-          </span>
-          <b>
-            <em />
-          </b>
-        </div>
-        <dl className="t5-stats">
-          {stats.map((s, i) => (
-            <div key={s}>
-              <dt>{pad2(i + 1)}</dt>
-              <dd>{s}</dd>
-            </div>
-          ))}
-        </dl>
+        {services.length ? (
+          <div className="t5-progress" aria-hidden="true">
+            <span>
+              <i />
+              {services[0]} · in progress
+            </span>
+            <b>
+              <em />
+            </b>
+          </div>
+        ) : null}
+        {stats.length ? (
+          <dl className="t5-stats">
+            {stats.map((s, i) => (
+              <div key={s}>
+                <dt>{pad2(i + 1)}</dt>
+                <dd>{s}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
       </div>
     </section>
   );

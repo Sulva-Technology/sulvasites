@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 
 import { maskPhone, normalisePhone } from "../src/lib/whatsapp/phone.ts";
-import { verifySignature } from "../src/lib/whatsapp/signature.ts";
+import { verifySignature, webhookGate } from "../src/lib/whatsapp/signature.ts";
 import { parseWebhook } from "../src/lib/whatsapp/webhookPayload.ts";
 import { generateCode, hashCode, linkDeepLink, parseLinkCommand, LINK_CODE_TTL_MS } from "../src/lib/whatsapp/linkCodes.ts";
 import { alertCapFor, buildAlertTemplate, monthStartLagos, selectRecipients, snippet } from "../src/lib/whatsapp/alerts.ts";
@@ -210,4 +210,15 @@ test("scorecard ratios, cost per owner and empty weeks", async () => {
   });
   assert.equal(empty.messagesPerOwner, null);
   assert.equal(empty.costPerOwnerNgn, null);
+});
+
+test("webhook: production refuses every message until the app secret is set, test mode included", () => {
+  const body = "{}";
+  const mock = { appSecret: "", mode: "mock" };
+  assert.equal(webhookGate(mock, body, null, true), "not_configured");
+  assert.equal(webhookGate({ appSecret: "", mode: "live" }, body, null, false), "not_configured");
+  assert.equal(webhookGate(mock, body, null, false), "ok", "local development");
+  assert.equal(webhookGate({ appSecret: "s", mode: "mock" }, body, null, false), "bad_signature");
+  const good = "sha256=" + createHmac("sha256", "s").update(body).digest("hex");
+  assert.equal(webhookGate({ appSecret: "s", mode: "live" }, body, good, true), "ok");
 });

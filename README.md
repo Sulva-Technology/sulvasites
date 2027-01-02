@@ -21,8 +21,8 @@ fill content (by hand or with AI), and publish it to `<slug>.sulvasites.com` or 
    # GEMINI_MODEL=gemini-3.8-flash        # default (free tier). Free-tier prompts may be used by Google to improve its products
    # GEMINI_TIMEOUT_MS=20000              # per-call limit before moving on to OpenRouter
    OPENROUTER_API_KEY=...               # second choice. A one-off $10 credit purchase lifts free models from 50 to 1,000 requests/day
-   # OPENROUTER_MODEL=thinkingmachines/inkling:free   # default; free endpoint (may be logged, daily caps). Drop ":free" for the paid, no-data-retention endpoint
-   # OPENROUTER_FALLBACK_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free   # default; OpenRouter tries it when the main model errors ("off" to disable)
+   # OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b:free   # default; free endpoint (may be logged, daily caps). Drop ":free" for the paid, no-data-retention endpoint
+   # OPENROUTER_FALLBACK_MODEL=z-ai/glm-5.3:free   # default; OpenRouter tries it when the main model errors ("off" to disable)
    # OPENROUTER_TIMEOUT_MS=25000          # time budget shared by Gemini and OpenRouter before falling back to Groq
    # AI_PROVIDERS=openrouter,gemini       # change which of the two goes first
    GROQ_API_KEY=...                     # optional last resort when the others fail or are slow
@@ -192,7 +192,7 @@ Spec: `docs/superpowers/specs/2026-10-08-public-site-pricing-design.md`.
 1. Before running the migration, check no existing site uses a reserved slug: `select slug from sites where slug in ('about','admin','api','blog','change-password','contact','d','dashboard','dev','forgot-password','help','login','no-access','pricing','privacy','signup','start','templates','terms','www');` — if it returns any, agree a new address with that site's owner first — renaming changes the live URL, and the new constraint blocks edits to sites that keep a reserved slug.
 2. Run `supabase/migrations/019_billing.sql` in the Supabase SQL editor.
 3. Supabase → Authentication → Email Templates → Confirm signup: add `Your code: {{ .Token }}`.
-4. Env vars: `CRON_SECRET`, `SIGNUP_SECRET` (any long random strings), `SALES_NOTIFY_EMAIL`, optional `NEXT_PUBLIC_SALES_WHATSAPP` (digits, e.g. 2348012345678). Existing: `PAYSTACK_SECRET_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (the plan script needs the last two). Problems on the live site (crashed pages, failed payments, bookings, signups and daily jobs) are emailed to `ERROR_ALERT_EMAIL`, or to `SALES_NOTIFY_EMAIL` when it is not set, at most once an hour for each problem.
+4. Env vars: `CRON_SECRET`, `SIGNUP_SECRET` (any long random strings), `SALES_NOTIFY_EMAIL`, optional `NEXT_PUBLIC_SALES_WHATSAPP` (digits, e.g. 2348012345678). Existing: `PAYSTACK_SECRET_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (the plan script needs the last two). Problems on the live site (crashed pages, failed payments, bookings, signups and daily jobs) are emailed to `ERROR_ALERT_EMAIL`, or to `SALES_NOTIFY_EMAIL` when it is not set, at most once an hour for each problem. Shops and shoppers are emailed about each order, and customers when a booking is confirmed or cancelled; all of these need `RESEND_API_KEY` and `RESEND_FROM`.
 5. Create Paystack plans: `node --env-file=.env.local --experimental-strip-types --no-warnings scripts/paystack-plans.mjs`.
    The script needs Node 22.6+ (for `--experimental-strip-types`). It writes plan codes into whichever Supabase project the env points at. Plan codes differ between test and live mode: run it again with the live key when going live, and only against the production Supabase project (test plan codes there get replaced).
 6. Paystack dashboard → Settings → API Keys & Webhooks: webhook URL `https://<platform domain>/api/paystack/webhook` (shared by shop and billing).

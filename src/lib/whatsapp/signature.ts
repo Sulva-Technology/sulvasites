@@ -8,3 +8,17 @@ export function verifySignature(rawBody: string, header: string | null | undefin
   const expected = createHmac("sha256", appSecret).update(rawBody, "utf8").digest("hex");
   return timingSafeEqual(Buffer.from(expected, "hex"), Buffer.from(given.toLowerCase(), "hex"));
 }
+
+/**
+ * Whether a webhook POST may be processed. Without the app secret nobody can tell Meta's messages from a
+ * stranger's, so production refuses them all, test mode included (the admin test chat does not come this way).
+ */
+export function webhookGate(
+  cfg: { appSecret: string; mode: "live" | "mock" },
+  rawBody: string,
+  header: string | null | undefined,
+  production: boolean,
+): "ok" | "bad_signature" | "not_configured" {
+  if (cfg.appSecret) return verifySignature(rawBody, header, cfg.appSecret) ? "ok" : "bad_signature";
+  return cfg.mode === "live" || production ? "not_configured" : "ok";
+}

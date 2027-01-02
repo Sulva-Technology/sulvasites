@@ -18,9 +18,9 @@ export default function T5Services({ section, sectionIndex }: { section: Service
   const fit = useFitsIndustry();
   const ctx = useT5();
   const { setItem } = useSectionEditor(section, sectionIndex);
-  const items = (section.items?.length ? section.items : FALLBACK).map((it, i) => ({
-    title: it.title || FALLBACK[i % FALLBACK.length].title,
-    desc: it.desc || FALLBACK[i % FALLBACK.length].desc,
+  const items = (section.items?.length ? section.items : FALLBACK.map(() => ({}) as Partial<(typeof section.items)[number]>)).map((it) => ({
+    title: it.title || "",
+    desc: it.desc || "",
   }));
 
   return (
@@ -31,7 +31,7 @@ export default function T5Services({ section, sectionIndex }: { section: Service
           <h2 className="t5-title">
             {fit ? <>Services &amp; <em>treatments</em></> : <>Our <em>services</em></>}
           </h2>
-          <p className="t5-lead">{fit ? "Every appointment begins with a consultation so your look is made for you." : "Tell us what you need and we'll help you choose."}</p>
+          <p className="t5-lead">{fit ? "Choose a service and we'll help you plan your look." : "Tell us what you need and we'll help you choose."}</p>
         </div>
 
         <div className="t5-menu t5-reveal">
@@ -42,7 +42,7 @@ export default function T5Services({ section, sectionIndex }: { section: Service
                   as="h3"
                   className="t5-h3"
                   value={s.title}
-                  placeholder="Service"
+                  placeholder={FALLBACK[idx % FALLBACK.length].title}
                   onCommit={(next) => setItem("items", items, idx, { title: next })}
                 />
                 <span className="t5-menu-dots" aria-hidden="true" />
@@ -53,7 +53,7 @@ export default function T5Services({ section, sectionIndex }: { section: Service
               <EditableText
                 as="p"
                 value={s.desc}
-                placeholder="Description"
+                placeholder={FALLBACK[idx % FALLBACK.length].desc}
                 multiline
                 onCommit={(next) => setItem("items", items, idx, { desc: next })}
               />

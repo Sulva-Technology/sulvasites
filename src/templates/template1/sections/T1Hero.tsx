@@ -6,7 +6,6 @@ import { useSectionEditor } from "@/templates/shared/edit";
 import { buildEmailLink, buildTelLink } from "@/templates/shared/links";
 import { useT1 } from "../ctx";
 import { IconArrow, IconCheck } from "../icons";
-import { useFitsIndustry } from "@/templates/shared/fit";
 import { bookingHref } from "@/lib/booking/links";
 import { heroPhotos } from "@/templates/shared/photos";
 
@@ -79,18 +78,16 @@ export default function T1Hero({
   sectionIndex?: number;
   primary?: boolean;
 }) {
-  const fit = useFitsIndustry();
   const { baseUrl, navPages, photos: sitePhotos, profile, valueTitles, serviceNames, pageKind, pageLabel } = useT1();
   const photos = heroPhotos(section, sitePhotos, pageKind === "home");
   const { set } = useSectionEditor(section, sectionIndex);
   const headline = section.headline || "Clear advice. Measurable results.";
   const subtext =
-    section.subtext ||
-    `${profile.business_name} partners with organisations to solve complex problems, strengthen operations and grow with confidence.`;
+    section.subtext || profile.tagline || "";
   const ctaText = section.ctaText || "Book a consultation";
   const photo = photos[0];
-  const points = (valueTitles.length ? valueTitles : ["Senior-led engagements", "Transparent pricing", "Proven methods"]).slice(0, 3);
-  const checklist = (serviceNames.length ? serviceNames : ["Strategy & planning", "Operations", "Advisory"]).slice(0, 4);
+  const points = (valueTitles.length ? valueTitles : ["Clear communication", "Easy to reach", "Built around you"]).slice(0, 3);
+  const checklist = serviceNames.slice(0, 4);
 
   const strong = (
     <EditableText as="span" className="t1-hero-strong" value={headline} placeholder="Hero headline" multiline onCommit={(next) => set({ headline: next })} />
@@ -157,7 +154,7 @@ export default function T1Hero({
       <section className="t1-hero t1-hero-contact">
         <div className="t1-container t1-contact-hero t1-reveal">
           <span className="t1-pill">
-            <span>{fit ? "Usually replies within one business day" : "We reply as soon as we can"}</span>
+            <span>We&apos;d love to hear from you</span>
           </span>
           <h1 className="t1-h1 t1-hero-title">
             {strong} {soft}
@@ -258,19 +255,21 @@ export default function T1Hero({
             <span className="t1-bento-glyph">{profile.business_name.slice(0, 1)}</span>
           )}
         </div>
-        <div className="t1-bento t1-bento-list">
-          <span className="t1-over">How we help</span>
-          <ul>
-            {checklist.map((c) => (
-              <li key={c}>
-                <span className="t1-tick">
-                  <IconCheck />
-                </span>
-                {c}
-              </li>
-            ))}
-          </ul>
-        </div>
+        {checklist.length ? (
+          <div className="t1-bento t1-bento-list">
+            <span className="t1-over">How we help</span>
+            <ul>
+              {checklist.map((c) => (
+                <li key={c}>
+                  <span className="t1-tick">
+                    <IconCheck />
+                  </span>
+                  {c}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <div className="t1-bento t1-bento-points">
           {points.map((p, i) => (
             <div key={p}>

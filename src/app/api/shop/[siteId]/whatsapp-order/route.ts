@@ -1,10 +1,11 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { shopRateLimit } from "@/lib/shop/rateLimit";
 import { requireServiceClient, SHOP_NOT_CONFIGURED } from "@/lib/shop/serviceClient.server";
 import { canonicalSiteId } from "@/lib/shop/paymentInput";
 import { DELIVERY_UNDECIDED_NOTE, parseWhatsAppOrderBody } from "@/lib/shop/whatsappOrderInput";
 import { priceCart } from "@/lib/shop/pricing";
 import { DELIVERY_AREA_REQUIRED, quoteDelivery } from "@/lib/shop/deliveryZones";
+import { announceOrder } from "@/lib/shop/orderNotify.server";
 import { newOrderReference } from "@/lib/shop/reference";
 import { buildCreateWhatsAppOrderArgs } from "@/lib/shop/createOrderArgs";
 import { clientIp } from "@/lib/shop/requestIp";
@@ -94,6 +95,7 @@ export async function POST(req: Request, ctx: Ctx) {
     const notes = [input.notes, undecided ? DELIVERY_UNDECIDED_NOTE : null].filter(Boolean).join("\n") || null;
 
     let reference: string | null = null;
+    let orderId = "";
     for (let attempt = 0; attempt < 3 && !reference; attempt++) {
       const candidate = newOrderReference();
       const { data, error } = await db.rpc(
@@ -108,10 +110,12 @@ export async function POST(req: Request, ctx: Ctx) {
           priced,
         }),
       );
-      if (!error && typeof data === "string") reference = candidate;
+      if (!error && typeof data === "string") [reference, orderId] = [candidate, data];
       else if (error?.code !== "23505") throw new Error("Could not create order");
     }
     if (!reference) throw new Error("Could not create order");
+    // After the reply, so the shopper reaches WhatsApp without waiting for emails.
+    after(() => announceOrder(db, orderId, "whatsapp"));
 
     return json({
       reference,

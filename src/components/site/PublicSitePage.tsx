@@ -7,6 +7,7 @@ import { loadBusinessItems, loadHiddenBusinessSections } from "@/lib/businessDat
 import { bookingHref, withBookingLinks } from "@/lib/booking/links";
 import { mergeBusinessData } from "@/lib/businessData/merge";
 import type { PageData } from "@/lib/pageSchema";
+import { publicPage } from "@/lib/publicContent";
 import {
   buildStructuredData,
   loadNavPages,
@@ -42,7 +43,9 @@ export default async function PublicSitePage({
   ]);
   const mergeOpts = { templateKey, hiddenSections, homeTeaser: navPages.length > 0 };
   const book = bookingHref(ctx.baseUrl, navPages);
-  const shown = (data: PageData, pageKey: string | null) => withBookingLinks(mergeBusinessData(data, items, { ...mergeOpts, pageKey }), book);
+  // Blank items and empty sections are dropped last, so a design's editor hints never reach visitors.
+  const shown = (data: PageData, pageKey: string | null) =>
+    publicPage(withBookingLinks(mergeBusinessData(data, items, { ...mergeOpts, pageKey }), book));
   const pages = {
     home: shown(shared.core.home, "home"),
     about: shown(shared.core.about, "about"),

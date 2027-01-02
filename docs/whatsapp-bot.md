@@ -15,7 +15,7 @@ Run in the Supabase SQL editor, in order: `supabase/migrations/021_whatsapp.sql`
 |---|---|---|
 | `WA_PHONE_NUMBER_ID` | Sending | From Meta: WhatsApp > API setup. Missing = test mode (nothing sent). |
 | `WA_ACCESS_TOKEN` | Sending | System user token with `whatsapp_business_messaging` + `whatsapp_business_management`. |
-| `WA_APP_SECRET` | Webhook signature | Meta app > Settings > Basic. Required in live mode (webhook returns 503 without it). |
+| `WA_APP_SECRET` | Webhook signature | Meta app > Settings > Basic. Required in production, test mode included (webhook returns 503 without it). |
 | `WA_VERIFY_TOKEN` | Webhook setup | Any long random string; paste the same into Meta's webhook form. |
 | `WA_PUBLIC_NUMBER` | Linking | The bot's number, digits only, e.g. `2349012345678`. Without it the Link button is hidden. |
 | `WA_LINK_PEPPER` | Link + email codes | Long random string. |

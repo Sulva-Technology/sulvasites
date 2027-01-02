@@ -37,7 +37,7 @@ export default function T5ContactCard({ section }: { section: ContactCardSection
             <h2 className="t5-title">
               {fit ? "Book your " : "Get in "}<em style={{ color: "inherit" }}>{fit ? "appointment" : "touch"}</em>
             </h2>
-            <p className="t5-lead">{fit ? "Send a request and we'll confirm your time within a few hours." : "Send a message and we'll get back to you."}</p>
+            <p className="t5-lead">{fit ? "Send a request and we'll confirm your time." : "Send a message and we'll get back to you."}</p>
             <div className="t5-contact-list">
               {profile.whatsapp ? (
                 <a className="t5-contact-item" href={buildWhatsAppLink(profile.whatsapp)} target="_blank" rel="noreferrer">
@@ -133,7 +133,7 @@ export default function T5ContactCard({ section }: { section: ContactCardSection
               <button type="submit" disabled={inbox.sending} className="t5-btn t5-btn-rose">
                 {fit ? "Request booking" : "Send message"}
               </button>
-              {fit ? <p className="t5-fineprint">Your appointment is confirmed once we reply. A booking fee may apply.</p> : null}
+              {fit ? <p className="t5-fineprint">Your appointment is confirmed once we reply.</p> : null}
               <InboxStatus state={inbox.state} />
             </form>
           ) : null}
