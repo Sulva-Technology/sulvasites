@@ -185,10 +185,11 @@ export const SNAPSHOT_BUDGET = 28000;
 export const SECTION_LABEL_FOR: Record<Section["type"], string> = {
   hero: "banner", services: "services", richtext: "text", values: "why us", contact_card: "contact",
   backed_by: "logos", use_cases: "projects", gallery: "photos", testimonials: "reviews", faq: "FAQ", team: "team",
+  events: "upcoming events", booking: "booking",
 };
 
 const SECTION_TYPES: Section["type"][] = [
-  "hero", "services", "richtext", "values", "contact_card", "backed_by", "use_cases", "gallery", "testimonials", "faq", "team",
+  "hero", "services", "richtext", "values", "contact_card", "backed_by", "use_cases", "gallery", "testimonials", "faq", "team", "events", "booking",
 ];
 // Never taken from the model: structure, links and images.
 const LOCKED_KEYS = new Set(["type", "url", "photoUrl", "linkedinUrl", "linkHref", "ctaHref", "mapLink", "showForm", "layout"]);
@@ -564,6 +565,8 @@ export const SECTION_SHAPES = [
   '{"type":"gallery","title":string,"images":[{"url":string,"alt":string}]}',
   '{"type":"backed_by","title":string,"logos":[{"name":string,"url":string|null}]}',
   '{"type":"contact_card","showForm":boolean,"mapLink":string}',
+  '{"type":"events","title":string,"text":string}',
+  '{"type":"booking","title":string,"text":string}',
 ];
 
 

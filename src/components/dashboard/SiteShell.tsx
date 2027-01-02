@@ -41,6 +41,7 @@ const TAB_LABELS: Record<DashboardTab, string> = {
   content: "Content",
   blog: "Blog",
   bookings: "Bookings",
+  events: "Events",
   inbox: "Inbox",
   business: "Business",
   insights: "Insights",

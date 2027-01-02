@@ -111,7 +111,7 @@ export async function GET(req: Request, ctx: Ctx) {
     return json({
       reference: order.reference,
       payment,
-      tickets: tickets.map(({ checkedInAt, ...t }) => ({ ...t, checkedIn: checkedInAt !== null, link: ticketLink(platformOrigin(), siteId, t.code) })),
+      tickets: tickets.map(({ checkedInAt, eventId, ...t }) => ({ ...t, checkedIn: checkedInAt !== null, link: ticketLink(platformOrigin(), siteId, t.code, eventId ? "events" : "shop") })),
       status: order.status,
       firstName,
       deliveryMethod: order.delivery_method,

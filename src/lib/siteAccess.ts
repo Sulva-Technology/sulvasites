@@ -3,7 +3,7 @@ import { ALERTS_VISIBLE } from "./whatsapp/alerts.ts";
 
 export type SiteRole = "owner" | "staff";
 export type Membership = { siteId: string; role: SiteRole };
-export type DashboardTab = "overview" | "content" | "blog" | "bookings" | "inbox" | "business" | "insights" | "team" | "shop" | "billing" | "whatsapp";
+export type DashboardTab = "overview" | "content" | "blog" | "bookings" | "events" | "inbox" | "business" | "insights" | "team" | "shop" | "billing" | "whatsapp";
 
 /** `hostSiteId`: signing in on a site's own address lands on that site's admin / dashboard. */
 export function postLoginRoute(i: {
@@ -33,8 +33,8 @@ export function tabsForRole(
 ): DashboardTab[] {
   let tabs: DashboardTab[] =
     role === "staff"
-      ? ["overview", "bookings", "inbox", "whatsapp", "business"]
-      : ["overview", "content", "blog", "bookings", "inbox", "whatsapp", "business", "insights", "team", "billing"];
+      ? ["overview", "bookings", "events", "inbox", "whatsapp", "business"]
+      : ["overview", "content", "blog", "bookings", "events", "inbox", "whatsapp", "business", "insights", "team", "billing"];
   // Templates without business managers (shop templates) have nothing to show under Business.
   if (opts.business === false) tabs = tabs.filter((t) => t !== "business");
   // Alerts are all the WhatsApp tab gives staff; editing the site by chat is for owners.

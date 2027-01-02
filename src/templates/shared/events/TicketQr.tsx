@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /** A ticket's QR code as an SVG. The generator only loads on the order page, once there is a ticket to show. */
-export default function TicketQr({ value, label }: { value: string; label: string }) {
+export default function TicketQr({ value, label, className }: { value: string; label: string; className: string }) {
   const [code, setCode] = useState<{ path: string; size: number } | null>(null);
   useEffect(() => {
     let gone = false;
@@ -21,7 +21,7 @@ export default function TicketQr({ value, label }: { value: string; label: strin
   }, [value]);
 
   return (
-    <svg className="t11-tk-qr" viewBox={`0 0 ${code?.size ?? 1} ${code?.size ?? 1}`} role="img" aria-label={label} shapeRendering="crispEdges">
+    <svg className={className} viewBox={`0 0 ${code?.size ?? 1} ${code?.size ?? 1}`} role="img" aria-label={label} shapeRendering="crispEdges">
       <rect width="100%" height="100%" fill="#fff" />
       {code ? <path d={code.path} fill="#000" /> : null}
     </svg>

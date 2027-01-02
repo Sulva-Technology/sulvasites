@@ -49,6 +49,8 @@ const sectionOptions: Array<Section["type"]> = [
   "testimonials",
   "faq",
   "team",
+  "events",
+  "booking",
 ];
 
 export default function PageEditor({ siteId, pageKey: key = "", mode, basePath }: SiteEditorProps) {

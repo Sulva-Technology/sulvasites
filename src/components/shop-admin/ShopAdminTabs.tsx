@@ -15,13 +15,21 @@ const TABS: Array<{ key: ShopTabKey; label: string; path: string; roles: string[
   { key: "payments", label: "Payments", path: "/payments", roles: ["admin", "owner"] },
 ];
 
-export default function ShopAdminTabs({ basePath, role, active, tickets }: ShopAdminProps & { active: ShopTabKey }) {
+const EVENT_TABS: Array<{ key: ShopTabKey; label: string; path: string }> = [
+  { key: "overview", label: "Events", path: "" },
+  { key: "orders", label: "Orders", path: "/orders" },
+  { key: "door", label: "Door", path: "/door" },
+];
+
+/** The heading and sections of Shop, or of Events when the screen was opened there. */
+export default function ShopAdminTabs({ basePath, role, active, tickets, section }: ShopAdminProps & { active: ShopTabKey }) {
+  const tabs = section === "events" ? EVENT_TABS : TABS.filter((t) => t.roles.includes(role) && (t.key !== "door" || tickets));
   return (
     <div className="mb-6">
       <Tabs
-        label="Shop sections"
+        label={section === "events" ? "Event sections" : "Shop sections"}
         active={active}
-        items={TABS.filter((t) => t.roles.includes(role) && (t.key !== "door" || tickets)).map((t) => ({
+        items={tabs.map((t) => ({
           id: t.key,
           label: t.label,
           href: `${basePath}${t.path}`,

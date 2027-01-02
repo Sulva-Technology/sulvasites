@@ -233,6 +233,10 @@ export const CASES = [
   { id: "stock-both", request: "both", site: clothesShopSite, history: [{ role: "user", content: "add jeans, 15000, amount is 5, two colours black and blue" }, { role: "assistant", content: "How many black jeans and how many blue jeans do you have?" }], expectAny: ["add_product"], stock: { black: 5, blue: 5 } },
   { id: "stock-one-line", request: "add jeans, 15k, black and blue, five each", site: clothesShopSite, expectAny: ["add_product"], stock: { black: 5, blue: 5 } },
   { id: "stock-not-given", request: "add jeans 15000, black and blue", site: clothesShopSite, expectAny: ["add_product"], stock: { black: null, blue: null } },
+  // Blocks that fill themselves: placed, never written into.
+  { id: "events-block", request: "show our upcoming events on the homepage", expectAny: ["add_section"], page: "home", forbid: ["edit_section", "add_page"], mustNotMatch: ["₦\\s?\\d", "January|February|Saturday"] },
+  { id: "booking-block", request: "let people book a table right on the homepage", expectAny: ["add_section"], page: "home", forbid: ["add_page", "update_profile"] },
+  { id: "event-tickets", request: "add my event, Comedy Night on 12 June, ticket is 5k", forbid: ["add_product", "update_profile", "add_blog_post"], replyMust: ["Events"] },
 ];
 
 /** Checks one result against its case. Returns the list of problems (empty = pass). */

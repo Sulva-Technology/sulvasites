@@ -102,11 +102,15 @@ const IDEAL = {
   "stock-both": { actions: [{ type: "add_product", name: "Jeans", price: 15000, variants: [{ options: { Colour: "Black" }, stock: 5 }, { options: { Colour: "Blue" }, stock: 5 }] }] },
   "stock-one-line": { actions: [{ type: "add_product", name: "Jeans", price: 15000, variants: [{ options: { Colour: "Black" }, stock: 5 }, { options: { Colour: "Blue" }, stock: 5 }] }] },
   "stock-not-given": { actions: [{ type: "add_product", name: "Jeans", price: 15000, variants: [{ options: { Colour: "Black" } }, { options: { Colour: "Blue" } }] }] },
+  "events-block": { actions: [{ type: "add_section", page: "home", position: 1, content: { type: "events", title: "Upcoming events", text: "" } }] },
+  // Nothing written into it: the block is still a complete section.
+  "booking-block": { actions: [{ type: "add_section", page: "home", position: -1, content: { type: "booking" } }] },
+  "event-tickets": { reply: "Add Comedy Night under Events on your dashboard, with the date and a ticket at your price.", actions: [] },
 };
 
-test("evaluation set: 60 cases, unique ids, fixture is valid", () => {
-  assert.equal(CASES.length, 60);
-  assert.equal(new Set(CASES.map((c) => c.id)).size, 60);
+test("evaluation set: 63 cases, unique ids, fixture is valid", () => {
+  assert.equal(CASES.length, 63);
+  assert.equal(new Set(CASES.map((c) => c.id)).size, 63);
   for (const p of fixtureSite().pages) assert.ok(validatePageData(p.data).ok, p.key);
 });
 

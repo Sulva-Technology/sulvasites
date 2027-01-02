@@ -157,6 +157,34 @@ test("sections are added with the site's own content, moved and removed", async 
   await expect(section(page, 1)).toHaveCount(0);
 });
 
+test("the events and booking blocks go on any page, with a hint until there is something to show", async ({ page }) => {
+  await open(page, site(), "about");
+  for (const name of ["Upcoming events", "Book now"]) {
+    await page.getByRole("toolbar").getByRole("button", { name: "Add" }).click();
+    await page.getByRole("dialog").getByRole("button", { name, exact: true }).click();
+  }
+  await expect(page.getByText("Your next events show here.")).toBeVisible();
+  await expect(page.getByText("Your booking form shows here.")).toBeVisible();
+  await retype(page, "Upcoming events", "See you there");
+  await expect.poll(async () => (await stored(page)).pages_drafts.find((d) => d.page_id === "about")?.data.sections.map((s) => [s.type, s.title]))
+    .toEqual(expect.arrayContaining([["events", "See you there"], ["booking", ""]]));
+});
+
+test("the events block shows the next events from the Events screen", async ({ page }) => {
+  const event = (id, name, days) => ({ id, site_id: "s1", slug: id, name, description: "", starts_at: new Date(Date.now() + days * 86_400_000).toISOString(), ends_at: null, venue: "Main hall", address: "", photo: null, active: true });
+  const db = site({
+    event_settings: [{ site_id: "s1", enabled: true }],
+    events: [event("later", "Carol Night", 30), event("soon", "Harvest", 3), event("gone", "Old Party", -9)],
+    event_ticket_types: [{ id: "t", site_id: "s1", event_id: "soon", name: "Regular", note: "", price_kobo: 500000, capacity: 10, active: true }],
+  });
+  db.pages[1].data.sections.push({ type: "events", title: "What's on", text: "" });
+  await open(page, db, "about");
+  const block = page.locator(".sb-block");
+  await expect(block.getByText("What's on")).toBeVisible();
+  await expect(block.locator(".sb-ev-name")).toHaveText(["Harvest", "Carol Night"]);
+  await expect(block.getByText("₦5,000")).toBeVisible();
+});
+
 test("menu links switch page here instead of leaving, and View shows the site without editing", async ({ page }) => {
   await open(page, site());
   const url = page.url();

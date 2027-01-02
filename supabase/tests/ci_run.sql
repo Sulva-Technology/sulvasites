@@ -89,3 +89,6 @@
 \ir ../migrations/052_menu_order.sql
 \ir ../migrations/052_menu_order.sql
 \ir 052_menu_order_check.sql
+\ir ../migrations/053_events.sql
+\ir ../migrations/053_events.sql
+\ir 053_events_check.sql

@@ -117,6 +117,7 @@ export default function AdminSiteChrome({ children }: { children: ReactNode }) {
   ];
   if (!site || kindsForTemplate(tk).length > 0) tabs.push({ id: "business", label: "Business", href: `${base}/business` });
   tabs.push({ id: "bookings", label: "Bookings", href: `${base}/bookings` });
+  tabs.push({ id: "events", label: "Events", href: `${base}/events` });
   tabs.push({ id: "inbox", label: "Inbox", href: `${base}/inbox` });
   tabs.push({ id: "insights", label: "Insights", href: `${base}/insights` });
   if (site && templateSupportsShop(tk)) tabs.push({ id: "shop", label: "Shop", href: `${base}/shop` });
@@ -127,6 +128,7 @@ export default function AdminSiteChrome({ children }: { children: ReactNode }) {
   else if (pathname.startsWith(`${base}/blog`)) active = "blog";
   else if (pathname.startsWith(`${base}/business`)) active = "business";
   else if (pathname.startsWith(`${base}/bookings`)) active = "bookings";
+  else if (pathname.startsWith(`${base}/events`)) active = "events";
   else if (pathname.startsWith(`${base}/inbox`)) active = "inbox";
   else if (pathname.startsWith(`${base}/insights`)) active = "insights";
   else if (pathname.startsWith(`${base}/shop`)) active = "shop";

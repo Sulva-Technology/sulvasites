@@ -60,6 +60,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 
 export default function OrderDetail(props: ShopAdminProps & { orderId: string }) {
   const { siteId, basePath, orderId, role } = props;
+  const events = props.section === "events";
   const [order, setOrder] = useState<Order | null>(null);
   const [items, setItems] = useState<Item[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -105,7 +106,7 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
     if (!order) return;
     const warn =
       next === "cancelled"
-        ? "Cancel this order? Stock is not restored automatically."
+        ? events ? "Cancel this order? Its tickets go back on sale." : "Cancel this order? Stock is not restored automatically."
         : next === "refunded"
           ? "Mark this WhatsApp order refunded? Return the money to the customer first."
           : null;
@@ -158,7 +159,7 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
   // migration 015). That marks the order paid and takes the items out of stock, like a Paystack payment.
   async function markCompleted() {
     if (!order) return;
-    if (!window.confirm(`Mark ${order.reference} completed? Only do this once the customer has paid you. Stock will be updated.`)) return;
+    if (!window.confirm(`Mark ${order.reference} completed? Only do this once the customer has paid you. ${events ? "They get their tickets." : "Stock will be updated."}`)) return;
     setBusy(true);
     setErr(null);
     setOk(null);
@@ -178,11 +179,12 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
 
   const whatsapp = order ? isWhatsAppOrder(order) : false;
   const canComplete = !!order && whatsapp && order.status === "pending";
-  const actions = order ? allowedTransitions(order, role) : [];
+  // Nothing is sent out for a ticket, so "fulfilled" means nothing here.
+  const actions = order ? allowedTransitions(order, role).filter((a) => !events || a !== "fulfilled") : [];
 
   return (
     <div>
-      <h1 className="mb-4 text-xl font-semibold tracking-tight text-koi-ink">Shop</h1>
+      <h1 className="mb-4 text-xl font-semibold tracking-tight text-koi-ink">{props.section === "events" ? "Events" : "Shop"}</h1>
       <ShopAdminTabs {...props} active="orders" />
       <div className="mb-3">
         <Link href={`${basePath}/orders`} className="text-sm text-koi-deep underline">
@@ -213,7 +215,10 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
             <Notice kind="error">The amount Paystack reported does not match this order total, so it was not marked paid. Check the payment in Paystack before acting.</Notice>
           ) : null}
           {order.stock_issue ? (
-            <Notice kind="warn">Stock issue: some items did not have enough stock when this order was paid. Contact the customer or restock.</Notice>
+            <Notice kind="warn">
+              {events ? "More tickets were sold than there are, because this payment came in late. Make room for this guest, or refund them."
+                : "Stock issue: some items did not have enough stock when this order was paid. Contact the customer or restock."}
+            </Notice>
           ) : null}
 
           <section className={cardCls}>
@@ -228,7 +233,7 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
               <Row label={whatsapp ? "Completed" : "Paid"}>
                 {order.paid_at ? new Date(order.paid_at).toLocaleString() : whatsapp ? "Not yet" : "Not paid"}
               </Row>
-              {whatsapp ? (
+              {order.total_kobo === 0 ? <Row label="Payment">Free</Row> : whatsapp ? (
                 <Row label="Payment">On WhatsApp (outside Paystack)</Row>
               ) : (
                 <>
@@ -245,14 +250,14 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
               <Row label="Name">{customerLabel(order)}</Row>
               <Row label="Email">{order.customer_email || "—"}</Row>
               <Row label="Phone">{order.customer_phone || (whatsapp ? "See the WhatsApp chat" : "—")}</Row>
-              <Row label="Delivery">{order.delivery_method === "pickup" ? "Pickup" : "Delivery"}</Row>
+              {events ? null : <Row label="Delivery">{order.delivery_method === "pickup" ? "Pickup" : "Delivery"}</Row>}
               {order.delivery_address ? <Row label="Address"><span className="whitespace-pre-wrap">{order.delivery_address}</span></Row> : null}
               {order.notes ? <Row label="Notes"><span className="whitespace-pre-wrap">{order.notes}</span></Row> : null}
             </dl>
           </section>
 
           <section className={cardCls}>
-            <h2 className="mb-2 text-sm font-semibold text-koi-ink">Items</h2>
+            <h2 className="mb-2 text-sm font-semibold text-koi-ink">{events ? "Tickets" : "Items"}</h2>
             <div className="overflow-x-auto">
               <table className="w-full min-w-[28rem] text-left text-sm">
                 <thead className="text-xs uppercase text-koi-ink/55">
@@ -279,8 +284,12 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
               </table>
             </div>
             <dl className="mt-3 ml-auto max-w-xs text-sm">
-              <div className="flex justify-between py-0.5"><dt className="text-koi-ink/55">Subtotal</dt><dd>{formatNaira(order.subtotal_kobo)}</dd></div>
-              <div className="flex justify-between py-0.5"><dt className="text-koi-ink/55">Delivery</dt><dd>{formatNaira(order.delivery_kobo)}</dd></div>
+              {events ? null : (
+                <>
+                  <div className="flex justify-between py-0.5"><dt className="text-koi-ink/55">Subtotal</dt><dd>{formatNaira(order.subtotal_kobo)}</dd></div>
+                  <div className="flex justify-between py-0.5"><dt className="text-koi-ink/55">Delivery</dt><dd>{formatNaira(order.delivery_kobo)}</dd></div>
+                </>
+              )}
               <div className="flex justify-between border-t border-koi-ink/10 py-1 font-semibold text-koi-ink"><dt>Total</dt><dd>{formatNaira(order.total_kobo)}</dd></div>
             </dl>
           </section>
@@ -289,7 +298,7 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
             <h2 className="mb-2 text-sm font-semibold text-koi-ink">Actions</h2>
             {canComplete ? (
               <p className="mb-3 text-sm text-koi-ink/70">
-                The customer sent this order on WhatsApp. Once they have paid you, mark it completed to record the sale and update stock.
+                The customer sent this order on WhatsApp. Once they have paid you, mark it completed to record the sale and {events ? "give them their tickets" : "update stock"}.
               </p>
             ) : null}
             {actions.length === 0 && !canComplete ? (
@@ -314,7 +323,7 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
                 ))}
               </div>
             )}
-            {!whatsapp && actions.includes("refunded") ? (
+            {!whatsapp && order.total_kobo > 0 && actions.includes("refunded") ? (
               <div className="mt-3 space-y-3">
                 <RefundControl
                   path={`/api/sites/${siteId}/shop/orders/${order.id}/refund`}
@@ -341,7 +350,7 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
             <p className="mt-3 text-xs text-koi-ink/55">
               {whatsapp
                 ? "Refunds for WhatsApp orders are made directly with the customer; \"Mark refunded\" only records it here."
-                : "A refund returns the full amount. Stock is not added back automatically."}
+                : events ? "A refund returns the full amount, and the tickets stop working at the door." : "A refund returns the full amount. Stock is not added back automatically."}
               {role === "staff" ? " Only the shop owner can refund an order." : ""}
             </p>
           </section>

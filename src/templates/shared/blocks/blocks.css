@@ -1,0 +1,10 @@
+/* Blocks an owner can place on any page of any design. Colours and fonts come from --sb-* (shared/blog/theme.ts). */
+.sb-block { position: relative; padding: clamp(48px, 7vw, 96px) 16px; background: var(--sb-bg, #fff); color: var(--sb-ink, #111); }
+.sb-block-in { width: 100%; max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(22px, 3vw, 36px); }
+.sb-block-in[data-form="true"] { max-width: 760px; }
+.sb-block-head { display: grid; gap: 10px; }
+.sb-block-head h2 { margin: 0; font-family: var(--sb-display, inherit); font-size: clamp(28px, 4.6vw, 44px); line-height: 1.1; color: var(--sb-ink, #111); text-wrap: balance; }
+.sb-block-head p { margin: 0; max-width: 60ch; font-size: 16px; line-height: 1.6; color: var(--sb-muted, #666); }
+.sb-block-empty { margin: 0; padding: 22px; font-size: 15px; line-height: 1.55; color: var(--sb-muted, #666); border: 1px dashed color-mix(in srgb, var(--sb-ink, #111) 35%, transparent); border-radius: 14px; }
+.sb-block .sb-book { padding: 0; background: none; }
+.sb-block .sb-book-card { max-width: none; }

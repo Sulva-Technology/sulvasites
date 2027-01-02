@@ -45,6 +45,14 @@ export function publicSection(s: Section): Section | null {
   }
 }
 
+/** Drops the blocks that have nothing behind them: no events coming up, or online booking switched off. */
+export function withoutIdleBlocks(page: PageData, live: { events: boolean; booking: boolean }): PageData {
+  const shown = page.sections.filter((s) => (s.type !== "events" || live.events) && (s.type !== "booking" || live.booking));
+  return shown.length === page.sections.length ? page : { ...page, sections: shown };
+}
+
+export const hasBlocks = (page: PageData | null | undefined) => !!page?.sections?.some((s) => s?.type === "events" || s?.type === "booking");
+
 export function publicPage<P extends PageData | null | undefined>(page: P): P {
   if (!page || !Array.isArray(page.sections)) return page;
   return { ...page, sections: page.sections.map(publicSection).filter((s): s is Section => s !== null) };

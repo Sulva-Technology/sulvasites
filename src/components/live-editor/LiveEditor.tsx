@@ -5,6 +5,7 @@ import { createElement, useCallback, useEffect, useMemo, useRef, useState, type 
 
 import BusinessManager from "@/components/business/BusinessManager";
 import { InlineEditorProvider } from "@/components/inline-editor/InlineEditorContext";
+import { SiteBlocksProvider } from "@/templates/shared/blocks/SiteBlocks";
 import ImageField, { SiteImageProvider } from "@/components/page-editor/ImageField";
 import SectionEditor from "@/components/page-editor/SectionEditor";
 import { btnCls, btnGhostCls, Notice } from "@/components/shop-admin/common";
@@ -31,6 +32,7 @@ import { useLiveSite, type EditorPage, type SaveState } from "./useLiveSite";
 const SECTION_NAMES: Record<Section["type"], string> = {
   hero: "Banner", services: "Services", richtext: "Text", values: "Why choose us", contact_card: "Contact", backed_by: "Logos",
   use_cases: "Projects", gallery: "Photos", testimonials: "Reviews", faq: "Questions", team: "Team",
+  events: "Upcoming events", booking: "Book now",
 };
 const ADDABLE = Object.keys(SECTION_NAMES) as Array<Section["type"]>;
 const EMPTY: PageData = { seo: { title: "", description: "" }, sections: [] };
@@ -76,7 +78,7 @@ export default function LiveEditor({
   startPage?: string | null;
 }) {
   const live = useLiveSite(siteId, tryTemplate);
-  const { site, pages, items, hidden, navPages, logoUrl, pending, change, setPage, updateRow, updateProfile, loadBusiness } = live;
+  const { site, pages, items, hidden, blocks, navPages, logoUrl, pending, change, setPage, updateRow, updateProfile, loadBusiness } = live;
   const [pageId, setPageId] = useState<string | null>(null);
   const [editing, setEditing] = useState(!tryTemplate);
   const [selected, setSelected] = useState<number | null>(null);
@@ -336,6 +338,7 @@ export default function LiveEditor({
                   updateProfileField: (field, value) => void updateProfile(field, value).then(() => say("Changed on your website."), fail),
                 }}
               >
+                <SiteBlocksProvider value={{ templateKey, baseUrl: "", ...blocks }}>
                 {createElement(Template, {
                   site: site.site,
                   profile: Tools && !tryTemplate ? { ...site.profile, brand_colors: null, theme_colors: null } : site.profile,
@@ -346,6 +349,7 @@ export default function LiveEditor({
                   navPages,
                   currentExtraKey: page.table === "extra_pages" ? page.key : null,
                 })}
+                </SiteBlocksProvider>
               </InlineEditorProvider>
             ) : (
               <p className="p-8 text-center font-sans text-sm">This design is not available.</p>

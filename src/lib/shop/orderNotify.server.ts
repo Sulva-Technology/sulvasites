@@ -1,7 +1,10 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { platformOrigin } from "@/lib/billing/email.server";
+import { formatEventWhen, placeOf, type SiteEvent } from "@/lib/events/core";
 import { isNotifiable, sendResend } from "@/lib/inbox/notify";
+import { primaryHostFor } from "@/lib/search/siteHosts.server";
+import { templateSupportsShop } from "@/templates/meta";
 
 import { buildShopOrderEmail, buildShopperOrderEmail, type OrderEmailEvent, type OrderEmailInput } from "./orderEmail";
 import { notificationRecipients } from "./paymentNotify";
@@ -31,10 +34,14 @@ export async function announceOrder(db: SupabaseClient, orderId: string, event: 
     const [items, { data: profile }, { data: site }, { data: settings }] = await Promise.all([
       db.from("order_items").select("name, variant_label, quantity, line_total_kobo").eq("order_id", o.id).order("name"),
       db.from("business_profiles").select("business_name, email, phone, address").eq("site_id", o.site_id).maybeSingle(),
-      db.from("sites").select("slug").eq("id", o.site_id).maybeSingle(),
+      db.from("sites").select("id, slug, template_key").eq("id", o.site_id).maybeSingle(),
       db.from("shop_settings").select("pickup_note").eq("site_id", o.site_id).maybeSingle(),
     ]);
     if (items.error) throw new Error("items");
+    // An error here means migration 053 hasn't run, so there are no events.
+    const { data: eventItem } = await db.from("order_items").select("events(starts_at, ends_at, venue, address)").eq("order_id", o.id).not("event_id", "is", null).limit(1).maybeSingle();
+    const ev = (eventItem as { events?: Pick<SiteEvent, "starts_at" | "ends_at" | "venue" | "address"> | null } | null)?.events;
+    const host = ev && site ? await primaryHostFor(site as { id: string; slug: string }) : null;
 
     const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
     const input: OrderEmailInput = {
@@ -51,6 +58,7 @@ export async function announceOrder(db: SupabaseClient, orderId: string, event: 
       deliveryKobo: Number(o.delivery_kobo),
       totalKobo: Number(o.total_kobo),
       stockIssue: o.stock_issue === true,
+      tickets: ev ? { when: formatEventWhen(ev.starts_at, ev.ends_at), place: placeOf(ev), url: host ? `https://${host}/events/order/${o.reference}` : null } : null,
     };
     const contact = text(profile?.email);
     const shopper = text(o.customer_email);
@@ -63,7 +71,7 @@ export async function announceOrder(db: SupabaseClient, orderId: string, event: 
       let to = notificationRecipients([contact]);
       if (to.length === 0) to = notificationRecipients(await ownerLoginEmails(o.site_id));
       if (to.length === 0) console.error("[shop] nobody to email about an order", { order: o.id });
-      const mail = buildShopOrderEmail(event, input, `${platformOrigin()}/dashboard/${o.site_id}/shop/orders/${o.id}`);
+      const mail = buildShopOrderEmail(event, input, `${platformOrigin()}/dashboard/${o.site_id}/${ev && !templateSupportsShop(String(site?.template_key)) ? "events" : "shop"}/orders/${o.id}`);
       await Promise.all(to.map((t, n) => sendResend({ apiKey, from, to: t, replyTo: shopper, idempotencyKey: key(`shop${n}`) }, mail)));
     };
     const toShopper = async () => {

@@ -19,6 +19,8 @@ export type OrderEmailInput = {
   totalKobo: number;
   /** More was ordered than was in stock. */
   stockIssue: boolean;
+  /** Event tickets: when and where, and the page that shows the buyer's QR codes. */
+  tickets?: { when: string; place: string; url: string | null } | null;
 };
 
 type Mail = { subject: string; text: string; html: string };
@@ -40,13 +42,22 @@ const table = (rows: Row[]) =>
   `<table cellpadding="6" style="border-collapse:collapse">` +
   rows.map(([k, v]) => `<tr><td style="color:#666;vertical-align:top">${esc(k)}</td><td style="white-space:pre-wrap">${esc(v)}</td></tr>`).join("") +
   `</table>`;
+const link = (url: string | null | undefined, label: string) => (url && /^https?:\/\//.test(url) ? `<p><a href="${esc(url)}">${esc(label)}</a></p>` : "");
+const ticketRows = (i: OrderEmailInput): Row[] => (i.tickets ? [["When", i.tickets.when], ...(i.tickets.place ? [["Where", i.tickets.place]] as Row[] : [])] : []);
 const lines = (rows: Row[]) => rows.map(([k, v]) => `${k}: ${v}`).join("\n");
 
 /** To the shop: what was ordered, who by, where it goes, and a link to the order. */
 export function buildShopOrderEmail(event: Exclude<OrderEmailEvent, "refunded">, i: OrderEmailInput, orderUrl: string): Mail {
   const site = oneLine(i.siteName);
   const total = formatNaira(i.totalKobo);
-  const [title, intro] = {
+  const free = i.totalKobo === 0;
+  const [title, intro] = i.tickets && event !== "attention" ? {
+    paid: [free ? "New free tickets taken" : `Tickets sold: ${total}`, `Someone ${free ? "took free tickets" : "bought tickets"} on ${site}.`],
+    whatsapp: [
+      `Ticket request: ${total}`,
+      `Someone wants tickets from ${site} and will message you on WhatsApp to pay. Once they have paid, open the order and press "Mark completed": that gives them their tickets.`,
+    ],
+  }[event] : {
     paid: [`New paid order: ${total}`, `You have a new order on ${site}, paid by card.`],
     whatsapp: [
       `New WhatsApp order: ${total}`,
@@ -57,13 +68,15 @@ export function buildShopOrderEmail(event: Exclude<OrderEmailEvent, "refunded">,
       `A card payment arrived on ${site}, but the order was already cancelled or the amount is different. Don't send the items until you have checked it.`,
     ],
   }[event];
-  const warning = event === "paid" && i.stockIssue ? "More was ordered than you had in stock. Check before you promise delivery." : "";
+  const warning = event !== "paid" || !i.stockIssue ? ""
+    : i.tickets ? "You have now sold more of these tickets than you have. Make room for this guest, or refund them." : "More was ordered than you had in stock. Check before you promise delivery.";
 
   const who: Row[] = [];
   if (i.customer.name) who.push(["Name", i.customer.name]);
   if (i.customer.phone) who.push(["Phone", i.customer.phone]);
   if (i.customer.email) who.push(["Email", i.customer.email]);
-  who.push(["Delivery or pickup", i.deliveryMethod === "pickup" ? "Pickup" : "Delivery"]);
+  if (i.tickets) who.push(...ticketRows(i));
+  else who.push(["Delivery or pickup", i.deliveryMethod === "pickup" ? "Pickup" : "Delivery"]);
   if (i.deliveryMethod !== "pickup" && i.deliveryAddress) who.push(["Address", i.deliveryAddress]);
   if (i.notes) who.push(["Notes", i.notes]);
   who.push(["Reference", i.reference]);
@@ -73,7 +86,7 @@ export function buildShopOrderEmail(event: Exclude<OrderEmailEvent, "refunded">,
     text: `${[intro, warning].filter(Boolean).join("\n\n")}\n\n${lines(itemRows(i))}\n\n${lines(who)}\n\nOpen the order: ${orderUrl}\n`,
     html:
       `<p>${esc(intro)}</p>${warning ? `<p><strong>${esc(warning)}</strong></p>` : ""}${table(itemRows(i))}${table(who)}` +
-      (/^https?:\/\//.test(orderUrl) ? `<p><a href="${esc(orderUrl)}">Open the order</a></p>` : ""),
+      link(orderUrl, "Open the order"),
   };
 }
 
@@ -87,24 +100,30 @@ export function buildShopperOrderEmail(
   shop: { phone: string | null; email: string | null; pickupNote: string | null; address: string | null },
 ): Mail {
   const site = oneLine(i.siteName);
-  const [title, intro] = {
+  const t = i.tickets;
+  const [title, intro] = t ? {
+    paid: ["Your tickets", `You're going. Open your tickets below and show the code at the door.`],
+    whatsapp: ["Your ticket request", `Send the WhatsApp message to ${site} to pay. Your tickets appear at the link below once ${site} confirms.`],
+    refunded: ["Your tickets have been refunded", `${site} has refunded ${formatNaira(i.totalKobo)} for your tickets, so they no longer work at the door. ${REFUND_TIME}`],
+  }[event] : {
     paid: ["Your order is confirmed", `Thank you. ${site} has your payment and your order.`],
     whatsapp: ["Your order details", `Send the WhatsApp message to ${site} to place this order. Nothing has been paid yet.`],
     refunded: ["Your order has been refunded", `${site} has refunded ${formatNaira(i.totalKobo)} for your order. ${REFUND_TIME}`],
   }[event];
-  const rows: Row[] = [["Reference", i.reference]];
+  const rows: Row[] = [...ticketRows(i), ["Reference", i.reference]];
   // Whether a WhatsApp order is delivered can still be undecided, so only a paid one says.
-  if (event === "paid") {
+  if (event === "paid" && !t) {
     rows.push(["Delivery or pickup", i.deliveryMethod === "pickup" ? "Pickup" : "Delivery"]);
     if (i.deliveryMethod === "pickup" && shop.address) rows.push(["Pick up from", shop.address]);
     if (i.deliveryMethod === "pickup" && shop.pickupNote?.trim()) rows.push(["Pickup details", shop.pickupNote.trim()]);
   }
-  if (shop.phone) rows.push(["Shop phone", shop.phone]);
-  if (shop.email) rows.push(["Shop email", shop.email]);
-  const footer = "If you didn't make this order, you can ignore this email.";
+  if (shop.phone) rows.push([t ? "Phone" : "Shop phone", shop.phone]);
+  if (shop.email) rows.push([t ? "Email" : "Shop email", shop.email]);
+  const open = event === "refunded" ? null : t?.url;
+  const footer = `If you didn't ${t ? "ask for these tickets" : "make this order"}, you can ignore this email.`;
   return {
     subject: oneLine(`${title} - ${site}`).slice(0, 200),
-    text: `${intro}\n\n${lines(itemRows(i))}\n\n${lines(rows)}\n\n${footer}\n`,
-    html: `<p>${esc(intro)}</p>${table(itemRows(i))}${table(rows)}<p style="color:#666;font-size:13px">${esc(footer)}</p>`,
+    text: `${intro}\n\n${open ? `Open your tickets: ${open}\n\n` : ""}${lines(itemRows(i))}\n\n${lines(rows)}\n\n${footer}\n`,
+    html: `<p>${esc(intro)}</p>${link(open, "Open your tickets")}${table(itemRows(i))}${table(rows)}<p style="color:#666;font-size:13px">${esc(footer)}</p>`,
   };
 }

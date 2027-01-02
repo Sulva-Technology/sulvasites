@@ -1,4 +1,5 @@
 import { listPublishedPostLinks } from "@/lib/blog/load.server";
+import { loadSiteEvents } from "@/lib/events/load.server";
 import { loadPublicShop } from "@/lib/shop/loadPublicShop.server";
 import { siteUrl, type SitemapEntry } from "@/lib/sitemap";
 import { supabaseServer } from "@/lib/supabase/server";
@@ -11,7 +12,7 @@ export async function listSitemapEntries(
   host: string,
 ): Promise<SitemapEntry[]> {
   const db = supabaseServer();
-  const [core, extras, blog, shop] = await Promise.all([
+  const [core, extras, blog, shop, events] = await Promise.all([
     db
       .from("pages")
       .select("key, published_at")
@@ -21,6 +22,7 @@ export async function listSitemapEntries(
     db.from("extra_pages").select("key, published_at").eq("site_id", site.id).eq("status", "published"),
     listPublishedPostLinks(site.id),
     loadPublicShop(site.id),
+    loadSiteEvents(site.id),
   ]);
 
   const entries: SitemapEntry[] = [];
@@ -40,6 +42,10 @@ export async function listSitemapEntries(
   if (shop) {
     entries.push({ url: siteUrl(host, "/shop") });
     for (const product of shop.products) entries.push({ url: siteUrl(host, `/shop/${encodeURIComponent(product.slug)}`) });
+  }
+  if (events?.length) {
+    entries.push({ url: siteUrl(host, "/events") });
+    for (const e of events) entries.push({ url: siteUrl(host, `/events/${e.slug}`) });
   }
   return entries;
 }

@@ -83,4 +83,4 @@ export type OrderStatus = {
   tickets: OrderTicket[];
 };
 /** link is what the QR code holds. */
-export type OrderTicket = { code: string; event: string; tier: string | null; seat: number; quantity: number; checkedIn: boolean; link: string };
+export type OrderTicket = { code: string; event: string; tier: string | null; seat: number; quantity: number; checkedIn: boolean; link: string; startsAt: string | null; endsAt: string | null; place: string };

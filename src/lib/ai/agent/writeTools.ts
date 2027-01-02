@@ -145,7 +145,8 @@ const addSection: WriteTool = {
     const content = isRecord(a.content) ? a.content : null;
     if (!page || !content || !isSectionType(content.type)) return null;
     const section = polishSection(shapeNewSection(content.type, content), null, st.facts);
-    if (sameJson(section, defaultSection(content.type))) return null;
+    // The events and booking blocks fill themselves, so an empty one is complete.
+    if (content.type !== "events" && content.type !== "booking" && sameJson(section, defaultSection(content.type))) return null;
     const len = page.data.sections?.length ?? 0;
     const pos = Number(a.position);
     const position = Number.isInteger(pos) && pos >= 0 && pos <= len ? pos : len;

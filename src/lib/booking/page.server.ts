@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { loadPublicSite, type PublicSiteContext, type SiteLookup } from "@/lib/publicSite.server";
 import { requireServiceClient } from "@/lib/shop/serviceClient.server";
 
-import { loadBookingConfig, type BookingConfig } from "./config.server";
+import { loadBookingConfig, type BookingConfig } from "./config";
 
 export const BOOKING_NAV_KEY = "booking";
 

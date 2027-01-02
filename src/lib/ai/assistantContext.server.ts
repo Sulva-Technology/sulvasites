@@ -1,7 +1,8 @@
 // Loads what "Ask AI" needs to know about a site (pages, profile, shop, blog) and its monthly usage,
 // with the service role. Shared by the dashboard assistant route and the WhatsApp bot. Server only.
 import { blogLabelFor } from "@/lib/blog/blogPath";
-import { loadBookingConfig } from "@/lib/booking/config.server";
+import { loadBookingConfig } from "@/lib/booking/config";
+import { loadSiteEvents } from "@/lib/events/load.server";
 import { navPagesFrom } from "@/lib/navPages";
 import { bookingRange, orderRange, RECORD_LIMIT, type BookingRow, type MessageRow, type OrderRow } from "@/lib/ai/agent/records";
 import type { ReadEnv } from "@/lib/ai/agent/readTools";
@@ -159,14 +160,14 @@ async function loadWaitingOrders(siteId: string): Promise<SiteSnapshot["waitingO
 /** The menu links that can move. Null when the order cannot be saved (migration 052 not run). */
 async function loadMenu(siteId: string, templateKey: string, pages: SnapshotPage[], blog: boolean): Promise<SiteSnapshot["menu"]> {
   const db = supabaseService();
-  const [site, booking] = await Promise.all([db.from("sites").select("nav_order").eq("id", siteId).maybeSingle(), loadBookingConfig(db, siteId)]);
+  const [site, booking, events] = await Promise.all([db.from("sites").select("nav_order").eq("id", siteId).maybeSingle(), loadBookingConfig(db, siteId), loadSiteEvents(siteId)]);
   if (site.error) {
     console.error("menu order load failed for the assistant (run migration 052_menu_order.sql):", site.error.message);
     return null;
   }
   const saved = (site.data as { nav_order: string[] | null } | null)?.nav_order ?? null;
   const keys = pages.filter((p) => p.kind === "extra" && p.status === "published").map((p) => p.key);
-  return { saved, items: navPagesFrom(templateKey, keys, { blog, booking: !!booking }, saved).map((p) => ({ key: p.key, label: p.label })) };
+  return { saved, items: navPagesFrom(templateKey, keys, { blog, booking: !!booking, events: !!events?.length }, saved).map((p) => ({ key: p.key, label: p.label })) };
 }
 
 /** Everything the assistant knows about a site, for the dashboard and WhatsApp alike. Null when there is no such site. */

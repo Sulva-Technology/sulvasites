@@ -4,7 +4,7 @@ import { randomInt } from "node:crypto";
 import { siteGateMessage } from "@/lib/billing/gates";
 import { loadSubscription } from "@/lib/billing/subscriptions.server";
 import { daySlots, depositKobo, HOLD_MINUTES, lagosInstant, newBookingReference, parseBookingBody, stayRange } from "@/lib/booking/core";
-import { loadBookingConfig } from "@/lib/booking/config.server";
+import { loadBookingConfig } from "@/lib/booking/config";
 import { announceBooking, findBooking, unitsInUse } from "@/lib/booking/server";
 import { resolveCallbackUrl } from "@/lib/shop/callbackUrl";
 import { keyRefFor } from "@/lib/shop/keyIdentity";

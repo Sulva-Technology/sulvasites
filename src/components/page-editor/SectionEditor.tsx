@@ -6,6 +6,7 @@ import type { Section, SectionImage } from "@/lib/pageSchema";
 import { isSharedType } from "@/lib/sharedContent";
 import { borrowsPicture, hasSectionPicture, type SectionPlace } from "@/templates/shared/photos";
 import BackedByEditor from "./BackedByEditor";
+import BlockEditor from "./BlockEditor";
 import ContactCardEditor from "./ContactCardEditor";
 import FAQEditor from "./FAQEditor";
 import GalleryEditor from "./GalleryEditor";
@@ -78,6 +79,8 @@ function fieldsFor(section: Section, onChange: (next: Section) => void): ReactNo
     case "testimonials": return <TestimonialsEditor value={section} onChange={onChange} />;
     case "faq": return <FAQEditor value={section} onChange={onChange} />;
     case "team": return <TeamEditor value={section} onChange={onChange} />;
+    case "events":
+    case "booking": return <BlockEditor value={section} onChange={onChange} />;
     default: return null;
   }
 }

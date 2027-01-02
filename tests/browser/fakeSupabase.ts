@@ -35,6 +35,7 @@ function query(table: string) {
 const client = {
   from: query,
   rpc: async (name: string, a: { p_page_id: string; p_extra: boolean; p_revision: string; p_data: unknown }) => {
+    if (name === "event_tickets_taken") return { data: [], error: null };
     if (name !== "save_page_draft") return { data: null, error: { message: `No ${name} here` } };
     const table = a.p_extra ? "extra_pages" : "pages";
     const row = store()[table]!.find((r) => r.id === a.p_page_id);

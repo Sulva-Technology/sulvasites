@@ -2,10 +2,16 @@ import { createElement, type ReactElement } from "react";
 
 import { BLOG_NAV_KEY, parseBlogPath, postsForTag, relatedPosts } from "@/lib/blog/blogPath";
 import { blogHeroPage } from "@/lib/blog/hero";
+import { EVENTS_NAV_KEY, parseEventsPath } from "@/lib/events/core";
+import { eventsHero } from "@/lib/events/hero";
 import { sanitizePostHtml } from "@/lib/blog/sanitize";
 import type { CheckoutMode } from "@/lib/shop/checkoutMode";
 import { isPageKey } from "@/lib/pageSchema";
 import { sampleBlog } from "@/templates/sampleBlog";
+import { sampleEventOrder, sampleEvents } from "@/templates/sampleEvents";
+import { blogThemeVars } from "@/templates/shared/blog/theme";
+import EventOrder from "@/templates/shared/events/EventOrder";
+import { EventDetail, EventsIndex } from "@/templates/shared/events/EventsPage";
 import { blogSlot } from "@/templates/shared/blog/blogSlot";
 import { getTemplate } from "@/templates/registry";
 import { parseShopPath, shopViewExists } from "@/lib/shop/shopPath";
@@ -19,6 +25,7 @@ import { sampleExtraPage, sampleShop, sampleSite } from "@/templates/sampleSite"
  *   ["about"]          → about
  *   ["p", "work"]      → extra page (template preset, filled with sample sections)
  *   ["shop", ...]      → storefront views (shop templates only; sampleShop data)
+ *   ["events", ...]    → event list / event / a buyer's tickets (sampleEvents data)
  *   ["blog", ...]      → blog list / tag / post (sampleBlog data)
  */
 export function renderSampleTemplate(
@@ -65,6 +72,30 @@ export function renderSampleTemplate(
         baseUrl,
         templateKey: key,
       }),
+    });
+  }
+
+  if (page?.[0] === "events") {
+    const view = parseEventsPath(page.slice(1));
+    const events = sampleEvents();
+    const event = view?.kind === "event" ? events.find((e) => e.slug === view.slug) : undefined;
+    if (!view || (view.kind === "event" && !event)) return null;
+    const now = Date.now();
+    return createElement(Template, {
+      ...props,
+      navPages: [...props.navPages, { key: EVENTS_NAV_KEY, label: "Events", href: "/events" }],
+      currentPage: null,
+      baseUrl,
+      pageOverride: eventsHero(event ?? (view.kind === "order" ? "order" : "list"), props.profile.business_name),
+      currentExtraKey: EVENTS_NAV_KEY,
+      shop: pageShop,
+      slot: (
+        <div style={blogThemeVars(key)}>
+          {event ? <EventDetail event={event} baseUrl={baseUrl} pay="card" now={now} />
+            : view.kind === "order" ? <EventOrder siteId="" reference={view.reference} baseUrl={baseUrl} profile={props.profile} sample={sampleEventOrder(view.reference)} />
+            : <EventsIndex events={events} baseUrl={baseUrl} now={now} />}
+        </div>
+      ),
     });
   }
 

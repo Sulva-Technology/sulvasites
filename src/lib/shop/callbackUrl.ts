@@ -16,6 +16,8 @@ export type CallbackInput = {
   fallbackOrigin: string | null;
   /** Allow localhost origins (development only). */
   allowLocal: boolean;
+  /** The page on the site that shows the order; the shop's own by default. */
+  orderPath?: string;
 };
 
 function normalizeHost(host: string): string {
@@ -41,7 +43,7 @@ function isLocalHostname(h: string): boolean {
 export function resolveCallbackUrl(input: CallbackInput): string | null {
   const { slug, reference } = input;
   const platform = input.platformDomain.trim().toLowerCase();
-  const orderPath = `/shop/order/${reference}`;
+  const orderPath = input.orderPath ?? `/shop/order/${reference}`;
   const pathBased = `/${slug}${orderPath}`;
 
   const fallback = input.fallbackOrigin ? parseOrigin(input.fallbackOrigin) : null;

@@ -3,8 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getPublicAssetUrl } from "@/lib/assets";
+import { loadBookingConfig, type BookingConfig } from "@/lib/booking/config";
 import { kindsForTemplate, type SectionTarget } from "@/lib/businessData/kinds";
 import type { BusinessItemRow } from "@/lib/businessData/types";
+import { splitEvents, type SiteEvent } from "@/lib/events/core";
+import { readSiteEvents } from "@/lib/events/read";
 import { publishExtraPage } from "@/lib/extraPages";
 import { editPage, type LivePage } from "@/lib/liveEditor";
 import { navPagesFrom } from "@/lib/navPages";
@@ -47,7 +50,8 @@ export function useLiveSite(siteId: string, tryTemplate: string | null) {
   const [pages, setPages] = useState<EditorPage[]>([]);
   const [items, setItems] = useState<BusinessItemRow[]>([]);
   const [hidden, setHidden] = useState<SectionTarget[]>([]);
-  const [extras, setExtras] = useState<{ blog: boolean; booking: boolean; order: string[] | null }>({ blog: false, booking: false, order: null });
+  const [extras, setExtras] = useState<{ blog: boolean; booking: boolean; events: boolean; order: string[] | null }>({ blog: false, booking: false, events: false, order: null });
+  const [blocks, setBlocks] = useState<{ events: SiteEvent[]; booking: BookingConfig | null }>({ events: [], booking: null });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [save, setSave] = useState<SaveState>({ kind: "saved" });
   const [canUndo, setCanUndo] = useState(false);
@@ -83,20 +87,22 @@ export function useLiveSite(siteId: string, tryTemplate: string | null) {
     (async () => {
       try {
         const db = await getAuthenticatedClient();
-        const [data, all, colors, posts, booking, menu] = await Promise.all([
+        const [data, all, colors, posts, booking, menu, events] = await Promise.all([
           resolveSiteById(siteId),
           loadSitePages(db, siteId),
           db.from("business_profiles").select("brand_colors, theme_colors").eq("site_id", siteId).maybeSingle(),
           db.from("blog_posts").select("id").eq("site_id", siteId).eq("status", "published").lte("published_at", new Date().toISOString()).limit(1),
-          db.from("booking_settings").select("enabled").eq("site_id", siteId).maybeSingle(),
+          loadBookingConfig(db, siteId),
           db.from("sites").select("nav_order").eq("id", siteId).maybeSingle(),
+          readSiteEvents(db, siteId),
         ]);
         if (!on) return;
         if (!data) return setLoadError("Site not found, or you do not have access to it.");
         const templateKey = tryTemplate ?? data.site.template_key;
         await loadBusiness(templateKey);
         if (!on) return;
-        setExtras({ blog: !!posts.data?.length, booking: !!booking.data?.enabled, order: (menu.data as { nav_order: string[] | null } | null)?.nav_order ?? null });
+        setExtras({ blog: !!posts.data?.length, booking: !!booking, events: !!events?.length, order: (menu.data as { nav_order: string[] | null } | null)?.nav_order ?? null });
+        setBlocks({ events: splitEvents(events ?? [], Date.now()).upcoming, booking });
         setSite({ ...data, site: { ...data.site, template_key: templateKey }, profile: { ...data.profile, ...(colors.data ?? {}) } });
         put(toEditorPages(all));
       } catch (e) {
@@ -217,7 +223,7 @@ export function useLiveSite(siteId: string, tryTemplate: string | null) {
   const pending = useMemo(() => pages.filter((p) => p.status !== "published" || !sameData(p.data, p.published)), [pages]);
 
   return {
-    site, pages, items, hidden, navPages, logoUrl, pending, loadError, save, canUndo, dirty: pages.some(isDirty),
+    site, pages, items, hidden, blocks, navPages, logoUrl, pending, loadError, save, canUndo, dirty: pages.some(isDirty),
     change, setPage, undo, saveNow, publish, updateProfile, setLogoPath, updateRow, loadBusiness,
   };
 }

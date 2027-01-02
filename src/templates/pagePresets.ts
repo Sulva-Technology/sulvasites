@@ -185,6 +185,8 @@ export const SECTION_LABELS: Record<Section["type"], string> = {
   testimonials: "Reviews",
   faq: "FAQs",
   team: "Team",
+  events: "Upcoming events",
+  booking: "Book now",
 };
 
 /** "Banner · Services · FAQs" — what a page will contain, without repeats. */

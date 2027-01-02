@@ -8,7 +8,7 @@ import type { OrderStatus } from "@/lib/shop/types";
 import { pollOrder, type VerifyResult } from "@/lib/shop/verifyClient";
 import { buildEmailLink, buildTelLink, buildWhatsAppLink } from "@/templates/shared/links";
 import { ticketsHref, useT11 } from "../ctx";
-import TicketQr from "./TicketQr";
+import TicketQr from "@/templates/shared/events/TicketQr";
 import { showCode } from "@/lib/shop/tickets";
 import { Barcode, IconAlert, IconCheck, IconClock } from "../icons";
 
@@ -141,7 +141,7 @@ export default function OrderPage({ reference }: { reference: string }) {
                 <ul className="t11-tk-passes" aria-label="Your tickets">
                   {order.tickets.map((t) => (
                     <li key={t.code} className="t11-tk-pass" data-used={t.checkedIn}>
-                      <TicketQr value={t.link} label={`QR code for ticket ${showCode(t.code)}`} />
+                      <TicketQr className="t11-tk-qr" value={t.link} label={`QR code for ticket ${showCode(t.code)}`} />
                       <div>
                         <b>{t.event}</b>
                         <small>{[t.tier, t.quantity > 1 ? `Guest ${t.seat} of ${t.quantity}` : ""].filter(Boolean).join(" · ")}</small>

@@ -7,7 +7,7 @@ import type { ShopRole } from "@/lib/shop/orderStatus";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { formatSupabaseError } from "@/lib/supabase/formatError";
 
-export type ShopAdminProps = { siteId: string; basePath: string; role: ShopRole; /** Sells event tickets, so there is a door to run. */ tickets?: boolean };
+export type ShopAdminProps = { siteId: string; basePath: string; role: ShopRole; /** Sells event tickets, so there is a door to run. */ tickets?: boolean; /** Opened from Events rather than Shop. */ section?: "events" };
 
 export const inputCls =
   "mt-1 w-full rounded-2xl border border-koi-ink/10 bg-white px-4 py-2.5 text-sm text-koi-ink outline-none transition focus:border-koi-sea focus:ring-4 focus:ring-koi-sea/15 disabled:bg-koi-paper";

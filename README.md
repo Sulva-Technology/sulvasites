@@ -74,6 +74,7 @@ fill content (by hand or with AI), and publish it to `<slug>.sulvasites.com` or 
    - `supabase/migrations/050_booking_refunds.sql` to refund booking deposits from the dashboard. Shop order refunds work without it.
    - `supabase/migrations/051_event_tickets.sql` for event tickets with QR codes, door check-in and the guest list (design t11). Verify with `supabase/tests/051_event_tickets_check.sql`.
    - `supabase/migrations/052_menu_order.sql` so "Ask AI" can change the order of a site's menu. Verify with `supabase/tests/052_menu_order_check.sql`.
+   - `supabase/migrations/053_events.sql` (after 051) for events and ticket sales on any design: the Events screen, `/events`, and the "Upcoming events" block. Verify with `supabase/tests/053_events_check.sql`.
    - `supabase/fixes/fix_storage_rls.sql` (bucket `site-assets`)
 4. Supabase → Authentication:
    - **SMTP settings:** use Resend (host `smtp.resend.com`, port 465, user `resend`, password = `RESEND_API_KEY`,

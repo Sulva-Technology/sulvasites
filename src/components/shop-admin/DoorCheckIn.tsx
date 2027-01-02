@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { guestListCsv, readTicketCode, showCode, type DoorResult, type GuestTicket } from "@/lib/shop/tickets";
+import { formatEventWhen } from "@/lib/events/core";
+import { doorKey, guestListCsv, readTicketCode, showCode, type DoorResult, type GuestTicket } from "@/lib/shop/tickets";
 import { apiFetch, btnCls, btnGhostCls, cardCls, inputCls, Notice, type ShopAdminProps } from "./common";
 import ShopAdminTabs from "./ShopAdminTabs";
 import TicketScanner from "./TicketScanner";
@@ -78,8 +79,9 @@ export default function DoorCheckIn(props: ShopAdminProps) {
     }
   }, [siteId, event]);
 
-  const events = useMemo(() => [...new Set((guests ?? []).map((g) => g.event))].sort(), [guests]);
-  const mine = useMemo(() => (guests ?? []).filter((g) => !event || g.event === event), [guests, event]);
+  const events = useMemo(() => [...new Map((guests ?? []).map((g) => [doorKey(g), g.startsAt ? `${g.event}, ${formatEventWhen(g.startsAt, null)}` : g.event]))]
+    .map(([key, label]) => ({ key, label })).sort((a, b) => a.label.localeCompare(b.label)), [guests]);
+  const mine = useMemo(() => (guests ?? []).filter((g) => !event || doorKey(g) === event), [guests, event]);
   const found = useMemo(() => {
     const q = search.trim().toLowerCase();
     const hit = q ? mine.filter((g) => [g.name, g.phone, g.email, g.reference, showCode(g.code)].some((v) => v.toLowerCase().includes(q))) : mine;
@@ -99,7 +101,7 @@ export default function DoorCheckIn(props: ShopAdminProps) {
 
   return (
     <div>
-      <h1 className="mb-4 text-xl font-semibold tracking-tight text-koi-ink">Shop</h1>
+      <h1 className="mb-4 text-xl font-semibold tracking-tight text-koi-ink">{props.section === "events" ? "Events" : "Shop"}</h1>
       <ShopAdminTabs {...props} active="door" />
       <div className="space-y-4">
         {error ? <Notice kind="error">{error}</Notice> : null}
@@ -109,7 +111,7 @@ export default function DoorCheckIn(props: ShopAdminProps) {
             <label className="min-w-0 flex-1 text-sm">Event at this door
               <select className={inputCls} value={event} onChange={(e) => { setEvent(e.target.value); setAnswer(null); }}>
                 <option value="">All events</option>
-                {events.map((e) => <option key={e} value={e}>{e}</option>)}
+                {events.map((e) => <option key={e.key} value={e.key}>{e.label}</option>)}
               </select>
             </label>
             <p className="text-sm text-koi-ink/70"><b className="text-2xl text-koi-ink">{inside}</b> of {mine.length} in</p>

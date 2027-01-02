@@ -49,6 +49,9 @@ export function parseOrderStatus(data: unknown): OrderStatus | null {
         quantity: num(t.quantity),
         checkedIn: t.checkedIn === true,
         link: t.link as string,
+        startsAt: typeof t.startsAt === "string" ? t.startsAt : null,
+        endsAt: typeof t.endsAt === "string" ? t.endsAt : null,
+        place: typeof t.place === "string" ? t.place : "",
       })),
   };
 }

@@ -108,6 +108,20 @@ export type TeamSection = Shareable & {
   }>;
 };
 
+/** The next events from the Events screen. Nothing about the events themselves is kept in the page. */
+export type EventsSection = {
+  type: "events";
+  title: string;
+  text: string;
+};
+
+/** The booking form, with what the Bookings screen says people can book. */
+export type BookingSection = {
+  type: "booking";
+  title: string;
+  text: string;
+};
+
 export type Section =
   | HeroSection
   | ServicesSection
@@ -119,7 +133,9 @@ export type Section =
   | GallerySection
   | TestimonialsSection
   | FAQSection
-  | TeamSection;
+  | TeamSection
+  | EventsSection
+  | BookingSection;
 
 export type PageData = {
   seo: SeoData;
@@ -159,6 +175,9 @@ export function validatePageData(value: unknown): {
 
 export function defaultSection(type: Section["type"]): Section {
   switch (type) {
+    case "events":
+    case "booking":
+      return { type, title: "", text: "" };
     case "hero":
       return {
         type: "hero",

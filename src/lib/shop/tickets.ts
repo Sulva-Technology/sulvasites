@@ -20,13 +20,20 @@ export function ticketCheckoutSettings<T extends FulfilmentSettings>(templateKey
 // ---------- tickets and the door ----------
 
 /** One guest's ticket, as the buyer and the door see it. */
-export type EventTicket = { code: string; event: string; tier: string | null; seat: number; quantity: number; checkedInAt: string | null };
+export type EventTicket = {
+  code: string; event: string; tier: string | null; seat: number; quantity: number; checkedInAt: string | null;
+  /** From the Events screen; null for a Soirée product, which keeps its date in its description. */
+  eventId: string | null; startsAt: string | null; endsAt: string | null; place: string;
+};
 /** A row of the guest list. */
 export type GuestTicket = EventTicket & { name: string; phone: string; email: string; reference: string };
 export type DoorResult = "ok" | "already" | "wrong_event" | "not_valid" | "not_found" | "undone";
 
 /** What the QR code holds: a link, so a phone's ordinary camera opens the door screen with the code filled in. */
-export const ticketLink = (origin: string, siteId: string, code: string) => `${origin}/dashboard/${siteId}/shop/door?code=${code}`;
+export const ticketLink = (origin: string, siteId: string, code: string, from: "shop" | "events" = "shop") => `${origin}/dashboard/${siteId}/${from}/door?code=${code}`;
+
+/** What the door picks an event by. Two dates of one event share a name, so its id comes first. */
+export const doorKey = (t: Pick<EventTicket, "eventId" | "event">) => t.eventId ?? t.event;
 
 /** "A1B2C3D4E5F6" → "A1B2 C3D4 E5F6", for reading out. */
 export const showCode = (code: string) => code.replace(/(.{4})(?=.)/g, "$1 ");
