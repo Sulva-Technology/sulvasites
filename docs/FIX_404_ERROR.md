@@ -9,7 +9,7 @@ The 404 error means:
 
 ## Required Conditions
 
-For `krabel-musicals.soothecontrols.soothetechnologies.com` to work, you need:
+For `krabel-musicals.sulvasites.com` to work, you need:
 
 ### 1. Site Must Exist
 - A site with slug `krabel-musicals` must exist in your database
@@ -28,7 +28,7 @@ For `krabel-musicals.soothecontrols.soothetechnologies.com` to work, you need:
 ## Quick Fix Steps
 
 1. **Go to Admin Panel:**
-   - Visit: `https://soothecontrols.soothetechnologies.com/admin/sites`
+   - Visit: `https://sulvasites.com/admin/sites`
    - Or: `https://your-vercel-app.vercel.app/admin/sites`
 
 2. **Find the Site:**
@@ -48,7 +48,7 @@ For `krabel-musicals.soothecontrols.soothetechnologies.com` to work, you need:
 
 5. **Test Again:**
    - Wait 1-2 minutes for changes to propagate
-   - Visit: `https://krabel-musicals.soothecontrols.soothetechnologies.com`
+   - Visit: `https://krabel-musicals.sulvasites.com`
 
 ## Verify Site Exists (SQL Query)
 
@@ -89,12 +89,12 @@ Expected results:
 - **Fix:** Ensure the slug in database exactly matches `krabel-musicals` (case-sensitive, no spaces)
 
 **Issue:** Environment variable not set
-- **Fix:** Set `NEXT_PUBLIC_PLATFORM_DOMAIN=soothecontrols.soothetechnologies.com` in Vercel and redeploy
+- **Fix:** Set `NEXT_PUBLIC_PLATFORM_DOMAIN=sulvasites.com` in Vercel and redeploy
 
 ## Test the Route Directly
 
 As a sanity check, test if the site works via path-based routing:
-- `https://soothecontrols.soothetechnologies.com/krabel-musicals`
+- `https://sulvasites.com/krabel-musicals`
 - `https://your-vercel-app.vercel.app/krabel-musicals`
 
 If this works but the subdomain doesn't, it's a middleware/routing issue.

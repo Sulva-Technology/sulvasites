@@ -105,7 +105,7 @@ export async function POST(req: Request, ctx: Ctx) {
     const siteLimited = await shopRateLimit(`shop-checkout-site:${siteId}`, 300, 60_000);
     if (siteLimited) return siteLimited;
 
-    const platformDomain = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site").trim().toLowerCase();
+    const platformDomain = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com").trim().toLowerCase();
     const customHosts = await loadActiveHostnames(db, siteId);
 
     const callbackFor = (reference: string) => resolveCallbackUrl({

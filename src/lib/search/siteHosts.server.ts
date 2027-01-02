@@ -17,7 +17,7 @@ const SITE_COLS = "id, slug, template_key, status";
 type SiteRow = Omit<HostSite, "primaryHost">;
 
 export function platformDomain(): string {
-  return (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site").trim().toLowerCase();
+  return (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com").trim().toLowerCase();
 }
 
 /** Active custom domains of a site (oldest first is decided by primaryHost). */

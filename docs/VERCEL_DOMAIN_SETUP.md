@@ -6,29 +6,29 @@
 
 1. Go to your Vercel project → Settings → Domains
 2. Click "Add Domain"
-3. Enter: `soothecontrols.soothetechnologies.com`
+3. Enter: `sulvasites.com`
 4. Select "Connect to an environment" → Production
 5. Click "Save"
 
-**Important:** Do NOT add `*.soothecontrols.soothetechnologies.com` in Vercel. The wildcard is handled at the DNS level.
+**Important:** Do NOT add `*.sulvasites.com` in Vercel. The wildcard is handled at the DNS level.
 
 ### Step 2: Set Environment Variable
 
 1. Go to Vercel project → Settings → Environment Variables
 2. Add new variable:
    - **Name:** `NEXT_PUBLIC_PLATFORM_DOMAIN`
-   - **Value:** `soothecontrols.soothetechnologies.com`
+   - **Value:** `sulvasites.com`
    - **Environment:** Select all (Production, Preview, Development)
 3. Click "Save"
 4. **Redeploy** your project for the change to take effect
 
 ### Step 3: Configure DNS
 
-At your DNS provider (where `soothetechnologies.com` is managed):
+At your DNS provider (where `sulvasites.com` is managed):
 
 #### For the base domain:
 - **Type:** A or CNAME
-- **Name:** `soothecontrols` (or `@` if at root)
+- **Name:** `@` (the root of the domain)
 - **Value:** Vercel's IP or CNAME target (Vercel will show this after adding the domain)
 
 #### For wildcard subdomains:
@@ -42,18 +42,18 @@ At your DNS provider (where `soothetechnologies.com` is managed):
 
 After DNS propagates (can take up to 48 hours, usually much faster):
 
-1. Test base domain: `https://soothecontrols.soothetechnologies.com` → Should show your admin/login
-2. Test subdomain: `https://<any-slug>.soothecontrols.soothetechnologies.com` → Should show that site
+1. Test base domain: `https://sulvasites.com` → Should show your admin/login
+2. Test subdomain: `https://<any-slug>.sulvasites.com` → Should show that site
 
 ### How It Works
 
-- Base domain (`soothecontrols.soothetechnologies.com`) → Admin interface
-- Wildcard subdomains (`*.soothecontrols.soothetechnologies.com`) → Individual sites
-  - Example: `site1.soothecontrols.soothetechnologies.com` → Site with slug "site1"
-  - Example: `client.soothecontrols.soothetechnologies.com` → Site with slug "client"
+- Base domain (`sulvasites.com`) → Admin interface
+- Wildcard subdomains (`*.sulvasites.com`) → Individual sites
+  - Example: `site1.sulvasites.com` → Site with slug "site1"
+  - Example: `client.sulvasites.com` → Site with slug "client"
 
 The middleware automatically routes:
-- `<slug>.soothecontrols.soothetechnologies.com` → `/<slug>`
+- `<slug>.sulvasites.com` → `/<slug>`
 - Custom domains (added in admin) → `/d/<hostname>`
 
 ## Client custom domains (automatic)

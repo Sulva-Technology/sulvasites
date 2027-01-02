@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
 
 function platformDomain() {
-  return (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site").trim().toLowerCase();
+  return (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com").trim().toLowerCase();
 }
 
 /** The site's public address, for "View" links (platform subdomain). */

@@ -4,7 +4,7 @@ import type { NextRequest } from "next/server";
 import { legacyPlatformHost, parseLegacyDomains, rewritePathForHost } from "./src/lib/hostRouting";
 
 export function middleware(req: NextRequest) {
-  const platform = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site";
+  const platform = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com";
   const host = req.headers.get("host") || "";
 
   // Old platform domain: permanent redirect to the same page on the new one (links and rankings carry over).

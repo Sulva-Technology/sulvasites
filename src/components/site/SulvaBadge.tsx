@@ -1,6 +1,6 @@
 import { SULVA_MARK_PATH } from "@/components/ui/Logo";
 
-const PLATFORM = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.sulvatech.com";
+const PLATFORM = process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com";
 
 /** Shown on Starter and trial sites. Inline styles so template CSS can't hide or restyle it. */
 export default function SulvaBadge() {

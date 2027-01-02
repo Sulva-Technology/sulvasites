@@ -2,7 +2,7 @@
 
 ## Error: ERR_CONNECTION_CLOSED
 
-If you're seeing "This site can't be reached" or "ERR_CONNECTION_CLOSED" for subdomains like `krabel-musicals.soothecontrols.soothetechnologies.com`, check these:
+If you're seeing "This site can't be reached" or "ERR_CONNECTION_CLOSED" for subdomains like `krabel-musicals.sulvasites.com`, check these:
 
 ### 1. Verify DNS Resolution
 
@@ -10,10 +10,10 @@ Test if DNS is resolving correctly:
 
 ```bash
 # Check base domain
-nslookup soothecontrols.soothetechnologies.com
+nslookup sulvasites.com
 
 # Check wildcard subdomain
-nslookup krabel-musicals.soothecontrols.soothetechnologies.com
+nslookup krabel-musicals.sulvasites.com
 ```
 
 Both should resolve to Vercel's IP addresses or CNAME target (`5ea8538923b8115e.vercel-dns-017.com.`).
@@ -21,17 +21,17 @@ Both should resolve to Vercel's IP addresses or CNAME target (`5ea8538923b8115e.
 **If DNS is not resolving:**
 - Wait 5-30 minutes for DNS propagation
 - Verify CNAME records in Namecheap are saved correctly
-- Check that both `soothecontrols` and `*.soothecontrols` CNAME records exist
+- Check that both `@` and `*` CNAME records exist
 
 ### 2. Verify Vercel Domain Configuration
 
 **Important:** Vercel may require the wildcard domain to be added explicitly.
 
 1. Go to Vercel → Settings → Domains
-2. Check if `soothecontrols.soothetechnologies.com` is listed and shows "Valid Configuration"
+2. Check if `sulvasites.com` is listed and shows "Valid Configuration"
 3. **Try adding the wildcard explicitly:**
    - Click "Add Domain"
-   - Enter: `*.soothecontrols.soothetechnologies.com`
+   - Enter: `*.sulvasites.com`
    - Select Production environment
    - Click Save
 
@@ -40,7 +40,7 @@ Both should resolve to Vercel's IP addresses or CNAME target (`5ea8538923b8115e.
 ### 3. Verify Environment Variable
 
 1. Go to Vercel → Settings → Environment Variables
-2. Confirm `NEXT_PUBLIC_PLATFORM_DOMAIN` is set to: `soothecontrols.soothetechnologies.com`
+2. Confirm `NEXT_PUBLIC_PLATFORM_DOMAIN` is set to: `sulvasites.com`
 3. Ensure it's applied to **Production** environment
 4. **Redeploy** after setting/changing the variable
 
@@ -55,17 +55,17 @@ Both should resolve to Vercel's IP addresses or CNAME target (`5ea8538923b8115e.
 
 Before testing subdomains, verify the base domain works:
 
-- `https://soothecontrols.soothetechnologies.com` → Should show admin/login
+- `https://sulvasites.com` → Should show admin/login
 
 If the base domain doesn't work, fix that first before testing subdomains.
 
 ### 6. Common Issues
 
 **Issue:** DNS resolves but connection fails
-- **Solution:** Vercel might not have the wildcard domain configured. Add `*.soothecontrols.soothetechnologies.com` in Vercel domains.
+- **Solution:** Vercel might not have the wildcard domain configured. Add `*.sulvasites.com` in Vercel domains.
 
 **Issue:** Environment variable not set
-- **Solution:** Set `NEXT_PUBLIC_PLATFORM_DOMAIN=soothecontrols.soothetechnologies.com` and redeploy.
+- **Solution:** Set `NEXT_PUBLIC_PLATFORM_DOMAIN=sulvasites.com` and redeploy.
 
 **Issue:** DNS not propagated yet
 - **Solution:** Wait 15-60 minutes. DNS propagation can take time.
@@ -96,12 +96,12 @@ In Vercel → Settings → Domains:
 
 ### Quick Checklist
 
-- [ ] DNS CNAME records exist for both `soothecontrols` and `*.soothecontrols`
+- [ ] DNS CNAME records exist for both `@` and `*`
 - [ ] Both CNAME records point to `5ea8538923b8115e.vercel-dns-017.com.`
-- [ ] `soothecontrols.soothetechnologies.com` is added in Vercel
-- [ ] `*.soothecontrols.soothetechnologies.com` is added in Vercel (try this if base domain works but subdomains don't)
+- [ ] `sulvasites.com` is added in Vercel
+- [ ] `*.sulvasites.com` is added in Vercel (try this if base domain works but subdomains don't)
 - [ ] `NEXT_PUBLIC_PLATFORM_DOMAIN` environment variable is set
 - [ ] Environment variable is applied to Production
 - [ ] Project has been redeployed after setting environment variable
 - [ ] Site with slug `krabel-musicals` exists and is published
-- [ ] Base domain `soothecontrols.soothetechnologies.com` works first
+- [ ] Base domain `sulvasites.com` works first

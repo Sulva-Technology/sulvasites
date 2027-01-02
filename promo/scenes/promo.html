@@ -284,7 +284,7 @@ const badges = BADGES.map(([ic, txt]) => el("div", "badge", S.live, `${ICON[ic]}
 S.cta = el("div", "scene");
 const cHead = el("div", "abs", S.cta, `Start <span class="serif" style="font-size:1.1em">free.</span>`);
 css(cHead, { left: 0, right: 0, textAlign: "center", fontSize: V ? "230px" : "250px", fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1 });
-const cUrl = el("div", "pill", S.cta, `sulvasites.sulvatech.com<span style="display:flex">${ICON.arrow}</span>`);
+const cUrl = el("div", "pill", S.cta, `sulvasites.com<span style="display:flex">${ICON.arrow}</span>`);
 css(cUrl, { background: "#fff", color: "var(--ink)", fontSize: V ? "50px" : "54px", fontWeight: 700, padding: V ? "26px 40px" : "28px 48px", letterSpacing: "-0.02em", boxShadow: "0 30px 80px rgba(0,0,0,.35)" });
 const cLine = el("div", "abs", S.cta, `7 days free &nbsp;·&nbsp; No card needed &nbsp;·&nbsp; No code`);
 css(cLine, { left: 0, right: 0, textAlign: "center", fontSize: V ? "40px" : "40px", fontWeight: 600, color: "rgba(255,255,255,.88)" });

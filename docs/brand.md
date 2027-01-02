@@ -13,8 +13,8 @@ ones in code today: `src/app/globals.css` (koi design system) and `src/app/layou
 | **Company** | Sulvatech |
 | **What it is** | A website builder for Nigerian small businesses. Pick a design, fill it in yourself or with AI, publish today. |
 | **One-liner** | "Your business website, live today." |
-| **Main site** | https://sulvasites.sulvatech.com |
-| **Customer sites** | `<name>.soothecontrols.site` or the business's own domain (e.g. `mybakery.com.ng`) |
+| **Main site** | https://sulvasites.com |
+| **Customer sites** | `<name>.sulvasites.com` or the business's own domain (e.g. `mybakery.com.ng`) |
 | **Market** | Nigeria. Prices in naira (₦), payments by Paystack, orders by WhatsApp. |
 
 ### Who it is for

@@ -48,7 +48,7 @@ export type PublicPage =
   | { kind: "extra"; key: string; data: PageData };
 
 function platformDomain() {
-  return (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site")
+  return (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com")
     .trim()
     .toLowerCase();
 }

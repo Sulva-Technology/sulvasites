@@ -48,7 +48,7 @@ export default function SiteOverviewPage({
 }: {
   params?: { siteId: string } | Promise<{ siteId: string }>;
 }) {
-  const platformDomain = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site")
+  const platformDomain = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com")
     .trim()
     .toLowerCase();
 

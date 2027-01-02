@@ -25,7 +25,7 @@ export default function DashboardContentPage() {
 function Content() {
   const { siteId, site } = useSite();
   const base = `/dashboard/${siteId}/content`;
-  const platformDomain = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site")
+  const platformDomain = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com")
     .trim()
     .toLowerCase();
 

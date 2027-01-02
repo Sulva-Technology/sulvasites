@@ -1,7 +1,7 @@
 # Sulva Sites
 
 Sulvatech's internal multi-tenant website builder for small businesses. Admins create a site, pick a template,
-fill content (by hand or with AI), and publish it to `<slug>.soothecontrols.site` or a custom domain.
+fill content (by hand or with AI), and publish it to `<slug>.sulvasites.com` or a custom domain.
 
 **Stack:** Next.js 16 (App Router) · React 19 · Supabase (Postgres, Auth, Storage) · Tailwind 4 · Vercel
 
@@ -14,7 +14,7 @@ fill content (by hand or with AI), and publish it to `<slug>.soothecontrols.site
    NEXT_PUBLIC_SUPABASE_URL=...
    NEXT_PUBLIC_SUPABASE_ANON_KEY=...
    SUPABASE_SERVICE_ROLE_KEY=...        # server only, never NEXT_PUBLIC_
-   NEXT_PUBLIC_PLATFORM_DOMAIN=soothecontrols.site
+   NEXT_PUBLIC_PLATFORM_DOMAIN=sulvasites.com
    # AI for every feature (site builder, setup chat, rewrite, SEO, "Ask AI"). All free tiers; set any of them.
    # They are tried in order — Gemini, then OpenRouter, then Groq — and the next answers when one is out of quota or down.
    GEMINI_API_KEY=...                   # first choice: free key from aistudio.google.com. Also checks product photos
@@ -113,7 +113,7 @@ pass (≥ 85%) against the production keys.
 
 | Request | Rewritten to |
 | --- | --- |
-| `bakery.soothecontrols.site/about` | `/bakery/about` |
+| `bakery.sulvasites.com/about` | `/bakery/about` |
 | `client.com/about` | `/d/client.com/about` |
 | `localhost`, `*.vercel.app`, `/admin`, `/api` | unchanged |
 

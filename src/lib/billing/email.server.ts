@@ -6,7 +6,7 @@ import { billingContactFor, loadSubscription } from "@/lib/billing/subscriptions
 import { isNotifiable, sendResend } from "@/lib/inbox/notify";
 
 function platformDomain(): string {
-  return (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.sulvatech.com").trim().toLowerCase();
+  return (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com").trim().toLowerCase();
 }
 
 /** Origin of the platform app (dashboard, billing pages). */

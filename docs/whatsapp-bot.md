@@ -29,7 +29,7 @@ Run in the Supabase SQL editor, in order: `supabase/migrations/021_whatsapp.sql`
 
 1. Business verification and a WhatsApp Business Account; register the dedicated Sulva Sites number.
    Until then, everything works against the Cloud API **test number** (add pilot phones as testers).
-2. Webhook: callback `https://sulvasites.sulvatech.com/api/whatsapp/webhook`, verify token =
+2. Webhook: callback `https://sulvasites.com/api/whatsapp/webhook`, verify token =
    `WA_VERIFY_TOKEN`, subscribe to **messages**.
 3. Submit these templates (category **Utility**, language **English**):
 
@@ -37,10 +37,10 @@ Run in the Supabase SQL editor, in order: `supabase/migrations/021_whatsapp.sql`
 |---|---|---|
 | `sulva_new_enquiry` | `New enquiry on {{1}} from {{2}}: "{{3}}" Contact: {{4}}. Tap Reply to answer them.` | URL "Reply" `https://wa.me/{{1}}`; Quick reply "Mark done" |
 | `sulva_new_booking` | `New booking request on {{1}} from {{2}}: "{{3}}" Contact: {{4}}. Tap Reply to answer them.` | URL "Reply" `https://wa.me/{{1}}`; Quick reply "Mark done" |
-| `sulva_new_enquiry_email` | `New enquiry on {{1}} from {{2}}: "{{3}}" Contact: {{4}}. Open your inbox to answer them.` | URL "Open inbox" `https://sulvasites.sulvatech.com/dashboard/{{1}}`; Quick reply "Mark done" |
-| `sulva_new_booking_email` | `New booking request on {{1}} from {{2}}: "{{3}}" Contact: {{4}}. Open your inbox to answer them.` | URL "Open inbox" `https://sulvasites.sulvatech.com/dashboard/{{1}}`; Quick reply "Mark done" |
+| `sulva_new_enquiry_email` | `New enquiry on {{1}} from {{2}}: "{{3}}" Contact: {{4}}. Open your inbox to answer them.` | URL "Open inbox" `https://sulvasites.com/dashboard/{{1}}`; Quick reply "Mark done" |
+| `sulva_new_booking_email` | `New booking request on {{1}} from {{2}}: "{{3}}" Contact: {{4}}. Open your inbox to answer them.` | URL "Open inbox" `https://sulvasites.com/dashboard/{{1}}`; Quick reply "Mark done" |
 | `sulva_trial_ending` | `Your free trial of {{1}} on Sulva Sites ends in {{2}}. Pay now to keep your website live.` | URL "Pay now" `https://checkout.paystack.com/{{1}}` |
-| `sulva_trial_ending_dashboard` | same as `sulva_trial_ending` | URL "Choose a plan" `https://sulvasites.sulvatech.com/dashboard/{{1}}` |
+| `sulva_trial_ending_dashboard` | same as `sulva_trial_ending` | URL "Choose a plan" `https://sulvasites.com/dashboard/{{1}}` |
 
 Button order matters: the URL button is index 0, "Mark done" index 1. Meta rejects a body that starts or
 ends with a variable, hence the closing sentences.

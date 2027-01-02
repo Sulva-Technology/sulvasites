@@ -14,7 +14,7 @@ type PageStatus = { key: string; status: string; extra: boolean };
 
 export default function DashboardOverviewPage() {
   const { siteId, site, role } = useSite();
-  const platformDomain = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site")
+  const platformDomain = (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com")
     .trim()
     .toLowerCase();
   const canEdit = role !== "staff";

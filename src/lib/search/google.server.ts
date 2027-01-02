@@ -10,7 +10,7 @@ function serviceAccount(): ServiceAccount | null {
   return raw ? parseServiceAccount(raw) : null;
 }
 
-/** Search Console property that covers the platform domain and every subdomain, e.g. "sc-domain:sulvasites.sulvatech.com". */
+/** Search Console property that covers the platform domain and every subdomain, e.g. "sc-domain:sulvasites.com". */
 export function googleDomainProperty(): string | null {
   const p = process.env.GOOGLE_SEARCH_DOMAIN_PROPERTY?.trim();
   return p ? p : null;

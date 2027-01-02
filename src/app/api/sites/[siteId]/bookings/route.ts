@@ -178,7 +178,7 @@ export async function POST(req: Request, ctx: Ctx) {
       returnUrl: input.returnUrl,
       slug,
       reference,
-      platformDomain: (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "soothecontrols.site").trim().toLowerCase(),
+      platformDomain: (process.env.NEXT_PUBLIC_PLATFORM_DOMAIN || "sulvasites.com").trim().toLowerCase(),
       customHosts: await loadActiveHostnames(db, siteId),
       fallbackOrigin: process.env.NEXT_PUBLIC_SITE_ORIGIN?.trim() || null,
       allowLocal: process.env.NODE_ENV !== "production",
