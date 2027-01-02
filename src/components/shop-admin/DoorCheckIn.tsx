@@ -158,8 +158,8 @@ export default function DoorCheckIn(props: ShopAdminProps) {
                       <p className="break-words text-koi-ink/60">{[event ? "" : g.event, g.tier, g.phone, g.reference].filter(Boolean).join(" · ")}</p>
                     </div>
                     {g.checkedInAt ? (
-                      <button type="button" className={btnGhostCls} onClick={() => { if (window.confirm(`Take back the check-in for ${g.name || "this guest"}?`)) void send(g.code, true); }}>In · undo</button>
-                    ) : <button type="button" className={btnCls} onClick={() => void send(g.code)}>Let in</button>}
+                      <button type="button" className={`${btnGhostCls} shrink-0 whitespace-nowrap`} onClick={() => { if (window.confirm(`Take back the check-in for ${g.name || "this guest"}?`)) void send(g.code, true); }}>In · undo</button>
+                    ) : <button type="button" className={`${btnCls} shrink-0 whitespace-nowrap`} onClick={() => void send(g.code)}>Let in</button>}
                   </li>
                 ))}
               </ul>

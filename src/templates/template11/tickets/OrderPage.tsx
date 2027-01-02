@@ -113,7 +113,7 @@ export default function OrderPage({ reference }: { reference: string }) {
               <h1 className="t11-h2">{state.title}</h1>
               {order.payment === "paid" ? (
                 <p className="t11-muted">
-                  {order.firstName ? `${order.firstName}, your` : "Your"} {count === 1 ? "ticket is" : `${count} tickets are`} confirmed.
+                  {order.firstName ? `${order.firstName}, your` : "Your"} {count === 1 ? "ticket is" : `${count} tickets are`} confirmed.{" "}
                   {order.tickets.length > 0
                     ? order.tickets.length > 1 ? "Each guest shows one code at the door. Save this page or send them theirs." : "Show this code at the door. Save this page so you have it with you."
                     : "Show this reference at the door."}
