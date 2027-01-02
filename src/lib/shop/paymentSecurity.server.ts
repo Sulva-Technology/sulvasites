@@ -31,7 +31,7 @@ export type AuditEntry = {
   siteId: string;
   actorId: string;
   actorRole: "admin" | "owner";
-  action: "bank_changed" | "keys_set" | "keys_removed" | "fee_changed";
+  action: "bank_changed" | "keys_set" | "keys_removed" | "fee_changed" | "refund_started";
   /** Non-secret facts only (bank name, account last4, fee bps). */
   detail: Record<string, unknown>;
 };

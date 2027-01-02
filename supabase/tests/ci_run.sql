@@ -80,3 +80,6 @@
 \ir ../migrations/049_ai_unmet_requests.sql
 \ir ../migrations/049_ai_unmet_requests.sql
 \ir 049_ai_unmet_requests_check.sql
+\ir ../migrations/050_booking_refunds.sql
+\ir ../migrations/050_booking_refunds.sql
+\ir 050_booking_refunds_check.sql

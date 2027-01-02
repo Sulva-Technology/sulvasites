@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { keyRefFor, keyRefMatches } from "@/lib/shop/keyIdentity";
 import { paystackRequest } from "@/lib/shop/paystack.server";
 import { canonicalSiteId } from "@/lib/shop/paymentInput";
+import { findRefundOrder, orderCanBeRefunded, refundableOrder, runRefund } from "@/lib/shop/refunds.server";
+import { REFUND_UNSURE } from "@/lib/shop/refunds";
 import { checkCardRefund } from "@/lib/shop/refundVerification";
 import { getShopPaymentConfig } from "@/lib/shop/shopSecrets.server";
 import { supabaseService } from "@/lib/supabase/admin.server";
@@ -14,6 +16,10 @@ function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+/**
+ * { action: "start" } refunds the whole payment through Paystack; { action: "check" } asks Paystack where it stands.
+ * { refundId } records a refund the owner already made in the Paystack dashboard.
+ */
 export async function POST(req: Request, ctx: { params: Promise<{ siteId: string; orderId: string }> }) {
   const { siteId: siteParam, orderId: orderParam } = await ctx.params;
   const siteId = canonicalSiteId(siteParam);
@@ -23,7 +29,21 @@ export async function POST(req: Request, ctx: { params: Promise<{ siteId: string
   if (!actor.ok) return actor.response;
   const limited = rateLimit(`shop-refund-check:${actor.userId}`, { limit: 10, windowMs: 60_000 });
   if (limited) return limited;
-  const body = await req.json().catch(() => null) as { refundId?: unknown } | null;
+  const body = await req.json().catch(() => null) as { refundId?: unknown; action?: unknown } | null;
+  if (body?.action === "start" || body?.action === "check") {
+    try {
+      const db = supabaseService();
+      const order = await findRefundOrder(db, { id: orderId, siteId });
+      if (!order) return json({ error: "Order not found." }, 404);
+      if (order.status === "refunded") return json({ state: "processed" });
+      if (!orderCanBeRefunded(order)) return json({ error: "Only a paid card order can be refunded." }, 409);
+      const r = await runRefund(req, db, actor, body.action, refundableOrder(db, order));
+      return json(r.body, r.status);
+    } catch (err) {
+      console.error("[shop] refund failed", { order: orderId, error: err instanceof Error ? err.message : "error" });
+      return json({ error: REFUND_UNSURE }, 502);
+    }
+  }
   const refundId = typeof body?.refundId === "string" ? body.refundId.trim() : "";
   if (!/^[1-9]\d{0,14}$/.test(refundId)) return json({ error: "Enter the numeric refund ID shown in Paystack." }, 400);
 

@@ -8,6 +8,8 @@ import { getShopPaymentConfig, ShopPaymentsNotConfiguredError } from "./shopSecr
 import { requireServiceClient, SHOP_NOT_CONFIGURED } from "./serviceClient.server";
 import { shopRateLimit } from "./rateLimit";
 import { clientIp } from "./requestIp";
+import { refundEventReference } from "./refunds";
+import { bookingCanBeRefunded, findRefundOrder, orderCanBeRefunded, refundableBooking, refundableOrder, syncRefund } from "./refunds.server";
 import { settleOrder } from "./settleOrder.server";
 import { isBookingReference } from "../booking/core";
 import { findBooking, settleBooking } from "../booking/server";
@@ -80,6 +82,8 @@ export async function handlePaystackWebhook(req: Request, scope: WebhookScope): 
     return handleBillingWebhook(billingDb, event);
   }
 
+  const refundReference = refundEventReference(event);
+  if (refundReference) return handleRefundEvent(refundReference, scope, siteId, secret);
   if (!event || typeof event !== "object" || event.event !== "charge.success") return ok({ ignored: "event" });
 
   const reference = event.data?.reference;
@@ -125,6 +129,28 @@ export async function handlePaystackWebhook(req: Request, scope: WebhookScope): 
     return ok({ result: result.kind });
   } catch (err) {
     console.error("[shop] webhook processing failed", { reference, error: err instanceof Error ? err.name : "error" });
+    return status(500, "Webhook processing failed");
+  }
+}
+
+/** refund.*: the event only says which payment to look at. What happened to it is read from Paystack. */
+async function handleRefundEvent(reference: string, scope: WebhookScope, siteId: string | null, secret: string): Promise<NextResponse> {
+  const db = requireServiceClient();
+  if (!db) return status(500, SHOP_NOT_CONFIGURED);
+  const mode = scope.kind === "platform" ? "platform" : "own_keys";
+  const inScope = (row: { site_id: string; payment_mode: string | null }) => row.payment_mode === mode && (siteId === null || row.site_id === siteId);
+  try {
+    if (isBookingReference(reference)) {
+      const booking = await findBooking(db, reference);
+      if (!booking || !inScope(booking) || booking.refunded_at === undefined || !bookingCanBeRefunded(booking)) return ok({ ignored: "refund" });
+      return ok({ result: await syncRefund(secret, refundableBooking(db, booking)) });
+    }
+    if (!isOrderReference(reference)) return ok({ ignored: "reference" });
+    const order = await findRefundOrder(db, { reference });
+    if (!order || !inScope(order) || !orderCanBeRefunded(order)) return ok({ ignored: "refund" });
+    return ok({ result: await syncRefund(secret, refundableOrder(db, order)) });
+  } catch (err) {
+    console.error("[shop] refund webhook failed", { reference, error: err instanceof Error ? err.name : "error" });
     return status(500, "Webhook processing failed");
   }
 }

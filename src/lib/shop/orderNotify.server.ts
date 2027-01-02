@@ -57,6 +57,7 @@ export async function announceOrder(db: SupabaseClient, orderId: string, event: 
     const key = (who: string) => `order-${event}-${who}-${o.id}`;
 
     const toShop = async () => {
+      if (event === "refunded") return;
       if (event === "whatsapp" && (await shopRateLimit(`order-mail-shop:${o.site_id}`, 30, HOUR))) return;
       // The shop's contact email, as for enquiries. A missed order costs money, so without one the owners' logins get it.
       let to = notificationRecipients([contact]);

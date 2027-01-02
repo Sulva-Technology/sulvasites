@@ -1,8 +1,10 @@
 /** Emails about one shop order, to the shop and to the shopper. Relative imports only (unit-tested). */
 import { formatNaira } from "./money.ts";
 
-/** paid: card payment arrived. whatsapp: sent to the shop's WhatsApp, not paid yet. attention: money arrived but the order needs a look. */
-export type OrderEmailEvent = "paid" | "whatsapp" | "attention";
+/** paid: card payment arrived. whatsapp: sent to the shop's WhatsApp, not paid yet. attention: money arrived but the order needs a look. refunded: the money has been sent back. */
+export type OrderEmailEvent = "paid" | "whatsapp" | "attention" | "refunded";
+
+export const REFUND_TIME = "It goes back to the card or account you paid with. Banks can take up to 10 working days to show it.";
 
 export type OrderEmailInput = {
   siteName: string;
@@ -41,7 +43,7 @@ const table = (rows: Row[]) =>
 const lines = (rows: Row[]) => rows.map(([k, v]) => `${k}: ${v}`).join("\n");
 
 /** To the shop: what was ordered, who by, where it goes, and a link to the order. */
-export function buildShopOrderEmail(event: OrderEmailEvent, i: OrderEmailInput, orderUrl: string): Mail {
+export function buildShopOrderEmail(event: Exclude<OrderEmailEvent, "refunded">, i: OrderEmailInput, orderUrl: string): Mail {
   const site = oneLine(i.siteName);
   const total = formatNaira(i.totalKobo);
   const [title, intro] = {
@@ -80,7 +82,7 @@ export function buildShopOrderEmail(event: OrderEmailEvent, i: OrderEmailInput, 
  * delivery address would let a stranger send their own words to someone else under the shop's name.
  */
 export function buildShopperOrderEmail(
-  event: "paid" | "whatsapp",
+  event: Exclude<OrderEmailEvent, "attention">,
   i: OrderEmailInput,
   shop: { phone: string | null; email: string | null; pickupNote: string | null; address: string | null },
 ): Mail {
@@ -88,6 +90,7 @@ export function buildShopperOrderEmail(
   const [title, intro] = {
     paid: ["Your order is confirmed", `Thank you. ${site} has your payment and your order.`],
     whatsapp: ["Your order details", `Send the WhatsApp message to ${site} to place this order. Nothing has been paid yet.`],
+    refunded: ["Your order has been refunded", `${site} has refunded ${formatNaira(i.totalKobo)} for your order. ${REFUND_TIME}`],
   }[event];
   const rows: Row[] = [["Reference", i.reference]];
   // Whether a WhatsApp order is delivered can still be undecided, so only a paid one says.

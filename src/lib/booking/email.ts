@@ -1,7 +1,8 @@
+import { REFUND_TIME } from "../shop/orderEmail.ts";
 import { formatNaira, formatWhen, type BookingKind } from "./core.ts";
 
-/** received: waiting for the business. confirmed: it's on. conflict: paid, but the slot had gone. cancelled: by the business. */
-export type CustomerEmailStage = "received" | "confirmed" | "conflict" | "cancelled";
+/** received: waiting for the business. confirmed: it's on. conflict: paid, but the slot had gone. cancelled: by the business. refunded: the deposit has left. */
+export type CustomerEmailStage = "received" | "confirmed" | "conflict" | "cancelled" | "refunded";
 
 export type CustomerEmailInput = {
   stage: CustomerEmailStage;
@@ -39,6 +40,7 @@ export function buildCustomerEmail(i: CustomerEmailInput): { subject: string; te
       "Your booking was cancelled",
       `${site} has cancelled your booking.${i.paid && i.depositKobo > 0 ? ` Please contact ${site} about your deposit.` : ""}`,
     ],
+    refunded: ["Your deposit has been refunded", `${site} has refunded your deposit. ${REFUND_TIME}`],
   }[i.stage];
   const on = i.stage === "received" || i.stage === "confirmed";
 
@@ -49,13 +51,13 @@ export function buildCustomerEmail(i: CustomerEmailInput): { subject: string; te
   if (i.kind === "room" && on) rows.push(["Times", `Check in from ${i.checkInTime}, check out by ${i.checkOutTime}`]);
   rows.push(["Total", formatNaira(i.totalKobo)]);
   if (i.paid && i.depositKobo > 0) {
-    rows.push(["Deposit paid", formatNaira(i.depositKobo)]);
+    rows.push([i.stage === "refunded" ? "Deposit refunded" : "Deposit paid", formatNaira(i.depositKobo)]);
     if (on) rows.push(["Balance", formatNaira(Math.max(0, i.totalKobo - i.depositKobo))]);
   }
   rows.push(["Reference", i.reference]);
   if (i.address) rows.push(["Address", i.address]);
   if (i.phone) rows.push(["Phone", i.phone]);
-  if (i.policy.trim() && i.stage !== "conflict") rows.push(["Booking policy", i.policy.trim()]);
+  if (i.policy.trim() && i.stage !== "conflict" && i.stage !== "refunded") rows.push(["Booking policy", i.policy.trim()]);
 
   const footer = "If you didn't make this booking, you can ignore this email.";
   const text = `${intro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\n${footer}\n`;

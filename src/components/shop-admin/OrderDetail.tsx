@@ -8,6 +8,7 @@ import { allowedTransitions, ORDER_STATUS_LABEL, type OrderStatus } from "@/lib/
 import { getAuthenticatedClient } from "@/lib/supabase/browser";
 import { apiFetch, btnCls, btnDangerCls, cardCls, errMsg, inputCls, Notice, type ShopAdminProps } from "./common";
 import { ChannelBadge, customerLabel, isWhatsAppOrder, OrderFlags, StatusBadge } from "./OrderInbox";
+import RefundControl from "./RefundControl";
 import ShopAdminTabs from "./ShopAdminTabs";
 
 type Order = {
@@ -147,6 +148,12 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
     }
   }
 
+  const onRefund = useCallback((r: { kind: "ok" | "error"; text: string; changed: boolean }) => {
+    setErr(r.kind === "error" ? r.text : null);
+    setOk(r.kind === "ok" ? r.text : null);
+    if (r.changed) void load();
+  }, [load]);
+
   // WhatsApp orders are paid in the chat, so a member confirms them here (complete_whatsapp_order,
   // migration 015). That marks the order paid and takes the items out of stock, like a Paystack payment.
   async function markCompleted() {
@@ -199,7 +206,7 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
           {order.paid_after_cancel && order.status !== "refunded" ? (
             <Notice kind="error">
               Paid after cancel – refund required. The customer paid {formatNaira(order.total_kobo)} for an order that was already
-              cancelled. Refund them in Paystack{order.paystack_reference ? ` (reference ${order.paystack_reference})` : ""}.
+              cancelled. Refund them under Actions below.
             </Notice>
           ) : null}
           {order.amount_mismatch ? (
@@ -308,19 +315,34 @@ export default function OrderDetail(props: ShopAdminProps & { orderId: string })
               </div>
             )}
             {!whatsapp && actions.includes("refunded") ? (
-              <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); void verifyRefund(); }}>
-                <label className="text-sm">Paystack refund ID
-                  <input className={inputCls} value={refundId} onChange={(event) => setRefundId(event.target.value)} inputMode="numeric" maxLength={15} required />
-                </label>
-                <button className={btnCls} type="submit" disabled={busy || !refundId.trim()}>Verify refund</button>
-              </form>
+              <div className="mt-3 space-y-3">
+                <RefundControl
+                  path={`/api/sites/${siteId}/shop/orders/${order.id}/refund`}
+                  amountKobo={order.total_kobo}
+                  started={!!order.refund_reference}
+                  platform={order.payment_mode === "platform"}
+                  role={role}
+                  onResult={onRefund}
+                />
+                {order.refund_reference ? null : (
+                  <details className="text-sm">
+                    <summary className="cursor-pointer text-koi-ink/70">Already refunded it in Paystack?</summary>
+                    <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); void verifyRefund(); }}>
+                      <label>Paystack refund ID
+                        <input className={inputCls} value={refundId} onChange={(event) => setRefundId(event.target.value)} inputMode="numeric" maxLength={15} required />
+                      </label>
+                      <button className={btnCls} type="submit" disabled={busy || !refundId.trim()}>Record refund</button>
+                    </form>
+                  </details>
+                )}
+              </div>
             ) : null}
-            {order.refund_reference ? <p className="mt-2 text-sm">Verified Paystack refund ID: {order.refund_reference}</p> : null}
+            {order.status === "refunded" && order.refund_reference ? <p className="mt-2 text-sm">Paystack refund ID: {order.refund_reference}</p> : null}
             <p className="mt-3 text-xs text-koi-ink/55">
               {whatsapp
                 ? "Refunds for WhatsApp orders are made directly with the customer; \"Mark refunded\" only records it here."
-                : "Issue the refund in Paystack first. Verification records a processed full refund here; it does not move money."}
-              {role === "staff" ? " Only the shop owner can mark an order refunded." : ""}
+                : "A refund returns the full amount. Stock is not added back automatically."}
+              {role === "staff" ? " Only the shop owner can refund an order." : ""}
             </p>
           </section>
         </div>

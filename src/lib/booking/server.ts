@@ -40,6 +40,9 @@ export type BookingRow = {
   needs_refund: boolean;
   payment_mode: "platform" | "own_keys" | null;
   paystack_key_ref: string | null;
+  /** Undefined until migration 050 has run. */
+  refund_reference?: string | null;
+  refunded_at?: string | null;
 };
 
 export async function findBooking(db: SupabaseClient, reference: string): Promise<BookingRow | null> {

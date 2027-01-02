@@ -135,7 +135,7 @@ async function recordChange(
 ) {
   const { db, siteId, actor } = loaded;
   await writeAuditLog(db, { siteId, actorId: actor.userId, actorRole: actor.role, ...entry });
-  if (!notice || entry.action === "fee_changed") return;
+  if (!notice || entry.action === "fee_changed" || entry.action === "refund_started") return;
   let siteName = siteId;
   let contactEmail: string | null = null;
   try {

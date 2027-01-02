@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import ImageField, { SiteImageProvider } from "@/components/page-editor/ImageField";
 import { apiFetch, Badge, btnCls, btnGhostCls, inputCls, Notice, errMsg } from "@/components/shop-admin/common";
 import PaymentSettings from "@/components/shop-admin/PaymentSettings";
+import RefundControl from "@/components/shop-admin/RefundControl";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { bookingWhatsAppLink, cleanHours, DAY_KEYS, DEFAULT_SETTINGS, formatNaira, formatWhen, type BookingKind, type BookingSettings, type DayKey } from "@/lib/booking/core";
 import { useSitePublicUrl } from "@/components/dashboard/useSitePublicUrl";
@@ -41,6 +42,9 @@ type Booking = {
   payment_status: string;
   needs_refund: boolean;
   hold_expires_at: string | null;
+  payment_mode: string | null;
+  refund_reference?: string | null;
+  refunded_at?: string | null;
 };
 
 const DAY_LABELS: Record<DayKey, string> = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
@@ -144,10 +148,16 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
     if (failed) return setError(errMsg(failed));
     // Someone who never paid to hold the slot, or whose visit has passed, has nothing to be told.
     const told = b.status !== "held" && Date.parse(b.ends_at) > loadedAt ? ` ${await tellCustomer(b)}` : "";
-    const deposit = b.payment_status === "paid" ? " They paid a deposit: if you owe it back, refund it in Paystack." : "";
+    const deposit = b.payment_status === "paid" ? " They paid a deposit: if you owe it back, press Refund on the booking below." : "";
     setSaved(`Booking cancelled.${told}${deposit}`);
     await load();
   }
+
+  const onRefund = useCallback((r: { kind: "ok" | "error"; text: string; changed: boolean }) => {
+    setError(r.kind === "error" ? r.text : "");
+    setSaved(r.kind === "ok" ? r.text : "");
+    if (r.changed) void load();
+  }, [load]);
 
   /** Emails the customer about the booking's new status, and says what the owner should do when that isn't possible. */
   async function tellCustomer(b: Booking): Promise<string> {
@@ -202,7 +212,8 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
                       {formatNaira(Number(b.total_kobo))}
                       {Number(b.deposit_kobo) > 0 ? ` · deposit ${formatNaira(Number(b.deposit_kobo))} ${b.payment_status}` : ""} · {b.reference}
                     </p>
-                    {b.needs_refund ? <p className="font-medium text-red-700">Refund needed: paid after the slot was taken.</p> : null}
+                    {b.refunded_at ? <p className="font-medium text-koi-ink/70">Deposit refunded.</p>
+                      : b.needs_refund ? <p className="font-medium text-red-700">Refund needed: paid after the slot was taken.</p> : null}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={b.status === "confirmed" ? "green" : b.status === "cancelled" ? "red" : b.status === "pending" ? "amber" : "gray"}>
@@ -213,6 +224,16 @@ export default function BookingAdmin({ siteId, role, templateKey }: { siteId: st
                     {b.status === "confirmed" ? <button type="button" className={btnGhostCls} onClick={() => setStatus(b.id, "completed")}>Done</button> : null}
                     {["held", "pending", "confirmed"].includes(b.status) ? (
                       <button type="button" className={btnGhostCls} onClick={() => cancelBooking(b)}>Cancel</button>
+                    ) : null}
+                    {b.status === "cancelled" && b.payment_status === "paid" && !b.refunded_at ? (
+                      <RefundControl
+                        path={`/api/sites/${siteId}/bookings/${b.reference}/refund`}
+                        amountKobo={Number(b.deposit_kobo)}
+                        started={!!b.refund_reference}
+                        platform={b.payment_mode === "platform"}
+                        role={role}
+                        onResult={onRefund}
+                      />
                     ) : null}
                   </div>
                 </li>
