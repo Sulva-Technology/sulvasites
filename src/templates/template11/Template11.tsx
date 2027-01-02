@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 
 import { useInlineEditor } from "@/components/inline-editor/InlineEditorContext";
 import { getPublicAssetUrl } from "@/lib/assets";
 import type { PageData, PageKey } from "@/lib/pageSchema";
+import { useCart } from "@/lib/shop/useCart";
 import { buildTemplateThemeStyle } from "@/lib/themeVars";
 import { siteStartMode } from "@/lib/templateTheme";
 import type { TemplateProps } from "@/templates/registry";
@@ -16,6 +17,10 @@ import T11Header from "./components/T11Header";
 import { collectHours, collectTitles, T11Provider } from "./ctx";
 import T11Sections from "./sections/T11Sections";
 import { photosOnly } from "@/lib/media";
+import BagDrawer from "./tickets/BagDrawer";
+import OnSale from "./tickets/OnSale";
+import StickyBagBar from "./tickets/StickyBagBar";
+import TicketViews from "./tickets/TicketViews";
 import "./template11.css";
 
 const FONTS =
@@ -39,7 +44,7 @@ function galleryPhotos(pages: Array<PageData | undefined>) {
   return out;
 }
 
-/** Template 11 — "Soirée": event planners, venues, caterers and celebrations. */
+/** Template 11 — "Soirée": event planners, venues, caterers and celebrations, with event ticket sales. */
 export default function Template11({
   site,
   profile,
@@ -50,13 +55,15 @@ export default function Template11({
   navPages = [],
   currentExtraKey = null,
   slot,
+  shop,
+  shopView,
 }: TemplateProps) {
   const editor = useInlineEditor();
   const rootRef = useRef<HTMLDivElement>(null);
 
   const logoUrl = profile.logo_path ? getPublicAssetUrl(profile.logo_path) : null;
   const effectivePage: PageKey = pageOverride ? "home" : (currentPage ?? "home");
-  const navPage: PageKey | null = pageOverride ? null : (currentPage ?? "home");
+  const navPage: PageKey | null = pageOverride || shopView ? null : (currentPage ?? "home");
   const pageData = pageOverride ?? pages[effectivePage];
   // Drop legacy text/background overrides that would be unreadable on this design.
   const themeStyle = sanitizeThemeStyle(
@@ -82,7 +89,21 @@ export default function Template11({
     (s) => s?.type === "services" && (editor?.enabled || s.items?.some((it) => it.title?.trim())),
   );
   const [mode, toggleMode] = useColorMode(siteStartMode(site.template_key, profile.theme_colors));
-  const pageKind: "home" | "about" | "contact" | "extra" = currentExtraKey
+  const siteId = shop?.siteId ?? site.id;
+  const cart = useCart(siteId);
+  const [cartOpen, setCartOpen] = useState(false);
+  const openCart = useCallback(() => setCartOpen(true), []);
+  const closeCart = useCallback(() => setCartOpen(false), []);
+  const [status, setStatus] = useState("");
+  const announce = useCallback((message: string) => {
+    // Clear first so repeating the same message is announced again.
+    setStatus("");
+    window.setTimeout(() => setStatus(message), 30);
+  }, []);
+  const shopViewKind = shopView?.kind ?? null;
+  const pageKind: "home" | "about" | "contact" | "extra" | "tickets" = shopView
+    ? "tickets"
+    : currentExtraKey
     ? "extra"
     : effectivePage === "about" || effectivePage === "contact"
       ? effectivePage
@@ -102,8 +123,37 @@ export default function Template11({
       pageLabel,
       mode,
       toggleMode,
+      shop: shop ?? null,
+      siteId,
+      cart,
+      cartOpen,
+      openCart,
+      closeCart,
+      announce,
+      shopViewKind,
     }),
-    [baseUrl, navPages, photos, hours, packages, pageHasPackages, pageHasForm, profile, pageKind, pageLabel, mode, toggleMode],
+    [
+      baseUrl,
+      navPages,
+      photos,
+      hours,
+      packages,
+      pageHasPackages,
+      pageHasForm,
+      profile,
+      pageKind,
+      pageLabel,
+      mode,
+      toggleMode,
+      shop,
+      siteId,
+      cart,
+      cartOpen,
+      openCart,
+      closeCart,
+      announce,
+      shopViewKind,
+    ],
   );
 
   useEffect(() => {
@@ -126,7 +176,7 @@ export default function Template11({
       io.disconnect();
       delete root.dataset.motion;
     };
-  }, [motion, pageData]);
+  }, [motion, pageData, shopView]);
 
   return (
     <T11Provider value={ctx}>
@@ -134,10 +184,22 @@ export default function Template11({
         <TemplateFonts href={FONTS} />
         <T11Header logoUrl={logoUrl} currentPage={navPage} currentExtraKey={currentExtraKey} />
         <main>
-          <T11Sections pageData={pageData} />
+          {shop && shopView ? (
+            <TicketViews view={shopView} />
+          ) : (
+            <>
+              <T11Sections pageData={pageData} />
+              {pageKind === "home" && !editor?.enabled ? <OnSale /> : null}
+            </>
+          )}
           {slot}
         </main>
         <T11Footer logoUrl={logoUrl} />
+        <p className="t11-sr" role="status" aria-live="polite" aria-atomic="true">
+          {status}
+        </p>
+        {shop && !cartOpen ? <StickyBagBar /> : null}
+        {shop && cartOpen ? <BagDrawer /> : null}
       </div>
     </T11Provider>
   );

@@ -1,4 +1,7 @@
 import { NextResponse } from "next/server";
+import { platformOrigin } from "@/lib/billing/email.server";
+import { ticketLink } from "@/lib/shop/tickets";
+import { orderTickets } from "@/lib/shop/tickets.server";
 import { shopRateLimit } from "@/lib/shop/rateLimit";
 import type { OrderPaymentState } from "@/lib/shop/types";
 import { requireServiceClient, SHOP_NOT_CONFIGURED } from "@/lib/shop/serviceClient.server";
@@ -103,9 +106,12 @@ export async function GET(req: Request, ctx: Ctx) {
     if (itemsError) throw new Error("Could not load order items");
 
     const firstName = (order.customer_name || "").trim().split(/\s+/)[0] ?? "";
+    const payment = paymentState(order, settle);
+    const tickets = payment === "paid" ? await orderTickets(db, siteId, order.id) : [];
     return json({
       reference: order.reference,
-      payment: paymentState(order, settle),
+      payment,
+      tickets: tickets.map(({ checkedInAt, ...t }) => ({ ...t, checkedIn: checkedInAt !== null, link: ticketLink(platformOrigin(), siteId, t.code) })),
       status: order.status,
       firstName,
       deliveryMethod: order.delivery_method,

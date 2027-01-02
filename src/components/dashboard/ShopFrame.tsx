@@ -6,7 +6,7 @@ import { useEffect, type ReactNode } from "react";
 import { useSite } from "@/components/dashboard/SiteShell";
 import UpgradeNudge from "@/components/dashboard/UpgradeNudge";
 import type { ShopAdminProps } from "@/components/shop-admin/common";
-import { templateSupportsShop } from "@/templates/meta";
+import { templateSellsTickets, templateSupportsShop } from "@/templates/meta";
 
 /**
  * Mounts a shop-admin component under /dashboard/[siteId]/shop. Renders nothing for templates without a shop.
@@ -39,7 +39,7 @@ export default function ShopFrame({
   return (
     <>
       {role !== "staff" ? <div className="mb-4"><UpgradeNudge siteId={siteId} reason="shop" /></div> : null}
-      {render({ siteId, basePath: base, role })}
+      {render({ siteId, basePath: base, role, tickets: templateSellsTickets(site.template_key) })}
     </>
   );
 }

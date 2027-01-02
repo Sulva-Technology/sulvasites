@@ -82,7 +82,7 @@ export async function POST(req: Request, ctx: Ctx) {
     if (!delivery) return json({ error: DELIVERY_AREA_REQUIRED }, 409);
 
     const productIds = [...new Set(input.lines.map((l) => l.productId))];
-    const { products, variants } = await loadPricingData(db, siteId, productIds);
+    const { products, variants } = await loadPricingData(db, siteId, productIds, ctxData.site.sellsTickets);
     const priced = priceCart(input.lines, products, variants, { ...settings, delivery_fee_kobo: delivery.feeKobo }, undecided ? "pickup" : method);
     if (priced.problems.length > 0) {
       return json({ error: "Some items in your cart changed. Please review your cart.", problems: priced.problems }, 409);

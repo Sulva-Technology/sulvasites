@@ -39,6 +39,17 @@ export function parseOrderStatus(data: unknown): OrderStatus | null {
         quantity: num(i.quantity),
         lineTotalKobo: num(i.lineTotalKobo),
       })),
+    tickets: (Array.isArray(o.tickets) ? o.tickets : [])
+      .filter((t): t is Record<string, unknown> => !!t && typeof t === "object" && typeof t.code === "string" && typeof t.link === "string")
+      .map((t) => ({
+        code: t.code as string,
+        event: typeof t.event === "string" ? t.event : "",
+        tier: typeof t.tier === "string" ? t.tier : null,
+        seat: num(t.seat),
+        quantity: num(t.quantity),
+        checkedIn: t.checkedIn === true,
+        link: t.link as string,
+      })),
   };
 }
 

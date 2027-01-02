@@ -2,8 +2,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { PricedProduct, PricedVariant } from "./pricing";
 import { parseCheckoutMode, type CheckoutMode } from "./checkoutMode";
 import { configuredDeliveryZones, type DeliveryZone } from "./deliveryZones";
+import { templateSellsTickets } from "@/templates/meta";
+import { eventInfo, eventPassed } from "@/templates/template11/tickets/eventInfo";
+import { ticketCheckoutSettings } from "./tickets";
 
-export type CheckoutSite = { id: string; slug: string };
+export type CheckoutSite = { id: string; slug: string; sellsTickets: boolean };
 export type CheckoutSettings = {
   delivery_fee_kobo: number;
   delivery_zones: DeliveryZone[];
@@ -26,7 +29,7 @@ export async function loadCheckoutContext(
 ): Promise<{ site: CheckoutSite; settings: CheckoutSettings } | null> {
   const { data: site, error } = await db
     .from("sites")
-    .select("id, slug, status")
+    .select("id, slug, status, template_key")
     .eq("id", siteId)
     .maybeSingle();
   if (error) throw new Error("Could not load site");
@@ -50,28 +53,33 @@ export async function loadCheckoutContext(
   if (!s || s.enabled !== true) return null;
 
   return {
-    site: { id: site.id as string, slug: site.slug as string },
-    settings: {
+    site: { id: site.id as string, slug: site.slug as string, sellsTickets: templateSellsTickets(String(site.template_key ?? "")) },
+    // Ticket templates: every order is collected at the door, so pickup is always on and delivery is free.
+    settings: ticketCheckoutSettings(site.template_key as string | null, {
       delivery_fee_kobo: num(s.delivery_fee_kobo) ?? 0,
       delivery_zones: configuredDeliveryZones(s.delivery_zones),
       pickup_enabled: s.pickup_enabled === true,
       platform_fee_bps: num(s.platform_fee_bps) ?? 0,
       checkout_mode: parseCheckoutMode(s.checkout_mode),
-    },
+    }),
   };
 }
 
-/** Products (and ALL their variants) for the given ids, restricted to this site. */
+/** Lagos is an hour ahead of the server, so an event's last day ends at midnight there. */
+const lagosNow = () => new Date(Date.now() + 60 * 60_000);
+
+/** Products (and ALL their variants) for the given ids, restricted to this site. Tickets for an event that has passed are off sale. */
 export async function loadPricingData(
   db: SupabaseClient,
   siteId: string,
   productIds: string[],
+  sellsTickets = false,
 ): Promise<{ products: PricedProduct[]; variants: PricedVariant[] }> {
   if (productIds.length === 0) return { products: [], variants: [] };
 
   const { data: prows, error } = await db
     .from("products")
-    .select("id, name, price_kobo, active")
+    .select("id, name, price_kobo, active, description")
     .eq("site_id", siteId)
     .in("id", productIds);
   if (error) throw new Error("Could not load products");
@@ -80,7 +88,7 @@ export async function loadPricingData(
   for (const p of prows ?? []) {
     const price = num(p.price_kobo);
     if (price === null) continue; // unparseable price => treated as unavailable
-    products.push({ id: p.id as string, name: String(p.name), price_kobo: price, active: p.active === true });
+    products.push({ id: p.id as string, name: String(p.name), price_kobo: price, active: p.active === true && !(sellsTickets && eventPassed(eventInfo(p.description as string | null), lagosNow())) });
   }
 
   const { data: vrows, error: vErr } = await db

@@ -83,3 +83,6 @@
 \ir ../migrations/050_booking_refunds.sql
 \ir ../migrations/050_booking_refunds.sql
 \ir 050_booking_refunds_check.sql
+\ir ../migrations/051_event_tickets.sql
+\ir ../migrations/051_event_tickets.sql
+\ir 051_event_tickets_check.sql

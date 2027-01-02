@@ -103,6 +103,31 @@ export const IconTicket = ({ size = 18 }: P) => (
   </svg>
 );
 
+export const IconMinus = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <path d="M5 12h14" />
+  </svg>
+);
+
+export const IconCheck = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+);
+
+export const IconTrash = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13" />
+  </svg>
+);
+
+export const IconAlert = ({ size = 18 }: P) => (
+  <svg {...base(size)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7.5v5.5M12 16.4v.1" />
+  </svg>
+);
+
 export const IconGlass = ({ size = 18 }: P) => (
   <svg {...base(size)}>
     <path d="M7 3h10l-1 7a4 4 0 0 1-8 0L7 3ZM12 14v6M8.5 21h7M7.4 7h9.2" />

@@ -79,4 +79,8 @@ export type OrderStatus = {
   deliveryKobo: number;
   totalKobo: number;
   items: OrderStatusItem[];
+  /** One per guest, on sites that sell event tickets. */
+  tickets: OrderTicket[];
 };
+/** link is what the QR code holds. */
+export type OrderTicket = { code: string; event: string; tier: string | null; seat: number; quantity: number; checkedIn: boolean; link: string };
