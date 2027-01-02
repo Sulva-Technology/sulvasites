@@ -370,3 +370,78 @@ test("WhatsApp cards list what is added and changed, and fit in one message", ()
   assert.match(cardSummary(ok("update_shop_settings", { deliveryFee: 2000 }, "2000")), /Delivery fee: ₦1,500 → ₦2,000/);
   assert.equal(whereLabel(many), "menu");
 });
+
+// ---------- shop products, finished orders and the site menu ----------
+
+test("deleting products: only ones in the shop, and undo brings back their options", async () => {
+  const a = ok("remove_products", { productIds: ["prod-1"] });
+  assert.deepEqual(a.products, [{ id: "prod-1", name: "Jollof tray", priceKobo: 2500000 }]);
+  assert.match(a.summary, /Delete “Jollof tray”/);
+  assert.match(no("remove_products", { productIds: ["prod-1", "prod-99"] }), /couldn't find/);
+  const shop = () => fakeDb({
+    products: [{ id: "prod-1", site_id: SITE, name: "Jollof tray", price_kobo: 2500000, position: 0 }, { id: "prod-3", site_id: SITE, name: "Zobo", price_kobo: 150000, position: 1 }],
+    product_variants: [],
+  });
+  const db = shop();
+  const done = await core.applyAssistantActionWith(db, SITE, a, {});
+  assert.ok(done.ok, done.error);
+  assert.deepEqual(db.tables.products.map((p) => p.id), ["prod-3"]);
+  assert.deepEqual(await core.undoAssistantActionWith(db, SITE, done.undo, {}), { ok: true });
+  assert.deepEqual(db.tables.products.map((p) => p.id).sort(), ["prod-1", "prod-3"]);
+
+  const withOptions = shop();
+  withOptions.tables.product_variants.push({ id: "var-1", site_id: SITE, product_id: "prod-1", options: { Size: "Large" }, stock: 5 });
+  const gone = await core.applyAssistantActionWith(withOptions, SITE, a, {});
+  withOptions.tables.product_variants = []; // the database takes them with the product
+  assert.deepEqual(await core.undoAssistantActionWith(withOptions, SITE, gone.undo, {}), { ok: true });
+  assert.equal(withOptions.tables.product_variants[0].stock, 5);
+
+  const repriced = shop();
+  repriced.tables.products[0].price_kobo = 1;
+  assert.equal((await core.applyAssistantActionWith(repriced, SITE, a, {})).ok, false, "a product changed since is left alone");
+  assert.equal(repriced.tables.products.length, 2);
+});
+
+test("product order: first, last and sorted; undo puts the old order back", async () => {
+  const first = ok("reorder_products", { productIds: ["prod-4", "prod-2"] });
+  assert.deepEqual(first.products.map((p) => p.id), ["prod-4", "prod-2", "prod-1", "prod-3"]);
+  assert.deepEqual(ok("reorder_products", { productIds: ["prod-1"], place: "last" }).products.map((p) => p.id), ["prod-2", "prod-3", "prod-4", "prod-1"]);
+  assert.deepEqual(ok("reorder_products", { sort: "price_low" }).products.map((p) => p.id), ["prod-3", "prod-4", "prod-2", "prod-1"]);
+  assert.match(no("reorder_products", { productIds: ["prod-1"] }), /already in that order/);
+  assert.match(no("reorder_products", {}), /Which product/);
+  const site = ownerSite();
+  site.shop.total = 2000;
+  assert.match(no("reorder_products", { sort: "name" }, "", { site }), /too many products/, "never arranges a shop it can only see part of");
+
+  const row = (id, position) => ({ id, site_id: SITE, position });
+  // Places with gaps and a tie, as older shops have.
+  await roundTrip(fakeDb({ products: [row("prod-1", 0), row("prod-2", 0), row("prod-3", 5), row("prod-4", 9)] }), first,
+    (t) => assert.deepEqual([...t.products].sort((a, b) => a.position - b.position).map((p) => p.id), ["prod-4", "prod-2", "prod-1", "prod-3"]));
+  const added = fakeDb({ products: [row("prod-1", 0), row("prod-2", 1), row("prod-3", 2), row("prod-4", 3), row("prod-5", 4)] });
+  assert.equal((await core.applyAssistantActionWith(added, SITE, first, {})).ok, false, "a product added since makes it stale");
+});
+
+test("finished orders: only paid ones on the list, said to be final, and never undoable", async () => {
+  const a = ok("mark_orders_done", { references: ["so-1"] });
+  assert.match(a.summary, /Tunde Bello's order/);
+  assert.match(cardNotes(a).join(" "), /can't be undone/);
+  assert.equal(showsAtOnce(a), false);
+  assert.match(no("mark_orders_done", { references: ["SO-2"] }), /Which order/, "an unpaid order is not on the list");
+  const order = (o = {}) => fakeDb({ orders: [{ id: "order-1", site_id: SITE, status: "paid", refund_reference: null, ...o }] });
+  const db = order();
+  assert.deepEqual(await core.applyAssistantActionWith(db, SITE, a, {}), { ok: true, key: "order-1", undo: null });
+  assert.equal(db.tables.orders[0].status, "fulfilled");
+  assert.equal((await core.applyAssistantActionWith(db, SITE, a, {})).ok, false);
+  const refunding = order({ refund_reference: "r1" });
+  assert.equal((await core.applyAssistantActionWith(refunding, SITE, a, {})).ok, false, "an order being refunded is left alone");
+});
+
+test("site menu order: only the links that can move, saved and undone", async () => {
+  const a = ok("set_menu_order", { pages: ["blog"] });
+  assert.deepEqual(a.after.map((m) => m.key), ["blog", "menu"]);
+  assert.equal(whereLabel(a), "whole website");
+  assert.match(no("set_menu_order", { pages: ["about"] }), /stay where they are/);
+  assert.match(no("set_menu_order", { pages: ["menu", "blog"] }), /already in that order/);
+  assert.match(no("set_menu_order", { pages: ["blog"] }, "", { site: { ...ownerSite(), menu: null } }), /support/);
+  await roundTrip(fakeDb({ sites: [{ id: SITE, nav_order: null }] }), a, (t) => assert.deepEqual(t.sites[0].nav_order, ["blog", "menu"]));
+});

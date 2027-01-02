@@ -51,6 +51,9 @@ export type UndoRecord =
   | { kind: "new_items"; ids: string[] }
   | { kind: "item_update"; id: string; before: ItemFields; after: ItemFields }
   | { kind: "removed_items"; rows: Record<string, unknown>[] }
+  | { kind: "removed_products"; products: Record<string, unknown>[]; variants: Record<string, unknown>[] }
+  | { kind: "product_order"; before: Array<{ id: string; position: number }>; after: string[] }
+  | { kind: "menu_order"; before: string[] | null; after: string[] }
   | { kind: "shop_settings"; before: Partial<ShopSettings>; after: Partial<ShopSettings> }
   | { kind: "colors"; templateKey: string; before: ThemeSemanticColors | null; after: ThemeSemanticColors | null }
   | { kind: "logo"; before: string | null; after: string | null }
@@ -75,7 +78,7 @@ export type ApplyOptions = {
   saveColors?: SaveColors;
 };
 
-export type ApplyResult = { ok: true; key: string; undo: UndoRecord } | { ok: false; error: string };
+export type ApplyResult = { ok: true; key: string; /** null when it cannot be taken back. */ undo: UndoRecord | null } | { ok: false; error: string };
 export type UndoResult = { ok: true } | { ok: false; error: string };
 
 const STALE =
@@ -416,6 +419,89 @@ async function applyRemoveItems(db: Db, siteId: string, action: Extract<Assistan
   return { ok: true, key: ids[0]!, undo: { kind: "removed_items", rows } };
 }
 
+const PRODUCTS_STALE = "Your products changed after I suggested this, so I left them as they are. Ask me again for a fresh suggestion.";
+
+async function applyRemoveProducts(db: Db, siteId: string, action: Extract<AssistantAction, { type: "remove_products" }>): Promise<ApplyResult> {
+  const gone = action.products.map((p) => p.id);
+  const [products, variants] = await Promise.all([
+    db.from("products").select("*").eq("site_id", siteId).in("id", gone),
+    db.from("product_variants").select("*").eq("site_id", siteId).in("product_id", gone),
+  ]);
+  if (products.error || variants.error) return { ok: false, error: (products.error ?? variants.error)!.message };
+  const rows = (products.data ?? []) as Record<string, unknown>[];
+  if (!action.products.every((p) => rows.some((r) => r.id === p.id && r.name === p.name && Number(r.price_kobo) === p.priceKobo))) return { ok: false, error: PRODUCTS_STALE };
+  // Their options go with them; past orders keep the name and price they were sold at.
+  const { error } = await db.from("products").delete().eq("site_id", siteId).in("id", gone);
+  if (error) return { ok: false, error: error.message };
+  return { ok: true, key: gone[0]!, undo: { kind: "removed_products", products: rows, variants: (variants.data ?? []) as Record<string, unknown>[] } };
+}
+
+async function undoRemovedProducts(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "removed_products" }>): Promise<UndoResult> {
+  const back = await db.from("products").insert(undo.products.map((r) => ({ ...r, site_id: siteId })));
+  if (back.error) return undone((back.error as { code?: string }).code === "23505" ? "Those are already back in your shop." : back.error.message);
+  if (!undo.variants.length) return { ok: true };
+  const options = await db.from("product_variants").insert(undo.variants.map((r) => ({ ...r, site_id: siteId })));
+  return undone(options.error ? "The products are back, but their options could not be restored. Check them on your Products page." : null);
+}
+
+/** Writes each product's place, twenty at a time; only the ones that move. */
+async function writePositions(db: Db, siteId: string, moves: Array<{ id: string; position: number }>): Promise<string | null> {
+  for (let i = 0; i < moves.length; i += 20) {
+    const saved = await Promise.all(moves.slice(i, i + 20).map((m) => db.from("products").update({ position: m.position }).eq("id", m.id).eq("site_id", siteId)));
+    const failed = saved.find((r) => r.error);
+    if (failed) return failed.error!.message;
+  }
+  return null;
+}
+
+async function readPositions(db: Db, siteId: string): Promise<Array<{ id: string; position: number }> | string> {
+  const { data, error } = await db.from("products").select("id, position").eq("site_id", siteId).order("position").limit(1000);
+  return error ? error.message : ((data ?? []) as Array<{ id: string; position: number | string }>).map((r) => ({ id: r.id, position: Number(r.position) }));
+}
+
+const inPlace = (now: Array<{ id: string; position: number }>, order: string[]) => now.length === order.length && now.every((r) => order[r.position] === r.id);
+
+async function applyReorderProducts(db: Db, siteId: string, action: Extract<AssistantAction, { type: "reorder_products" }>): Promise<ApplyResult> {
+  const now = await readPositions(db, siteId);
+  if (typeof now === "string") return { ok: false, error: now };
+  const after = action.products.map((p) => p.id);
+  const have = new Set(now.map((r) => r.id));
+  if (have.size !== after.length || !after.every((id) => have.has(id))) return { ok: false, error: PRODUCTS_STALE };
+  if (inPlace(now, after)) return { ok: false, error: "Your products are already in that order." };
+  const was = new Map(now.map((r) => [r.id, r.position]));
+  const failed = await writePositions(db, siteId, after.map((id, position) => ({ id, position })).filter((m) => was.get(m.id) !== m.position));
+  return failed ? { ok: false, error: failed } : { ok: true, key: after[0]!, undo: { kind: "product_order", before: now, after } };
+}
+
+async function undoProductOrder(db: Db, siteId: string, undo: Extract<UndoRecord, { kind: "product_order" }>): Promise<UndoResult> {
+  const now = await readPositions(db, siteId);
+  if (typeof now === "string") return undone(now);
+  if (!inPlace(now, undo.after)) return undone("Your products changed again after this, so I left their order alone. Move them on your Products page instead.");
+  return undone(await writePositions(db, siteId, undo.before.filter((b) => undo.after[b.position] !== b.id)));
+}
+
+async function applyOrdersDone(db: Db, siteId: string, action: Extract<AssistantAction, { type: "mark_orders_done" }>): Promise<ApplyResult> {
+  // Only orders still paid and with no refund on the way; one finished or refunded meanwhile is left as it is.
+  const { data, error } = await db.from("orders").update({ status: "fulfilled" }).eq("site_id", siteId).in("id", action.orders.map((o) => o.id)).eq("status", "paid").is("refund_reference", null).select("id");
+  if (error) return { ok: false, error: error.message };
+  if (!data?.length) return { ok: false, error: action.orders.length === 1 ? "That order was already finished, cancelled or refunded." : "Those orders were already finished, cancelled or refunded." };
+  return { ok: true, key: (data[0] as { id: string }).id, undo: null };
+}
+
+async function writeMenuOrder(db: Db, siteId: string, from: string[] | null, to: string[] | null, stale: string): Promise<string | null> {
+  const { data, error } = await db.from("sites").select("nav_order").eq("id", siteId).maybeSingle();
+  if (error) return error.message;
+  if (!data || !same((data as { nav_order: string[] | null }).nav_order ?? null, from)) return stale;
+  const saved = await db.from("sites").update({ nav_order: to }).eq("id", siteId).select("id");
+  return saved.error?.message ?? (saved.data?.length ? null : stale);
+}
+
+async function applyMenuOrder(db: Db, siteId: string, action: Extract<AssistantAction, { type: "set_menu_order" }>): Promise<ApplyResult> {
+  const after = action.after.map((m) => m.key);
+  const failed = await writeMenuOrder(db, siteId, action.before, after, "Your menu changed after I suggested this. Ask me again for a fresh suggestion.");
+  return failed ? { ok: false, error: failed } : { ok: true, key: "menu-order", undo: { kind: "menu_order", before: action.before, after } };
+}
+
 async function applyProductPhotos(db: Db, siteId: string, action: Extract<AssistantAction, { type: "add_product_photos" }>): Promise<ApplyResult> {
   const { data, error } = await db.from("products").select("images").eq("id", action.productId).eq("site_id", siteId).maybeSingle();
   if (error) return { ok: false, error: error.message };
@@ -720,6 +806,10 @@ const APPLIERS: { [K in ActionType]: Applier<K> } = {
   update_item: applyUpdateItem,
   remove_items: applyRemoveItems,
   update_shop_settings: applyShopSettings,
+  remove_products: applyRemoveProducts,
+  reorder_products: applyReorderProducts,
+  mark_orders_done: applyOrdersDone,
+  set_menu_order: applyMenuOrder,
   set_colors: applyColors,
   set_logo: applyLogo,
   set_page_status: applyPageStatus,
@@ -915,6 +1005,9 @@ const UNDOERS: { [K in UndoRecord["kind"]]: Undoer<K> } = {
   new_items: undoNewItems,
   item_update: async (db, siteId, undo) => undone(await writeItem(db, siteId, undo.id, undo.after, undo.before, UNDO_STALE)),
   removed_items: undoRemovedItems,
+  removed_products: undoRemovedProducts,
+  product_order: undoProductOrder,
+  menu_order: async (db, siteId, undo) => undone(await writeMenuOrder(db, siteId, undo.after, undo.before, "Your menu was changed again after this, so I left it alone.")),
   shop_settings: undoShopSettings,
   colors: undoColors,
   logo: async (db, siteId, undo) => undone(await writeLogo(db, siteId, undo.after, undo.before, "Your logo was changed again after this, so I left it alone.")),

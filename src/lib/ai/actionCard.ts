@@ -26,6 +26,10 @@ export function cardItems(a: AssistantAction): Array<{ name: string; price: stri
   });
   if (a.type === "add_items") return a.items.map((i) => line(i.name, i.price_kobo, i.data));
   if (a.type === "remove_items") return a.items.map((i) => line(i.name, i.priceKobo, i.data));
+  if (a.type === "remove_products") return a.products.map((p) => line(p.name, p.priceKobo, {}));
+  if (a.type === "reorder_products") return a.products.map((p, i) => line(`${i + 1}. ${p.name}`, null, {}));
+  if (a.type === "mark_orders_done") return a.orders.map((o) => ({ name: o.name || o.reference, price: formatKobo(o.totalKobo), detail: o.name ? o.reference : "" }));
+  if (a.type === "set_menu_order") return a.after.map((m, i) => line(`${i + 1}. ${m.label}`, null, {}));
   return [];
 }
 
@@ -36,6 +40,9 @@ export function cardHeading(a: AssistantAction): string {
     case "add_items": case "update_item": case "remove_items": return a.listLabel;
     case "add_product_photos": return `Product · ${a.productName}`;
     case "update_shop_settings": return "Delivery and collection";
+    case "remove_products": case "reorder_products": return "Shop products";
+    case "mark_orders_done": return "Orders";
+    case "set_menu_order": return "Website menu";
     case "set_colors": return "Colours";
     case "set_logo": return "Logo";
     case "update_blog_post": case "set_post_status": return "Blog post";
@@ -52,6 +59,8 @@ export function cardNotes(a: AssistantAction): string[] {
   if (a.type === "add_items" && a.dropped) out.push(`${plural(a.dropped, "item")} your page shows here now will stop showing, because this list takes its place.`);
   if (a.type === "remove_items" && a.emptied) out.push("Nothing will be left to show in this list, so the page goes back to the text written on it.");
   if (a.type === "update_item" && a.after.active === false) out.push("It stays in your list, hidden, so you can bring it back any time.");
+  if (a.type === "remove_products") out.push("Past orders keep their details. To take something off for a while, ask me to hide it instead.");
+  if (a.type === "mark_orders_done") out.push("This can't be undone, so check they have really been delivered or collected.");
   if (a.type === "set_page_status") out.push(a.publish ? "Visitors will see this page as it is saved now." : "Visitors will no longer see this page. Nothing on it is deleted.");
   if (a.type === "set_post_status") out.push(a.publish ? "Everyone can read it on your blog." : "It is kept as a draft, so you can publish it again.");
   if (a.type === "update_shop_settings" && a.after.zones?.length === 0) out.push("Your delivery areas are replaced by one fee everywhere.");
@@ -59,7 +68,7 @@ export function cardNotes(a: AssistantAction): string[] {
   return out;
 }
 
-const LIVE_NOW = new Set<AssistantAction["type"]>(["add_items", "update_item", "remove_items", "add_product_photos", "update_shop_settings", "set_colors", "set_logo", "set_page_status", "set_post_status"]);
+const LIVE_NOW = new Set<AssistantAction["type"]>(["add_items", "update_item", "remove_items", "add_product_photos", "update_shop_settings", "remove_products", "reorder_products", "set_menu_order", "set_colors", "set_logo", "set_page_status", "set_post_status"]);
 
 /** True for the changes here that visitors see as soon as they are applied. */
 export function showsAtOnce(a: AssistantAction): boolean {

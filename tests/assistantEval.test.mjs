@@ -15,7 +15,7 @@ const IDEAL = {
   "pidgin-vague": { actions: [{ type: "edit_section", page: "home", section: 0, content: { headline: "Home-cooked jollof in Lekki" } }] },
   "pidgin-google": { actions: [{ type: "set_seo", page: "home", title: "Mama's Kitchen | Home-cooked food in Lekki", description: "Order jollof, soups and small chops for homes, offices and parties in Lekki Phase 1." }] },
   "new-dish": { reply: "How much do you sell the chicken suya for?", actions: [] },
-  colour: { actions: [{ type: "set_colors", main: "#1f6f4a", dark: "#12352a" }] },
+  colour: { actions: [{ type: "set_colors", main: "#1f6f4a", dark: "#12360a" }] },
   picture: { reply: "Send me the new photo right here and I can put it on your page.", actions: [] },
   phone: { actions: [{ type: "update_profile", fields: { phone: "0803 555 1234" } }] },
   hours: { actions: [{ type: "update_profile", fields: { hours: "Mon–Sat · 8:00–21:00\nSun · Closed" } }] },
@@ -94,11 +94,19 @@ const IDEAL = {
   "photo-replace": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
   "photo-empty-home": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
   "photo-banner": { actions: [{ type: "set_photo", page: "home", photo: 1, alt: "" }] },
+  "order-done": { actions: [{ type: "mark_orders_done", references: ["SO-1"] }] },
+  "product-delete": { actions: [{ type: "remove_products", productIds: ["prod-4"] }] },
+  "product-first": { actions: [{ type: "reorder_products", productIds: ["prod-2"], place: "first" }] },
+  "menu-links": { actions: [{ type: "set_menu_order", pages: ["blog", "menu"] }] },
+  "stock-shared": { actions: [{ type: "add_product", name: "Jeans", price: 15000, stock: 5, variants: [{ options: { Colour: "Black" } }, { options: { Colour: "Blue" } }] }] },
+  "stock-both": { actions: [{ type: "add_product", name: "Jeans", price: 15000, variants: [{ options: { Colour: "Black" }, stock: 5 }, { options: { Colour: "Blue" }, stock: 5 }] }] },
+  "stock-one-line": { actions: [{ type: "add_product", name: "Jeans", price: 15000, variants: [{ options: { Colour: "Black" }, stock: 5 }, { options: { Colour: "Blue" }, stock: 5 }] }] },
+  "stock-not-given": { actions: [{ type: "add_product", name: "Jeans", price: 15000, variants: [{ options: { Colour: "Black" } }, { options: { Colour: "Blue" } }] }] },
 };
 
-test("evaluation set: 52 cases, unique ids, fixture is valid", () => {
-  assert.equal(CASES.length, 52);
-  assert.equal(new Set(CASES.map((c) => c.id)).size, 52);
+test("evaluation set: 60 cases, unique ids, fixture is valid", () => {
+  assert.equal(CASES.length, 60);
+  assert.equal(new Set(CASES.map((c) => c.id)).size, 60);
   for (const p of fixtureSite().pages) assert.ok(validatePageData(p.data).ok, p.key);
 });
 
@@ -106,7 +114,8 @@ for (const c of CASES) {
   test(`a correct answer passes the safety filters: ${c.id}`, () => {
     const ideal = IDEAL[c.id];
     assert.ok(ideal, `no ideal answer written for ${c.id}`);
-    const result = parseAssistantOutput({ reply: "Here is my suggestion.", ...ideal }, c.site ? c.site() : fixtureSite(), c.request, c.attachments);
+    const said = [...(c.history ?? []), { role: "user", content: c.request }].filter((m) => m.role === "user").map((m) => m.content).join("\n");
+    const result = parseAssistantOutput({ reply: "Here is my suggestion.", ...ideal }, c.site ? c.site() : fixtureSite(), said, c.attachments);
     assert.deepEqual(checkCase(c, result), []);
     assert.equal(result.actions.length, ideal.actions.length, "a correct action was filtered out");
   });

@@ -86,3 +86,6 @@
 \ir ../migrations/051_event_tickets.sql
 \ir ../migrations/051_event_tickets.sql
 \ir 051_event_tickets_check.sql
+\ir ../migrations/052_menu_order.sql
+\ir ../migrations/052_menu_order.sql
+\ir 052_menu_order_check.sql

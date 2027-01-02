@@ -21,7 +21,7 @@ export default function LeadForm({ template, plan }: { template?: string; plan?:
     try {
       res = await fetch("/api/leads", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     } catch {
-      setError("Network problem. Please try again or use WhatsApp.");
+      setError(WHATSAPP ? "Network problem. Please try again or use WhatsApp." : "Network problem. Please try again.");
       setState("idle");
       return;
     }

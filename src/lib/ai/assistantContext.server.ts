@@ -1,6 +1,8 @@
 // Loads what "Ask AI" needs to know about a site (pages, profile, shop, blog) and its monthly usage,
 // with the service role. Shared by the dashboard assistant route and the WhatsApp bot. Server only.
 import { blogLabelFor } from "@/lib/blog/blogPath";
+import { loadBookingConfig } from "@/lib/booking/config.server";
+import { navPagesFrom } from "@/lib/navPages";
 import { bookingRange, orderRange, RECORD_LIMIT, type BookingRow, type MessageRow, type OrderRow } from "@/lib/ai/agent/records";
 import type { ReadEnv } from "@/lib/ai/agent/readTools";
 import { POST_SELECT, postFromRow } from "@/lib/ai/assistantApplyCore";
@@ -143,13 +145,38 @@ async function loadShopSettings(siteId: string, templateKey: string): Promise<Sh
   return settingsFromRow(data as Record<string, unknown> | null);
 }
 
+/** Paid orders still to be delivered or collected. Null when the shop tables cannot be read. */
+async function loadWaitingOrders(siteId: string): Promise<SiteSnapshot["waitingOrders"]> {
+  const { data, error } = await supabaseService().from("orders").select("id, reference, customer_name, total_kobo").eq("site_id", siteId).eq("status", "paid").is("refund_reference", null).order("created_at").limit(30);
+  if (error) {
+    console.error("waiting orders load failed for the assistant:", error.message);
+    return null;
+  }
+  return ((data ?? []) as Array<{ id: string; reference: string; customer_name: string | null; total_kobo: number }>)
+    .map((o) => ({ id: o.id, reference: o.reference, name: (o.customer_name ?? "").replace(/\s+/g, " ").trim().slice(0, 60), totalKobo: Number(o.total_kobo) }));
+}
+
+/** The menu links that can move. Null when the order cannot be saved (migration 052 not run). */
+async function loadMenu(siteId: string, templateKey: string, pages: SnapshotPage[], blog: boolean): Promise<SiteSnapshot["menu"]> {
+  const db = supabaseService();
+  const [site, booking] = await Promise.all([db.from("sites").select("nav_order").eq("id", siteId).maybeSingle(), loadBookingConfig(db, siteId)]);
+  if (site.error) {
+    console.error("menu order load failed for the assistant (run migration 052_menu_order.sql):", site.error.message);
+    return null;
+  }
+  const saved = (site.data as { nav_order: string[] | null } | null)?.nav_order ?? null;
+  const keys = pages.filter((p) => p.kind === "extra" && p.status === "published").map((p) => p.key);
+  return { saved, items: navPagesFrom(templateKey, keys, { blog, booking: !!booking }, saved).map((p) => ({ key: p.key, label: p.label })) };
+}
+
 /** Everything the assistant knows about a site, for the dashboard and WhatsApp alike. Null when there is no such site. */
 export async function loadAssistantSite(siteId: string): Promise<SiteSnapshot | null> {
   const [snapshot, shop] = await Promise.all([loadSnapshot(siteId), loadShop(siteId)]);
   if (!snapshot) return null;
   const { templateKey } = snapshot;
-  const [blog, lists, shopSettings] = await Promise.all([loadBlog(siteId, templateKey), loadLists(siteId, templateKey), loadShopSettings(siteId, templateKey)]);
-  return { ...snapshot, shop, blog, lists, shopSettings };
+  const [blog, lists, shopSettings, waitingOrders] = await Promise.all([loadBlog(siteId, templateKey), loadLists(siteId, templateKey), loadShopSettings(siteId, templateKey), loadWaitingOrders(siteId)]);
+  const menu = await loadMenu(siteId, templateKey, snapshot.pages, Boolean(blog?.posts.some((p) => p.status === "published")));
+  return { ...snapshot, shop, blog, lists, shopSettings, waitingOrders, menu };
 }
 
 /** What customers sent in, and one blog post in full. The caller has already checked that this person runs the site. */

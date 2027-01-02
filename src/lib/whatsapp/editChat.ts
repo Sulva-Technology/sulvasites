@@ -115,7 +115,8 @@ export function whereLabel(a: AssistantAction): string {
   if (a.type === "update_blog_post" || a.type === "set_post_status") return a.postLive ? "blog, live" : "blog draft";
   if (a.type === "adjust_prices" && a.lists?.length) return cardHeading(a).toLowerCase();
   if (a.type === "add_items" || a.type === "update_item" || a.type === "remove_items") return a.listLabel.toLowerCase();
-  if (a.type === "set_colors" || a.type === "set_logo") return "whole website";
+  if (a.type === "set_colors" || a.type === "set_logo" || a.type === "set_menu_order") return "whole website";
+  if (a.type === "mark_orders_done") return "orders";
   return isProductAction(a.type) ? "shop" : "";
 }
 
@@ -385,14 +386,10 @@ export async function handleOwnerButton(ev: ButtonEvent, ctx: ChatContext, deps:
     await deps.sendText(ctx.phone, EDIT_COPY.failed(applied.error), "apply_failed", siteMeta);
     return true;
   }
-  await deps.transitionAction(action.id, "applying", "done", { ...payload, undo: applied.undo });
-  await deps.sendButtons(
-    ctx.phone,
-    (takenDown(payload.action) ? EDIT_COPY.takenDown(payload.action.summary) : EDIT_COPY.applied(payload.action.summary, goesLive(payload.action))).slice(0, 1024),
-    [{ id: `undo:${action.id}`, title: "Undo" }],
-    "applied",
-    siteMeta,
-  );
+  await deps.transitionAction(action.id, "applying", "done", { ...payload, undo: applied.undo ?? undefined });
+  const said = (takenDown(payload.action) ? EDIT_COPY.takenDown(payload.action.summary) : EDIT_COPY.applied(payload.action.summary, goesLive(payload.action))).slice(0, 1024);
+  if (applied.undo) await deps.sendButtons(ctx.phone, said, [{ id: `undo:${action.id}`, title: "Undo" }], "applied", siteMeta);
+  else await deps.sendText(ctx.phone, said, "applied", siteMeta);
   return true;
 }
 

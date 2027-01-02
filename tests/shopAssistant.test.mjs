@@ -96,6 +96,31 @@ test("variants carry their own stock; duplicates and empty options are dropped",
   assert.deepEqual(r.product.variants.map((v) => [v.options.Size, v.stock]), [["M", 3], ["L", 4]]);
 });
 
+test("one stock count covers every option, in figures or words, unless options have their own", () => {
+  const add = (raw, said) =>
+    shapeNewProduct({ name: "Jeans", price: 15000, ...raw }, shop(), said, facts(shop(), said), [], []).product.variants.map((v) => [v.options.Colour, v.stock]);
+  const black = { options: { Colour: "Black" } };
+  const blue = { options: { Colour: "Blue" } };
+  const said = "jeans 15000, amount is 5, two colours black and blue";
+  assert.deepEqual(add({ stock: 5, variants: [black, blue] }, said), [["Black", 5], ["Blue", 5]]);
+  assert.deepEqual(add({ stock: 5, variants: [{ ...black, stock: null }, { ...blue, stock: null }] }, said), [["Black", 5], ["Blue", 5]]);
+  assert.deepEqual(add({ variants: [{ ...black, stock: 5 }, { ...blue, stock: 5 }] }, "jeans 15000 black and blue, five each"), [["Black", 5], ["Blue", 5]]);
+  assert.deepEqual(add({ stock: 5, variants: [{ ...black, stock: 3 }, blue] }, "jeans 15000, 5 pieces, 3 black, some blue"), [["Black", 3], ["Blue", null]]);
+  assert.deepEqual(add({ stock: 40, variants: [black, blue] }, said), [["Black", null], ["Blue", null]]);
+  // Nobody said "sold out", so an invented 0 must not list new jeans as sold out.
+  const zero = { variants: [{ ...black, stock: 0 }, { ...blue, stock: 0 }] };
+  assert.deepEqual(add(zero, "jeans 15000 black and blue"), [["Black", null], ["Blue", null]]);
+  assert.deepEqual(add({ variants: [{ ...black, stock: 5 }, { ...blue, stock: 0 }] }, "jeans 15000, 5 black, blue is sold out"), [["Black", 5], ["Blue", 0]]);
+  // Words count for stock only; a price must still be typed as a figure.
+  assert.equal(shapeNewProduct({ name: "Jeans", price: 5 }, shop(), "five jeans", facts(shop(), "five jeans"), [], []), null);
+});
+
+test("set_stock: one count that names no option covers them all; an unknown option is still dropped", () => {
+  const all = shapeStockUpdate({ productId: "p1", changes: [{ variantId: null, stock: 8 }] }, shop(), "8 for both");
+  assert.deepEqual(all.changes.map((c) => [c.variantId, c.after]), [["v1", 8], ["v2", 8]]);
+  assert.equal(shapeStockUpdate({ productId: "p1", changes: [{ variantId: "nope", stock: 8 }] }, shop(), "8 for both"), null);
+});
+
 test("duplicate names are not added again; slugs stay unique and never reserved", () => {
   const said = "Ankara Dress 18500";
   assert.equal(shapeNewProduct({ name: "ankara dress", price: 18500 }, shop(), said, facts(shop(), said), [], ["ankara dress"]), null);

@@ -83,7 +83,8 @@ export default function T17Footer({ logoUrl }: { logoUrl: string | null }) {
                     {label}
                   </a>
                 ))}
-                {blog ? (
+                {/* A design's preview has sample posts but no feed to open. */}
+                {blog && !baseUrl.startsWith("/templates/") ? (
                   <a href={`${blogHref(ctx)}/feed.xml`} className="t17-rss">
                     <IconRss size={14} /> RSS feed
                   </a>

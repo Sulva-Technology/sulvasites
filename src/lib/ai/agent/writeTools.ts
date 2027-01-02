@@ -381,7 +381,7 @@ const addProduct: WriteTool = {
   group: "shop",
   description: "Add a product to the shop. The price must be one the owner typed.",
   jsonShape:
-    '{ "type": "add_product", "name": string, "price": number in naira, "compareAtPrice": number|null, "description": string, "category": string, "stock": number (only for a product with no options), "variants": [{ "options": { "Size": "M", "Colour": "Red" }, "stock": number, "price": number }], "featured": boolean, "imageQuery": string, "photo": number, "summary": string }',
+    '{ "type": "add_product", "name": string, "price": number in naira, "compareAtPrice": number|null, "description": string, "category": string, "stock": number (when one count covers the product or every option), "variants": [{ "options": { "Size": "M", "Colour": "Red" }, "stock": number, "price": number }], "featured": boolean, "imageQuery": string, "photo": number, "summary": string }',
   parameters: params(
     {
       name: str("Product name"),
@@ -389,13 +389,13 @@ const addProduct: WriteTool = {
       compareAtPrice: { type: ["number", "null"], description: "Old price in naira, if the owner gave one." },
       description: str("1 to 3 sentences built only from what the owner said."),
       category: str("An existing category name, or a short new one."),
-      stock: num("Stock count, only for a product with no options."),
+      stock: num("Stock count, when one number covers the product or every one of its options."),
       variants: {
         type: "array",
-        description: "Only options the owner mentioned.",
+        description: "Every colour, size or other option the owner mentioned, one entry each. Leave out when they mentioned none.",
         items: {
           type: "object",
-          properties: { options: obj("e.g. {\"Size\": \"M\"}"), stock: num("Stock for this option"), price: num("Price in naira if different") },
+          properties: { options: obj("e.g. {\"Size\": \"M\"}"), stock: num("Stock for this option. One number given for several options goes on each of them."), price: num("Price in naira if different") },
           additionalProperties: false,
         },
       },
@@ -452,7 +452,7 @@ const setStock: WriteTool = {
   group: "shop",
   description: "Set stock counts for an existing product. Use only numbers the owner gave (0 = sold out).",
   jsonShape:
-    '{ "type": "set_stock", "productId": id from the SHOP block, "changes": [{ "variantId": id from the SHOP block or null when the product has no options, "stock": number }], "summary": string }',
+    '{ "type": "set_stock", "productId": id from the SHOP block, "changes": [{ "variantId": id from the SHOP block, or null when the product has no options or the one count is for every option, "stock": number }], "summary": string }',
   parameters: params(
     {
       productId: str("Id exactly as shown in the SHOP block."),
@@ -460,7 +460,7 @@ const setStock: WriteTool = {
         type: "array",
         items: {
           type: "object",
-          properties: { variantId: { type: ["string", "null"], description: "Option id from the SHOP block, or null when the product has no options." }, stock: num("New stock count") },
+          properties: { variantId: { type: ["string", "null"], description: "Option id from the SHOP block, or null when the product has no options or the one count is for every option." }, stock: num("New stock count") },
           additionalProperties: false,
         },
       },
@@ -665,6 +665,99 @@ const updateShopSettings: WriteTool = {
   },
 };
 
+const list = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === "string").map((x) => x.trim()))] : []);
+
+/** The products named by these ids, or null when one is not in the shop. */
+function productsById(st: ProposalState, v: unknown) {
+  const found = list(v).map((id) => st.snapshot.shop?.products.find((p) => p.id === id));
+  return found.length && found.every((p) => p) ? found.map((p) => p!) : null;
+}
+
+const removeProducts: WriteTool = {
+  name: "remove_products",
+  group: "shop",
+  description: "Delete products from the shop for good, when the owner asks to delete or remove them. For \"finished\" or \"not for now\" hide them with update_product active:false instead.",
+  jsonShape: '{ "type": "remove_products", "productIds": [PRODUCT ids from SHOP] }',
+  parameters: params({ productIds: ids("PRODUCT ids exactly as shown in SHOP.") }, ["productIds"]),
+  propose(a, st) {
+    if (!st.snapshot.shop) return null;
+    const gone = productsById(st, a.productIds);
+    if (!gone) return "I couldn't find that product in your shop. Which one should I delete?";
+    if (gone.some((p) => st.done.has(`gone:${p.id}`))) return null;
+    for (const p of gone) st.done.add(`gone:${p.id}`);
+    return { type: "remove_products", products: gone.map((p) => ({ id: p.id, name: p.name, priceKobo: p.priceKobo })), summary: `Delete ${gone.length === 1 ? `“${gone[0]!.name}”` : `${gone.length} products`} from your shop` };
+  },
+};
+
+const SORTS = { price_low: "cheapest first", price_high: "most expensive first", name: "A to Z" } as const;
+
+const reorderProducts: WriteTool = {
+  name: "reorder_products",
+  group: "shop",
+  description: "Change the order products show in the shop: put some first or last, in the order given, or sort them all. The others keep their order.",
+  jsonShape: '{ "type": "reorder_products", "productIds": [PRODUCT ids in the order wanted], "place": "first"|"last", or "sort": "price_low"|"price_high"|"name" for the whole shop }',
+  parameters: params(
+    {
+      productIds: ids("PRODUCT ids from SHOP, in the order the owner wants them."),
+      place: { type: "string", enum: ["first", "last"], description: "Where they go. first by default." },
+      sort: { type: "string", enum: Object.keys(SORTS), description: "Sort the whole shop instead of moving some products." },
+    },
+    [],
+  ),
+  propose(a, st) {
+    const shop = st.snapshot.shop;
+    if (!shop) return null;
+    if (shop.total > shop.products.length) return "Your shop has too many products for me to arrange from here. You can move them on your Products page.";
+    const sort = typeof a.sort === "string" && Object.hasOwn(SORTS, a.sort) ? (a.sort as keyof typeof SORTS) : null;
+    const moved = sort ? [] : productsById(st, a.productIds);
+    if (!moved) return "Which product should move, and where should it go?";
+    const rest = shop.products.filter((p) => !moved.includes(p));
+    const after = sort
+      ? [...rest].sort((x, y) => (sort === "name" ? x.name.localeCompare(y.name) : sort === "price_low" ? x.priceKobo - y.priceKobo : y.priceKobo - x.priceKobo))
+      : a.place === "last" ? [...rest, ...moved] : [...moved, ...rest];
+    if (after.every((p, i) => p === shop.products[i])) return "Your products are already in that order.";
+    if (!claim(st, "product-order")) return "Put the whole order in one go.";
+    const names = moved.length === 1 ? `“${moved[0]!.name}”` : `${moved.length} products`;
+    return { type: "reorder_products", products: after.map((p) => ({ id: p.id, name: p.name })), summary: sort ? `Arrange your shop ${SORTS[sort]}` : `Move ${names} to the ${a.place === "last" ? "end" : "front"} of your shop` };
+  },
+};
+
+const markOrdersDone: WriteTool = {
+  name: "mark_orders_done",
+  group: "shop",
+  description: "Mark paid orders as fulfilled, when the owner says they delivered them or the customer collected them. Only orders listed under PAID ORDERS NOT FINISHED YET.",
+  jsonShape: '{ "type": "mark_orders_done", "references": [refs from PAID ORDERS NOT FINISHED YET] }',
+  parameters: params({ references: ids("Order refs exactly as listed under PAID ORDERS NOT FINISHED YET.") }, ["references"]),
+  propose(a, st) {
+    const waiting = st.snapshot.waitingOrders;
+    if (!waiting) return null;
+    const orders = list(a.references).map((r) => waiting.find((o) => o.reference.toLowerCase() === r.toLowerCase()));
+    if (!orders.length || orders.some((o) => !o)) return waiting.length ? "Which order did you finish? Tell me the customer's name." : "You have no paid orders waiting right now.";
+    if (!claim(st, "orders-done")) return "Put every finished order in one go.";
+    const done = orders.map((o) => o!);
+    return { type: "mark_orders_done", orders: done, summary: done.length === 1 ? `Mark ${done[0]!.name ? `${done[0]!.name}'s order` : `order ${done[0]!.reference}`} as done` : `Mark ${done.length} orders as done` };
+  },
+};
+
+const setMenuOrder: WriteTool = {
+  name: "set_menu_order",
+  group: "site",
+  description: "Change the order of the links in the website's menu. Home, About and Contact keep their places; only the links listed in SITE MENU can move.",
+  jsonShape: '{ "type": "set_menu_order", "pages": [keys from SITE MENU, in the order wanted] }',
+  parameters: params({ pages: ids("Keys exactly as listed in SITE MENU, in the order the owner wants. Any left out follow after.") }, ["pages"]),
+  propose(a, st) {
+    const menu = st.snapshot.menu;
+    if (!menu) return "I can't move menu links on your website yet. Message Sulva Sites support and they will do it for you.";
+    if (menu.items.length < 2) return "Home, About and Contact stay where the design puts them, and there are no other links to move yet.";
+    const first = list(a.pages).map((k) => menu.items.find((i) => i.key === k));
+    if (!first.length || first.some((i) => !i)) return "Home, About and Contact stay where they are. Which of your other links should move?";
+    const after = [...first.map((i) => i!), ...menu.items.filter((i) => !first.includes(i))];
+    if (after.every((i, n) => i === menu.items[n])) return "Your menu is already in that order.";
+    if (!claim(st, "menu-order")) return null;
+    return { type: "set_menu_order", before: menu.saved, after, summary: `Menu order: ${after.map((i) => i.label).join(", ")}`.slice(0, 160) };
+  },
+};
+
 const setColors: WriteTool = {
   name: "set_colors",
   group: "site",
@@ -798,6 +891,10 @@ export const WRITE_TOOLS: { [K in ActionType]: WriteTool & { name: K } } = {
   update_item: updateItem as WriteTool & { name: "update_item" },
   remove_items: removeItems as WriteTool & { name: "remove_items" },
   update_shop_settings: updateShopSettings as WriteTool & { name: "update_shop_settings" },
+  remove_products: removeProducts as WriteTool & { name: "remove_products" },
+  reorder_products: reorderProducts as WriteTool & { name: "reorder_products" },
+  mark_orders_done: markOrdersDone as WriteTool & { name: "mark_orders_done" },
+  set_menu_order: setMenuOrder as WriteTool & { name: "set_menu_order" },
   set_colors: setColors as WriteTool & { name: "set_colors" },
   set_logo: setLogo as WriteTool & { name: "set_logo" },
   set_page_status: setPageStatus as WriteTool & { name: "set_page_status" },

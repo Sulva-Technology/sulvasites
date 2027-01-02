@@ -29,7 +29,7 @@ test("every proposal type has exactly one write tool with a sane schema", () => 
   const names = Object.keys(WRITE_TOOLS);
   assert.deepEqual(
     names.sort(),
-    ["add_blog_post", "add_items", "add_page", "add_product", "add_product_photos", "add_section", "adjust_prices", "edit_section", "move_section", "remove_items", "remove_section", "set_colors", "set_logo", "set_page_status", "set_photo", "set_post_status", "set_seo", "set_stock", "update_blog_post", "update_item", "update_product", "update_profile", "update_shop_settings"],
+    ["add_blog_post", "add_items", "add_page", "add_product", "add_product_photos", "add_section", "adjust_prices", "edit_section", "mark_orders_done", "move_section", "remove_items", "remove_products", "remove_section", "reorder_products", "set_colors", "set_logo", "set_menu_order", "set_page_status", "set_photo", "set_post_status", "set_seo", "set_stock", "update_blog_post", "update_item", "update_product", "update_profile", "update_shop_settings"],
   );
   for (const [key, tool] of Object.entries(WRITE_TOOLS)) {
     assert.equal(tool.name, key);

@@ -153,13 +153,15 @@ export const loadSharedPages = cache(async (ctx: PublicSiteContext): Promise<{ c
 export const loadNavPages = cache(
   async (siteId: string, templateKey: string): Promise<NavPage[]> => {
     const db = requireServiceClient();
-    const [extras, blog, booking] = await Promise.all([
+    const [extras, blog, booking, order] = await Promise.all([
       loadPublishedExtras(siteId),
       hasPublishedPosts(siteId),
       db ? loadBookingConfig(db, siteId) : null,
+      // No such column until migration 052 runs: the design's order then.
+      db ? db.from("sites").select("nav_order").eq("id", siteId).maybeSingle() : null,
     ]);
     const keys = extras.map((e) => e.key);
-    return navPagesFrom(templateKey, keys, { blog, booking: !!booking });
+    return navPagesFrom(templateKey, keys, { blog, booking: !!booking }, (order?.data as { nav_order: string[] | null } | null)?.nav_order ?? null);
   },
 );
 

@@ -25,7 +25,7 @@ import { SECTION_LABELS, describeSections } from "@/templates/pagePresets";
 type ApplyState =
   | "applying"
   | "undoing"
-  | { done: string; undo: UndoRecord; error?: string }
+  | { done: string; undo: UndoRecord | null; error?: string }
   | { undone: true }
   | { skipped: true }
   | { error: string };
@@ -172,6 +172,9 @@ function openLabel(action: AssistantAction, isProduct: boolean) {
   switch (action.type) {
     case "adjust_prices": return "See the prices";
     case "add_items": case "update_item": case "remove_items": return "Open the list";
+    case "remove_products": case "reorder_products": return "See your products";
+    case "mark_orders_done": return "See your orders";
+    case "set_menu_order": return "See your site";
     case "update_shop_settings": return "Open shop settings";
     case "set_colors": case "set_logo": return "See your site";
     case "update_blog_post": case "set_post_status": return "Open post";
@@ -409,7 +412,9 @@ export default function SiteAssistantPanel({
     if (action.type === "add_product_photos") return pathname === `${shopBase}/products/${action.productId}`;
     if (action.type === "update_blog_post" || action.type === "set_post_status") return pathname === `${blogBase}/${action.postId}`;
     if (action.type === "add_items" || action.type === "update_item" || action.type === "remove_items") return pathname === `${siteBase}/business`;
-    if (action.type === "set_colors" || action.type === "set_logo") return pathname === siteBase || pathname.startsWith(`${siteBase}/preview`);
+    if (action.type === "remove_products" || action.type === "reorder_products") return pathname.startsWith(`${shopBase}/products`);
+    if (action.type === "mark_orders_done") return pathname.startsWith(`${shopBase}/orders`);
+    if (action.type === "set_colors" || action.type === "set_logo" || action.type === "set_menu_order") return pathname === siteBase || pathname.startsWith(`${siteBase}/preview`);
     return "pageLabel" in action && action.page === focusPage;
   }
 
@@ -467,7 +472,7 @@ export default function SiteAssistantPanel({
   async function undo(entryId: string, action: AssistantAction) {
     const key = actionKey(entryId, action);
     const state = applied[key];
-    if (!state || typeof state !== "object" || !("done" in state)) return;
+    if (!state || typeof state !== "object" || !("done" in state) || !state.undo) return;
     setApplied((a) => ({ ...a, [key]: "undoing" }));
     try {
       const result = await undoAssistantAction(siteId, state.undo);
@@ -515,7 +520,9 @@ export default function SiteAssistantPanel({
     if (action.type === "add_items" || action.type === "update_item" || action.type === "remove_items") return `${siteBase}/business`;
     if (action.type === "update_shop_settings") return shopBase;
     if (action.type === "update_blog_post" || action.type === "set_post_status") return `${blogBase}/${action.postId}`;
-    if (action.type === "set_colors" || action.type === "set_logo") return `${siteBase}/preview`;
+    if (action.type === "remove_products" || action.type === "reorder_products") return `${shopBase}/products`;
+    if (action.type === "mark_orders_done") return `${shopBase}/orders`;
+    if (action.type === "set_colors" || action.type === "set_logo" || action.type === "set_menu_order") return `${siteBase}/preview`;
     return `${editorBase}/${action.pageKind === "core" ? "pages" : "extra-pages"}/${action.page}`;
   }
 
@@ -856,7 +863,7 @@ export default function SiteAssistantPanel({
                       </div>
                     ) : null}
                     {items.length > 0 ? (
-                      <ul className="mt-2 max-h-64 divide-y divide-koi-ink/10 overflow-y-auto rounded-xl bg-koi-paper px-3 text-xs text-koi-ink/70" aria-label={action.type === "remove_items" ? "Items to remove" : "Items to add"}>
+                      <ul className="mt-2 max-h-64 divide-y divide-koi-ink/10 overflow-y-auto rounded-xl bg-koi-paper px-3 text-xs text-koi-ink/70" aria-label={action.summary}>
                         {items.map((it, n) => (
                           <li key={n} className="flex items-baseline justify-between gap-3 py-1.5">
                             <span className="min-w-0 break-words">
@@ -957,14 +964,14 @@ export default function SiteAssistantPanel({
                               {action.type === "add_page" ? "Open page" : action.type === "add_blog_post" ? "Open post" : openLabel(action, isProduct)}
                             </Link>
                           ) : null}
-                          <button
+                          {state === "undoing" || (typeof state === "object" && "undo" in state && state.undo) ? <button
                             type="button"
                             onClick={() => void undo(m.id, action)}
                             disabled={state === "undoing"}
                             className="ml-auto rounded-full px-3 py-1 text-xs font-medium text-koi-ink ring-1 ring-koi-ink/15 hover:bg-koi-paper disabled:opacity-60"
                           >
                             {state === "undoing" ? "Undoing…" : "Undo"}
-                          </button>
+                          </button> : null}
                         </>
                       ) : undone ? (
                         <span className="text-xs font-medium text-koi-ink/55">↩ Undone — your previous version is back</span>

@@ -47,7 +47,7 @@ export function useLiveSite(siteId: string, tryTemplate: string | null) {
   const [pages, setPages] = useState<EditorPage[]>([]);
   const [items, setItems] = useState<BusinessItemRow[]>([]);
   const [hidden, setHidden] = useState<SectionTarget[]>([]);
-  const [extras, setExtras] = useState({ blog: false, booking: false });
+  const [extras, setExtras] = useState<{ blog: boolean; booking: boolean; order: string[] | null }>({ blog: false, booking: false, order: null });
   const [loadError, setLoadError] = useState<string | null>(null);
   const [save, setSave] = useState<SaveState>({ kind: "saved" });
   const [canUndo, setCanUndo] = useState(false);
@@ -83,19 +83,20 @@ export function useLiveSite(siteId: string, tryTemplate: string | null) {
     (async () => {
       try {
         const db = await getAuthenticatedClient();
-        const [data, all, colors, posts, booking] = await Promise.all([
+        const [data, all, colors, posts, booking, menu] = await Promise.all([
           resolveSiteById(siteId),
           loadSitePages(db, siteId),
           db.from("business_profiles").select("brand_colors, theme_colors").eq("site_id", siteId).maybeSingle(),
           db.from("blog_posts").select("id").eq("site_id", siteId).eq("status", "published").lte("published_at", new Date().toISOString()).limit(1),
           db.from("booking_settings").select("enabled").eq("site_id", siteId).maybeSingle(),
+          db.from("sites").select("nav_order").eq("id", siteId).maybeSingle(),
         ]);
         if (!on) return;
         if (!data) return setLoadError("Site not found, or you do not have access to it.");
         const templateKey = tryTemplate ?? data.site.template_key;
         await loadBusiness(templateKey);
         if (!on) return;
-        setExtras({ blog: !!posts.data?.length, booking: !!booking.data?.enabled });
+        setExtras({ blog: !!posts.data?.length, booking: !!booking.data?.enabled, order: (menu.data as { nav_order: string[] | null } | null)?.nav_order ?? null });
         setSite({ ...data, site: { ...data.site, template_key: templateKey }, profile: { ...data.profile, ...(colors.data ?? {}) } });
         put(toEditorPages(all));
       } catch (e) {
@@ -208,7 +209,7 @@ export function useLiveSite(siteId: string, tryTemplate: string | null) {
 
   const templateKey = site?.site.template_key ?? "";
   const navPages = useMemo<NavPage[]>(
-    () => navPagesFrom(templateKey, pages.filter((p) => p.table === "extra_pages" && p.status === "published").map((p) => p.key), extras),
+    () => navPagesFrom(templateKey, pages.filter((p) => p.table === "extra_pages" && p.status === "published").map((p) => p.key), extras, extras.order),
     [templateKey, pages, extras],
   );
   const logoUrl = site?.profile.logo_path ? getPublicAssetUrl(site.profile.logo_path) : null;

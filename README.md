@@ -70,6 +70,10 @@ fill content (by hand or with AI), and publish it to `<slug>.sulvasites.com` or 
    - `supabase/migrations/045_gallery_videos.sql` before deploying video uploads in galleries.
    - `supabase/migrations/046_insights_plan_gate.sql` so the database also refuses visitor insights on Starter. Verify with `supabase/tests/046_insights_plan_gate_check.sql`.
    - `supabase/migrations/047_site_handovers.sql` before using **Send to client** on an admin site page (it emails a client a link to take ownership of a site; needs `RESEND_API_KEY` and `RESEND_FROM`). Verify with `supabase/tests/047_site_handovers_check.sql`.
+   - `supabase/migrations/049_ai_unmet_requests.sql` to log what "Ask AI" could not do (`/admin/requests`).
+   - `supabase/migrations/050_booking_refunds.sql` to refund booking deposits from the dashboard. Shop order refunds work without it.
+   - `supabase/migrations/051_event_tickets.sql` for event tickets with QR codes, door check-in and the guest list (design t11). Verify with `supabase/tests/051_event_tickets_check.sql`.
+   - `supabase/migrations/052_menu_order.sql` so "Ask AI" can change the order of a site's menu. Verify with `supabase/tests/052_menu_order_check.sql`.
    - `supabase/fixes/fix_storage_rls.sql` (bucket `site-assets`)
 4. Supabase → Authentication:
    - **SMTP settings:** use Resend (host `smtp.resend.com`, port 465, user `resend`, password = `RESEND_API_KEY`,
@@ -195,7 +199,7 @@ Spec: `docs/superpowers/specs/2026-10-08-public-site-pricing-design.md`.
 4. Env vars: `CRON_SECRET`, `SIGNUP_SECRET` (any long random strings), `SALES_NOTIFY_EMAIL`, optional `NEXT_PUBLIC_SALES_WHATSAPP` (digits, e.g. 2348012345678). Existing: `PAYSTACK_SECRET_KEY`, `RESEND_API_KEY`, `RESEND_FROM`, `NEXT_PUBLIC_SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` (the plan script needs the last two). Problems on the live site (crashed pages, failed payments, bookings, signups and daily jobs) are emailed to `ERROR_ALERT_EMAIL`, or to `SALES_NOTIFY_EMAIL` when it is not set, at most once an hour for each problem. Shops and shoppers are emailed about each order, and customers when a booking is confirmed or cancelled; all of these need `RESEND_API_KEY` and `RESEND_FROM`.
 5. Create Paystack plans: `node --env-file=.env.local --experimental-strip-types --no-warnings scripts/paystack-plans.mjs`.
    The script needs Node 22.6+ (for `--experimental-strip-types`). It writes plan codes into whichever Supabase project the env points at. Plan codes differ between test and live mode: run it again with the live key when going live, and only against the production Supabase project (test plan codes there get replaced).
-6. Paystack dashboard → Settings → API Keys & Webhooks: webhook URL `https://<platform domain>/api/paystack/webhook` (shared by shop and billing).
+6. Paystack dashboard → Settings → API Keys & Webhooks: webhook URL `https://<platform domain>/api/paystack/webhook` (shared by shop, bookings and billing; it also receives refund updates). A shop on its own Paystack account uses `https://<platform domain>/api/paystack/webhook/<site id>`.
 
 **Payments needing attention:** check this section in Admin → Billing regularly; it lists renewals that matched no site, amount mismatches and checkouts stuck settling, each needing a manual look in the Paystack dashboard.
 

@@ -77,9 +77,16 @@ export type SiteSnapshot = {
   shopSettings?: ShopSettings | null;
   /** Saved colours and logo; null when unavailable. */
   look?: (SiteLook & { logoAssetId: string | null }) | null;
+  /** Paid orders the owner has not finished yet, oldest first; null when unavailable. */
+  waitingOrders?: WaitingOrder[] | null;
+  /** The links in the site menu besides Home, About and Contact, as visitors see them. `saved` is the owner's own order, if any. Null when it cannot be changed. */
+  menu?: { saved: string[] | null; items: MenuLink[] } | null;
   /** False while the whole site is still switched off. Only Sulvatech turns it on. */
   siteLive?: boolean;
 };
+
+export type WaitingOrder = { id: string; reference: string; name: string; totalKobo: number };
+export type MenuLink = { key: string; label: string };
 
 export type BlogSnapshot = {
   /** Nav label of the blog, e.g. "Blog" or "Journal". */
@@ -144,13 +151,17 @@ export type AssistantAction =
   | (ActionBase & { type: "update_item" } & ItemUpdate)
   | (ActionBase & { type: "remove_items"; listLabel: string; items: ListItem[]; emptied: boolean })
   | (ActionBase & { type: "update_shop_settings" } & SettingsChange)
+  | (ActionBase & { type: "remove_products"; products: Array<{ id: string; name: string; priceKobo: number }> })
+  | (ActionBase & { type: "reorder_products"; /** Every product, in the new order. */ products: Array<{ id: string; name: string }> })
+  | (ActionBase & { type: "mark_orders_done"; orders: WaitingOrder[] })
+  | (ActionBase & { type: "set_menu_order"; before: string[] | null; after: MenuLink[] })
   | (ActionBase & { type: "set_colors" } & ColorChange)
   | (ActionBase & { type: "set_logo"; /** null removes the logo. */ photo: { url: string; alt: string } | null; beforeAssetId: string | null })
   | (ActionBase & PageRef & { type: "set_page_status"; publish: boolean })
   | (ActionBase & PostRef & { type: "update_blog_post"; before: Partial<PostContent>; after: Partial<PostContent> })
   | (ActionBase & PostRef & { type: "set_post_status"; publish: boolean });
 
-const SHOP_ACTIONS = new Set(["add_product", "update_product", "set_stock", "adjust_prices", "add_product_photos", "add_items", "update_item", "remove_items", "update_shop_settings"]);
+const SHOP_ACTIONS = new Set(["add_product", "update_product", "set_stock", "adjust_prices", "add_product_photos", "add_items", "update_item", "remove_items", "update_shop_settings", "remove_products", "reorder_products", "mark_orders_done"]);
 
 export type { ImageChoice, ProductDraft, ProductFields, ShopSnapshot, StockChange };
 
@@ -514,9 +525,15 @@ export function postChanges(before: Partial<PostContent>, after: Partial<PostCon
 }
 
 /** Everything besides the pages the prompt needs up front: lists, delivery, colours. */
+const renderMenu = (m: SiteSnapshot["menu"]) =>
+  m?.items.length ? `SITE MENU, after Home and About, in order: ${m.items.map((i) => `${i.key} (${i.label})`).join(", ")}.` : "";
+
+const renderWaiting = (orders: SiteSnapshot["waitingOrders"]) =>
+  orders?.length ? `PAID ORDERS NOT FINISHED YET: ${orders.map((o) => `ref ${o.reference} for ${clip(o.name, 40)}, ${formatNaira(o.totalKobo)}`).join("; ")}.` : "";
+
 export function renderExtras(s: SiteSnapshot): string {
   const live = s.siteLive === false ? "The whole site is still switched off, so visitors see nothing yet; the Sulva Sites team turns it on." : "";
-  return [renderLists(s.lists, s.templateKey), renderSettings(s.shopSettings), renderLook(s.templateKey, s.look, Boolean(s.look?.logoAssetId)), live].filter(Boolean).join("\n");
+  return [renderLists(s.lists, s.templateKey), renderSettings(s.shopSettings), renderLook(s.templateKey, s.look, Boolean(s.look?.logoAssetId)), renderMenu(s.menu), renderWaiting(s.waitingOrders), live].filter(Boolean).join("\n");
 }
 
 /** Name of the list that fills this kind of section on the pages, if one does. */
